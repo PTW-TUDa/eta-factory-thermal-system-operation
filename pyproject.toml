@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "Different Algorithms to Control the Real Thermal Supply System in the ETA-Factory"
 license = "BSD-2-Clause License"
 readme = "README.md"
-requires-python = ">=3.9.2, <3.12"
+requires-python = ">=3.9.2,<3.12"
 keywords = ["ETA-Factory", "Industrial Thermal Supply System", "Operational Management"]
 authors = [
     {name = "Technical University of Darmstadt, Institute for Production Management, Technology and Machine Tools (PTW)", email="t.lademann@ptw.tu-darmstadt.de"}
@@ -12,8 +12,6 @@ authors = [
 dynamic = ["classifiers", "dependencies"]
 
 [project.urls]
-# Specify URLs for the project (optional)
-# See https://packaging.python.org/en/latest/specifications/well-known-project-urls/#well-known-labels
 homepage = "https://www.ptw.tu-darmstadt.de"
 
 [tool.poetry]
