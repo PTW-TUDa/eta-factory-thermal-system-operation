@@ -29,10 +29,12 @@ classifiers = [
 #  '^' limits to the next major version, '~' limits to the next minor version
 # e.g. ^3.9.0: 3.9.0 <= x < 4.0.0 and ~3.9.0: 3.9.0 <= x < 3.10.0
 [tool.poetry.dependencies]
-eta-utility = {extras = ["eta_x"], version = "~3.2.5"}
+eta-utility = "3.2.1"
 numpy = "^1.24"
 stable_baselines3 = "^2.1"
 backports-datetime-fromisoformat = "==2.0.0"
+marshmallow = "^3.13"
+pyomo = "^6.9.2"
 
 [tool.poetry.group.dev.dependencies]
 ruff = "~0.9.6"
