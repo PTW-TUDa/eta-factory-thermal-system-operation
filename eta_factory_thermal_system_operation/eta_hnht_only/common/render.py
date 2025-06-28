@@ -13,9 +13,10 @@ def render_hnht_only_evaluation_metrics(self, episode_evaluation_dict, name_suff
     """
     Renders evaluation metrics as a PDF with formatted tables using GridSpec for precise spacing.
     """
-    filename = f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-{str(self.env_id).zfill(2)}_episode{
-        name_suffix
-    }_evaluation.pdf"
+    filename = Path(
+        f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-"
+        f"{str(self.env_id).zfill(2)}_episode{name_suffix}_evaluation.pdf"
+    )
     output_path = Path(self.path_results) / filename
 
     with PdfPages(output_path) as pdf:

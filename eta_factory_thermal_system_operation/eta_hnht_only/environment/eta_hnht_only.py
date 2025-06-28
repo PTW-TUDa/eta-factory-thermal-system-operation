@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-import datetime
 import logging
 from collections.abc import Mapping, Sequence
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
 from common.render import render_hnht_only_episode, render_hnht_only_evaluation_metrics
-from eta_utility import get_logger, timeseries
+from eta_utility import timeseries
 from eta_utility.eta_x import ConfigOptRun
 from eta_utility.eta_x.envs import BaseEnvSim, StateConfig
 from eta_utility.type_hints import StepResult, TimeStep
@@ -21,7 +21,7 @@ import eta_factory_thermal_system_operation.eta_hnht_only.common.metrics as metr
 from eta_factory_thermal_system_operation.eta_hnht_only.common.evaluate_performance import evaluate_episode
 from eta_factory_thermal_system_operation.eta_hnht_only.common.state_var_processing import get_state_vars
 
-log = get_logger("eta_x.envs")
+logging.basicConfig(level=logging.INFO)
 
 SECONDS_PER_HOUR = 3600
 
@@ -81,7 +81,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         self.reward_settings = reward_settings
 
         # get current time
-        self.startTime = datetime.now()
+        self.startTime = datetime.now(timezone.utc)
 
         # init episode statistics
         self.episode_df = pd.DataFrame()
@@ -137,14 +137,19 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         done = self._done() or not self.state["step_success"]
         done = done if not self.state["terminate_step"] else True
 
-        logging.log(
-            "Episode: ",
-            self.n_episodes,
-            "Progress: " + str(self.n_steps) + " of " + str(self.episode_duration / self.sampling_time),
-            "time steps - Estimated remaining time: ",
-            (datetime.now() - self.startTime)
+        estimated_remaining_time = (
+            (datetime.now(timezone.utc) - self.startTime)
             / self.n_steps
-            * (self.episode_duration / self.sampling_time - self.n_steps),
+            * (self.episode_duration / self.sampling_time - self.n_steps)
+        )
+        total_steps = self.episode_duration / self.sampling_time
+
+        logging.info(
+            "Episode: %s | Progress: %s of %s time steps - Estimated remaining time: %s",
+            self.n_episodes,
+            self.n_steps,
+            total_steps,
+            estimated_remaining_time,
         )
 
         # calculate additional state information
@@ -331,7 +336,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         self.episode_datetime_begin = self.ts_current.index[0]
 
         # get current time
-        self.startTime = datetime.now()
+        self.startTime = datetime.now(timezone.utc)
 
         # reset RNG, hack to work around the current issue of non deterministic seeding of first episode
         if self.initial_resets == 0:

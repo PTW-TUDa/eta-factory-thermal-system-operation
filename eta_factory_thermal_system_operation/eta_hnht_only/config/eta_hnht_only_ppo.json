@@ -25,7 +25,7 @@
         "seed": 123
     },
     "environment_specific": {
-        "statevar_scenario":["experiments_tl/eta_hnht_only/environment/StateVar_DRL.csv"],
+        "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/environment/StateVar_DRL.csv"],
         "scenario_time_begin": "2024-08-11 01:00",
         "scenario_time_end": "2025-03-20 00:00",
         "random_sampling": true,

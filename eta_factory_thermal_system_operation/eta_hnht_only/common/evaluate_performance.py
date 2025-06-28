@@ -194,9 +194,10 @@ def evaluate_episode(self, name_suffix=""):
         },
     }
 
-    filename = f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-{str(self.env_id).zfill(2)}_episode_evaluation{
-        name_suffix
-    }.json"
+    filename = Path(
+        f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-"
+        f"{str(self.env_id).zfill(2)}_episode_evaluation{name_suffix}.json"
+    )
     with Path.open(Path(self.path_results) / filename, "w") as f:
         json.dump(results_dict, f, indent=4, default=np_encoder)
 
