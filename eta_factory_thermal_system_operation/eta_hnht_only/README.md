@@ -14,7 +14,23 @@ The figure above shows the hydraulic system of the HNHT only network. It consist
 
 ## Evaluation Metrics
 
-to be defined
+The performance of various operation strategies should be evaluated using common metrics. Therefore we introduce different categories.
+
+## Energy Costs
+
+## Maintanance Costs
+
+The CHP (combined heat and power units) have a maintenance contract under which they are billed per operating hour. This is taken into account accordingly in the evaluation.
+
+## Switching Frequency
+
+## Security of Supply
+
+The security of supply is measured based on the uppter buffer temperature, since this equals the consumer feed temperature. To ensure security of supply, this temperature should be greater than the target temperatre. The target temperature is dependent on the operation mode:
+- production mode: 70 °C
+- building mode: 55 °C
+
+Since a greater deviation from this target value means a greater loss in terms of security of supply, we consider the RMSE. This is only calculated for downward deviations, as a higher temperature does not restrict the security of supply.
 
 ## Simulation Environment
 
@@ -26,11 +42,10 @@ For every scenario a state variable set is defined as *StateVar_scenario.csv*.
 
 | State variable Set | Configuration |
 |:----------|:----------|
-| *StateVar_AutomaticMode.csv*          | This set operates all energy convertes in automatic mode, which is realized in the simulation model. No actions from other controllers are set. This condiguration allows benachmarking with the automatic mode.   |
-| *StateVar_onlyVSI.csv*                | Data 4   |
-| *StateVar_RuleBasedController.csv*    | Data 4   |
-| *StateVar_Debugging.csv*    | Data 4   |
-| *StateVar_all.csv*    | Data 4   |
+| *StateVar_AutomaticMode.csv*          | This set operates all energy convertes in automatic mode, which is realized in the simulation model. No actions from other controllers are set. This configuration allows benachmarking with the automatic mode.   |
+| *StateVar_RuleBasedController.csv*    | This set can be used when actions are defined within a controller.   |
+| *StateVar_Debugging.csv*    | This set allow to add more state variable for debugging, without changing the actual state var condiguration. It can be passed additionally when defining the experiment.   |
+| *StateVar_DRL.csv*    | This set is used for a DRL agent, whereby 5 actions are defined to control all hnht only systems on a system level.  |
 
 ### Data
 
@@ -38,6 +53,7 @@ For every scenario a state variable set is defined as *StateVar_scenario.csv*.
 - Unit of thermal load is in kW
 - Unit of mass flow is in m^3/h
 - electricity consumption is positive, electricity production is positive
+- costs are positive - if money is earned, the costs get negetive
 
 ## Real Environment
 
@@ -47,11 +63,5 @@ to be developed
 
 ## ToDos
 
-- find out why heat flow rate of hex1 is in kW not W
-- add new state var in all use cases
-
-- having progress bar plot as config input
 - gas price as timeseries input
-- all Aggregate Training Data .py in one script
-- add el load from building for use-case, this is not the correct EnEffCo data yet!
-- clean reward function
+- get actual Day-Ahead prices instead of sin()
