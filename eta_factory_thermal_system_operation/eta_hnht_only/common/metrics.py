@@ -1,0 +1,235 @@
+import numpy as np
+
+SECONDS_PER_HOUR = 3600
+FROM_JOULE_TO_KWH = 1 / 3.6e6
+
+
+def costs_of_thermal_energy(costs: float, thermal_load: float, thermal_energy_stored: float) -> float:
+    """
+    This metric calculates the relative energy costs, which defines the relationship between overall energy costs and
+    thermal energy provided and stored within the supply system.
+
+    Parameters:
+        costs (float): Energy costs and other costsin € (negative costs correspond to expenses,
+        positive costs to income).
+        thermal_load (float): Thermal energy provided in kWh.
+        thermal_energy_stored (float): Thermal energy stored in kWh.
+
+    Returns:
+        float: costs per thermal energy provided and stored in €/kWh.
+
+    """
+
+    return costs / (thermal_load + thermal_energy_stored)
+
+
+def calc_stored_thermal_energy(
+    storage_volume: float, start_temperatures: list, end_temperatures: list, specific_heat_capacity: float = 4190
+) -> float:
+    """
+    This function calculates the stored energy within a thermal storage. A linear temperature sensor
+    distribution is assumed.
+
+    Parameters:
+        storage_volume (float): Storage volume in kg.
+        temperatures (list): Temperatures in consistent units, e.g.°C or Kelvin.
+        specific_heat_capacity (float): Specific heat capacity of fluid in J/(kg*K).
+
+    Returns:
+        float: Thermal energy stored in kWh.
+    """
+
+    assert len(start_temperatures) == len(end_temperatures), "Temperature arrays must have the same shape."
+
+    mean_temperature_difference = np.mean(np.array(end_temperatures) - np.array(start_temperatures))
+    # positive if energy is stored
+
+    return storage_volume * specific_heat_capacity * mean_temperature_difference * FROM_JOULE_TO_KWH
+
+
+def calcuate_energy_costs(energy_balance: np.array, energy_tariff: np.array, sampling_time: float) -> float:
+    """
+    Calculates energy costs for the episode.
+
+    Parameters:
+        energy_balance (np.array): Energy balance in kW (energy consumption is positive, energy generation is negative).
+        energy_tariff (np.array): Energy costs in €/kWh.
+        sampling_time (float): Sampling time in seconds.
+
+    Returns:
+        float: Energy costs in € (costs are positive).
+    """
+    sampling_time_in_hours = sampling_time / SECONDS_PER_HOUR
+
+    return (energy_balance * sampling_time_in_hours * energy_tariff).sum()
+
+
+def calculate_operational_costs(bstatuson: np.array, maintanance_price_per_hour: float, sampling_time: float) -> float:
+    """
+    Calculates the operational costs for the episode.
+
+    Parameters:
+        bstatuson (np.array): Boolean array of the control signal 1/0.
+        maintanance_price_per_hour (float): Maintanance costs in €/hour.
+        sampling_time (float): Sampling time in seconds.
+
+    Returns:
+        float: Operational costs in € (costs are positive).
+    """
+    if not np.all((bstatuson == 0) | (bstatuson == 1)):
+        raise ValueError("bStatusOn must be a boolean array of 1 and 0.")
+
+    sampling_time_in_hours = sampling_time / SECONDS_PER_HOUR
+    return (bstatuson * maintanance_price_per_hour * sampling_time_in_hours).sum()
+
+
+def abs_temperature_error_heating_network(temperature: float, target_temperature: float) -> float:
+    """
+    Returns the deviation of the temperature from the target temperature only if the temperature is below the target for
+    heating networks.
+
+    Parameters:
+        temperature (np.ndarray): Actual temperature values.
+        target_temperature (float): Target temperature.
+
+    Returns:
+        float: Absolutre error of temperature compared to target temperature in Kelvin.
+    """
+    return min(0, temperature - target_temperature)
+
+
+def abs_temperature_error_cooling_network(temperature: float, target_temperature: float) -> float:
+    """
+    Returns the deviation of the temperature from the target temperature only if the temperature is above the target for
+    cooling networks.
+
+    Parameters:
+        temperature (np.ndarray): Actual temperature values.
+        target_temperature (float): Target temperature.
+
+    Returns:
+        float: Absolutre error of temperature compared to target temperature in Kelvin.
+    """
+    return max(0, temperature - target_temperature)
+
+
+def rmse_heating_network(temperature: np.array, target_temperature: np.array) -> float:
+    """
+    Calculates the root mean square error (RMSE) only for temperature below the target temperature of a series.
+
+    Parameters:
+        temperature (np.ndarray): Array of actual temperature.
+        target_temperatre (np.array): Array of target temperatures.
+
+    Returns:
+        float: RMSE in Kelvin.
+    """
+    error = np.minimum(0, temperature - target_temperature)
+
+    return np.sqrt(np.mean(error**2))
+
+
+def rmse_cooling_network(temperature: np.array, target_temperature: np.array) -> float:
+    """
+    Calculates the root mean square error (RMSE) only for temperature above the target temperature of a series.
+
+    Parameters:
+        temperature (np.ndarray): Array of actual temperature.
+        target_temperatre (np.array): Array of target temperatures.
+
+    Returns:
+        float: RMSE in Kelvin.
+    """
+    error = np.maximum(0, temperature - target_temperature)
+
+    return np.sqrt(np.mean(error**2))
+
+
+def count_switch_on(bstatuson: np.array) -> int:
+    """
+    Counts the number of times the signal indicates a transition from off to on.
+
+    Parameters:
+        bstatuson (np.array): Boolean array of the control signal.
+
+    Returns:
+        int: Number of transitions from off to on.
+    """
+    bstatuson_binary = (bstatuson > 0.1).astype(int)  # convert to a binary signal
+    diffs = np.diff(bstatuson_binary)  # calculate the differences
+    n_switch_on = np.sum(diffs == 1)  # count the number of rising edges
+
+    return int(n_switch_on)
+
+
+def count_switch_off(bstatuson: np.array) -> int:
+    """
+    Counts the number of times the signal indicates a transition from on to off.
+
+    Parameters:
+        bstatuson (np.array): Boolean array of the control signal.
+
+    Returns:
+        int: Number of transitions from off to on.
+    """
+    bstatuson_binary = (bstatuson > 0.1).astype(int)  # convert to a binary signal
+    diffs = np.diff(bstatuson_binary)  # calculate the differences
+    n_switch_on = np.sum(diffs == -1)  # count the number of falling edges
+
+    return int(n_switch_on)
+
+
+def mean_runtime(bstatuson: np.array, sampling_time: float) -> float:
+    """
+        Parameters:
+        bstatuson (np.array): Boolean array of the control signal 1/0.
+        sampling_time (float): Sampling time in seconds.
+
+    Returns:
+        float: Mean runtime in hours. Returns -1 if no runtime can be calculated.
+    """
+    n_switch_on = count_switch_on(bstatuson)  # number of on switches
+    n_switch_off = count_switch_off(bstatuson)  # number of off switches
+
+    # set n_switch to the minimum of n_switch_on and n_switch_off
+    n_switch = min(n_switch_on, n_switch_off)
+
+    if n_switch == 0:
+        return -1  # no calculation possible due to edge case
+
+    if n_switch == 1 and bstatuson[0] > 0.1:
+        return -1
+
+    # otherwise it is more than one switch and starting with off
+    total_runtime = np.sum(bstatuson > 0.1) * sampling_time / SECONDS_PER_HOUR  # total runtime in hours
+    return total_runtime / (n_switch)
+
+
+def check_runtime_violation(bstatuson: np.array, min_runtime_in_hours: float, sampling_time: float) -> int:
+    """
+    Checks how many times the system violates the minimum required runtime.
+
+    Parameters:
+        bstatuson (np.array): Array of 0/1 values indicating system on/off.
+        min_runtime_in_hours (float): Minimum required runtime in hours.
+        sampling_time (float): Sampling time in seconds.
+
+    Returns:
+        int: Number of runtime violations (on-periods shorter than required).
+    """
+    n_runtime_violation = 0
+    i = 0
+    min_runtime_steps = int(min_runtime_in_hours * SECONDS_PER_HOUR / sampling_time)
+
+    while i < len(bstatuson):
+        if bstatuson[i] > 0.1:  # system turns on
+            start_idx = i
+            while i < len(bstatuson) and bstatuson[i] > 0.1:
+                i += 1
+            on_duration = i - start_idx
+            if on_duration < min_runtime_steps:
+                n_runtime_violation += 1
+        else:
+            i += 1
+
+    return n_runtime_violation

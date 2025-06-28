@@ -1,0 +1,69 @@
+{
+    "setup": {
+        "environment_import": "environment.eta_hnht_only.HeatingNetworkHighTemperature",
+        "agent_import": "stable_baselines3.ppo.ppo.PPO",
+        "vectorizer_import": "stable_baselines3.common.vec_env.SubprocVecEnv",
+        "policy_import": "stable_baselines3.ppo.MlpPolicy",
+        "tensorboard_log": true,
+        "monitor_wrapper": true,
+        "norm_wrapper_obs": true,
+        "norm_wrapper_reward": true
+    },
+    "paths": {
+        "relpath_scenarios": "data/",
+        "relpath_results": "results/"
+    },
+    "settings": {
+        "sampling_time": 300,
+        "save_model_every_x_episodes": 1000,
+        "episode_duration": 518400,
+        "n_episodes_learn": 10000,
+        "n_episodes_play": 1,
+        "n_environments": 16,
+        "plot_interval": 100,
+        "verbose": 2,
+        "seed": 123
+    },
+    "environment_specific": {
+        "statevar_scenario":["experiments_tl/eta_hnht_only/environment/StateVar_DRL.csv"],
+        "scenario_time_begin": "2024-08-11 01:00",
+        "scenario_time_end": "2025-03-20 00:00",
+        "random_sampling": true,
+        "buffer_storage_init_range":[50,70],
+        "vsi_storage_init_range":[45,75],
+        "temperature_difference_top_bottom":10,
+        "consider_algorithm_permission":true,
+        "reward_settings":{
+            "CHP1_switching_costs": 0.4,
+            "CHP2_switching_costs": 0.4,
+            "CondensingBoiler_switching_costs":0.1,
+            "VSIStorage_switching_costs":0.1,
+            "termination_costs": 200,
+            "temperature_costs":0.01
+        },
+        "scenario_files":
+            [{
+                "path": "ETAFactory_TrainingData_2024.csv",
+                "interpolation_method": "ffill",
+                "resample_method": "asfreq",
+                "time_conversion_str": "%Y-%m-%d %H:%M:%S",
+                "scale_factors": {}
+            }]
+    },
+    "agent_specific": {
+        "gamma": 0.99,
+        "n_steps": 256,
+        "ent_coef": 0.01,
+        "learning_rate": 0.00020,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "gae_lambda": 0.95,
+        "batch_size": 256,
+        "n_epochs": 4,
+        "clip_range": 0.2,
+        "verbose": 1,
+        "policy_kwargs": {
+            "net_arch": [500, 400, 300]
+        }
+    }
+}
