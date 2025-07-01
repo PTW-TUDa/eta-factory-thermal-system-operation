@@ -1,0 +1,58 @@
+{
+    "chp1":{
+        "min_runtime":{
+            "value": 3,
+            "unit": "hours per start"
+        },
+        "startup_costs":{
+            "value" : 0.1,
+            "unit" : "euro per startup"
+        },
+        "maintenance_costs":{
+            "value" : 0.42,
+            "unit" : "euro per hour"
+        }
+    },
+    "chp2":{
+        "min_runtime":{
+            "value": 3,
+            "unit": "hours per start"
+        },
+        "startup_costs":{
+            "value" : 0.1,
+            "unit" : "euro per startup"
+        },
+        "maintenance_costs":{
+            "value" : 0.42,
+            "unit" : "euro per hour"
+        }
+    },
+    "cb":{
+        "min_runtime":{
+            "value": 0,
+            "unit": "minutes per start"
+        },
+        "startup_costs":{
+            "value" : 0.05,
+            "unit" : "euro per startup"
+        },
+        "maintenance_costs":{
+            "value" : 0,
+            "unit" : "euro per hour"
+        }
+    },
+    "vsi":{
+        "min_runtime":{
+            "value": 0,
+            "unit": "minutes per start"
+        },
+        "startup_costs":{
+            "value" : 0.1,
+            "unit" : "euro per startup"
+        },
+        "maintenance_costs":{
+            "value" : 0,
+            "unit" : "euro per hour"
+        }
+    }
+}
