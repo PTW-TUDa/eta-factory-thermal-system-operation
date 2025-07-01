@@ -32,7 +32,6 @@ classifiers = [
 eta-utility = "3.2.1"
 numpy = "^1.24"
 stable_baselines3 = "^2.1"
-backports-datetime-fromisoformat = "==2.0.0"
 marshmallow = "^3.13"
 pyomo = "^6.9.2"
 
