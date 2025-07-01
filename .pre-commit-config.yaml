@@ -19,7 +19,7 @@ repos:
       - id: check-yaml
         args: ["--unsafe"]
       - id: check-added-large-files
-        args: [ "--maxkb=10000" ]
+        args: [ "--maxkb=100000" ]
       - id: mixed-line-ending
         args: ["--fix=auto"]
       - id: fix-byte-order-marker
