@@ -16,15 +16,35 @@ The figure above shows the hydraulic system of the HNHT only network. It consist
 
 The performance of various operation strategies should be evaluated using common metrics. Therefore we introduce different categories.
 
-## Energy Costs
+**Energy Consumption**
 
-## Maintanance Costs
+The gas and electricity consumption is calculated and evaluated in kWh. Since this energy consumption depends heavily on whether a thermal store is full or empty at the end of the episode, the change in thermal energy stored within the system boundary is also calculated.
+
+The relevant factor is then the ratio of consumed energy (gas and electricity) and stored thermal energy plus supplied thermal energy.
+
+$$
+\text{energy efficiency} = \frac{E_{\text{gas}} + E_{\text{el}}}{E_{\text{th, stored}} + E_{\text{th, load}}}
+$$
+
+**Maintanance Costs**
 
 The CHP (combined heat and power units) have a maintenance contract under which they are billed per operating hour. This is taken into account accordingly in the evaluation.
 
-## Switching Frequency
+**Energy Costs**
 
-## Security of Supply
+**Total Costs**
+
+The relevant factor is the total costs (energy costs and maintanance costs) and stored thermal energy plus supplied thermal energy.
+
+$$
+\text{costs of thermal energy} = \frac{\text{total costs}}{E_{\text{th, stored}} + E_{\text{th, load}}}
+$$
+
+
+**Switching Frequency**
+
+
+**Security of Supply**
 
 The security of supply is measured based on the uppter buffer temperature, since this equals the consumer feed temperature. To ensure security of supply, this temperature should be greater than the target temperatre. The target temperature is dependent on the operation mode:
 - production mode: 70 °C
