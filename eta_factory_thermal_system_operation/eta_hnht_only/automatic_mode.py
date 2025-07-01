@@ -5,6 +5,9 @@ import pathlib
 from eta_utility import get_logger
 from eta_utility.eta_x import ETAx
 
+SECONDS_PER_HOUR = 60 * 60
+SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
+
 
 def main() -> None:
     get_logger()
@@ -14,7 +17,7 @@ def main() -> None:
         "settings": {
             "n_environments": 1,
             "n_episodes_play": 1,
-            "episode_duration": 60 * 60 * 12,  # 17520
+            "episode_duration": SECONDS_PER_DAY * 3,
             "sampling_time": 60,  # 1 min
             "plot_interval": 1,
         },
@@ -35,7 +38,7 @@ def main() -> None:
         relpath_config="config/",
     )
 
-    experiment_1.play("automatic_mode_12hours", "experiment_1")
+    experiment_1.play("automatic_mode_3days", "experiment_1")
 
 
 if __name__ == "__main__":
