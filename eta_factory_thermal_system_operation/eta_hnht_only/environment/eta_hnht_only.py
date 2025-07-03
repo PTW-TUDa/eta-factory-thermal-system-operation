@@ -35,7 +35,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
     # set info
     version = "v0"
     description = "(c) Tobias Lademann"
-    fmu_name = "eta_hnht_only_Cvode"
+    fmu_name = "eta_hnht_only_dassl"
 
     def __init__(  # noqa: PLR0913
         self,
