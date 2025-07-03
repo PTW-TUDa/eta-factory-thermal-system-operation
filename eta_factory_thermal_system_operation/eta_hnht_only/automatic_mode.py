@@ -22,7 +22,7 @@ def main() -> None:
             "plot_interval": 1,
         },
         "environment_specific": {
-            "StateVar_scenario": [
+            "statevar_scenario": [
                 "eta_factory_thermal_system_operation/eta_hnht_only/environment/StateVar_AutomaticMode.csv"
             ],
             "scenario_time_begin": "2024-11-12 01:00",  # start from 2024-08-07 01:00
