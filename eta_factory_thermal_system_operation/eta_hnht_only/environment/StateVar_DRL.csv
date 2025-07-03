@@ -4,6 +4,10 @@ HNHT.VSIStorageSystem.localSetParameters.bLoadingAlgorithm;True;;HNHT.VSIStorage
 HNHT.CHP1System.control.bSetStatusOnAlgorithm;True;;HNHT.CHP1System.control.bSetStatusOnAlgorithm;True;;;;;;;;
 HNHT.CHP2System.control.bSetStatusOnAlgorithm;True;;HNHT.CHP2System.control.bSetStatusOnAlgorithm;True;;;;;;;;
 HNHT.CondensingBoilerSystem.control.bSetStatusOnAlgorithm;True;;HNHT.CondensingBoilerSystem.control.bSetStatusOnAlgorithm;True;;;;;;;;
+HNHT.VSIStorageSystem.control.bAlgorithmModeActivated;;;HNHT.VSIStorageSystem.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;
+HNHT.CHP1System.control.bAlgorithmModeActivated;;;HNHT.CHP1System.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;
+HNHT.CHP2System.control.bAlgorithmModeActivated;;;HNHT.CHP2System.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;
+HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated;;;HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;
 T_ambient;;;T_ambient;True;;True;t_amb;;-273.15;273.15;;
 fHeatFlowRate_CentralMachineHeating;;;fHeatFlowRate_CentralMachineHeating;True;;True;central_machine_heating_thermal_load;;;;;
 fHeatFlowRate_HeatExchanger1;;;fHeatFlowRate_HeatExchanger1;True;;True;hex1_thermal_load;;;;;
