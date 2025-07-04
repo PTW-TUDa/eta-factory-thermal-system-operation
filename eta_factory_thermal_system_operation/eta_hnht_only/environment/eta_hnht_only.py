@@ -126,16 +126,21 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         self._actions_valid(action)
         self.state["step_success"], _ = self._update_state(action)
 
-        # check if state is in valid boundaries
-        self.state["terminate_step"] = not StateConfig.within_abort_conditions(self.state_config, self.state)
+        # check if sim step was successfull
+        if self.state["step_success"]:
+            # check if state is in valid boundaries
+            self.state["terminate_step"] = not StateConfig.within_abort_conditions(self.state_config, self.state)
 
-        # check for algorithm permission and terminate episode, if necessary
-        if self.consider_algorithm_permission:
-            self.state["terminate_step"] = not self.state["Strategy.hnhtControl.bAlgorithmPermission"]
+            # check for algorithm permission and terminate episode, if necessary
+            if self.consider_algorithm_permission:
+                self.state["terminate_step"] = not self.state["Strategy.hnhtControl.bAlgorithmPermission"]
+        else:
+            self.state = self.state_backup  # set state to state backup to allow reward and additional state calculation
+            self.state["terminate_step"] = True
+            logging.info("Simulation step was not successfull. Reset current state...")
 
         # check if episode is over or not
-        done = self._done() or not self.state["step_success"]
-        done = done if not self.state["terminate_step"] else True
+        done = self._done() if not self.state["terminate_step"] else True
 
         estimated_remaining_time = (
             (datetime.now(timezone.utc) - self.startTime)
