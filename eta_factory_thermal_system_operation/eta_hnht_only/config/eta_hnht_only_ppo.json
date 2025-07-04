@@ -34,10 +34,12 @@
         "temperature_difference_top_bottom":10,
         "consider_algorithm_permission":true,
         "reward_settings":{
-            "CHP1_switching_costs": 0.4,
-            "CHP2_switching_costs": 0.4,
+            "chp1_switching_costs": 0.4,
+            "chp2_switching_costs": 0.4,
             "CondensingBoiler_switching_costs":0.1,
-            "VSIStorage_switching_costs":0.1,
+            "vsi_storage_switching_costs":0.1,
+            "chp1_maintanance_costs": 0.41,
+            "chp2_maintanance_costs": 0.41,
             "termination_costs": 200,
             "temperature_costs":0.01
         },

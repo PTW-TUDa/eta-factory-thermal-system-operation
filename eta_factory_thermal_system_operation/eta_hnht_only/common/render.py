@@ -236,6 +236,8 @@ def render_hnht_only_episode(self, name_suffix=""):  # noqa: PLR0915
     ax.plot(x, y["electric_costs"].cumsum(), color="orange", linestyle="--", label="Electricity Costs")
     ax.plot(x, y["gas_costs"].cumsum(), color="brown", linestyle="--", label="Gas Costs")
     ax.plot(x, y["temperature_costs"].cumsum(), color="red", linestyle="--", label="Temperature Costs")
+    ax.plot(x, y["switching_costs"].cumsum(), color="violet", linestyle="--", label="Switch Costs")
+    ax.plot(x, y["maintanance_costs"].cumsum(), color="gray", linestyle="--", label="Maintanance Costs")
     ax.plot(x, y["reward_total"].cumsum(), color="black", label="Total Costs")
     ax.set_ylabel("Costs [€]")
     ax.set_xticks(tick_positions)

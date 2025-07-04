@@ -233,6 +233,18 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
         self.state["gas_costs"] = gas_price * self.state["hnht_gas_consumption"] * self.sampling_time / SECONDS_PER_HOUR
 
+        self.state["maintanance_costs"] = (
+            self.reward_settings["chp1_maintanance_costs"]
+            * self.state["HNHT.CHP1System.CHP.bStatusOn"]
+            * self.sampling_time
+            / SECONDS_PER_HOUR
+        ) + (
+            self.reward_settings["chp2_maintanance_costs"]
+            * self.state["HNHT.CHP2System.CHP.bStatusOn"]
+            * self.sampling_time
+            / SECONDS_PER_HOUR
+        )  # maintanance costs are in euro per hour
+
         # temperature costs
         self.state["temperature_costs"] = -(
             self.reward_settings["temperature_costs"] * self.state["absolute_temperature_error"]
@@ -244,12 +256,12 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
             switch_cost(
                 self.state_backup["HNHT.CHP1System.CHP.bStatusOn"],
                 self.state["HNHT.CHP1System.CHP.bStatusOn"],
-                self.reward_settings["CHP1_switching_costs"],
+                self.reward_settings["chp1_switching_costs"],
             )
             + switch_cost(
                 self.state_backup["HNHT.CHP2System.CHP.bStatusOn"],
                 self.state["HNHT.CHP2System.CHP.bStatusOn"],
-                self.reward_settings["CHP2_switching_costs"],
+                self.reward_settings["chp2_switching_costs"],
             )
             + switch_cost(
                 self.state_backup["HNHT.CondensingBoilerSystem.controlState.bStatusOn"],
@@ -259,11 +271,11 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
             + switch_cost(
                 self.state_backup["HNHT.VSIStorageSystem.controlState.bStatusOn"],
                 self.state["HNHT.VSIStorageSystem.controlState.bStatusOn"],
-                self.reward_settings["VSIStorage_switching_costs"]
+                self.reward_settings["vsi_storage_switching_costs"]
                 + switch_cost(
                     self.state_backup["HNHT.VSIStorageSystem.selectLocalControlModeBoolean.bLoading"],
                     self.state["HNHT.VSIStorageSystem.selectLocalControlModeBoolean.bLoading"],
-                    self.reward_settings["VSIStorage_switching_costs"],
+                    self.reward_settings["vsi_storage_switching_costs"],
                 ),
             )
         )
@@ -279,7 +291,9 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         self.state["reward_total"] = (
             self.state["electric_costs"]
             + self.state["gas_costs"]
+            + self.state["maintanance_costs"]
             + self.state["temperature_costs"]
+            + self.state["switching_costs"]
             + self.state["termination_costs"]
         )
 
