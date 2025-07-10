@@ -126,7 +126,7 @@ def render_hnht_only_episode(self, name_suffix=""):  # noqa: PLR0915
     color_y_1 = cmap(norm_y_1)[:3]  # RGBA format
 
     custom_lines = [Line2D([0], [0], color=color_y_0, lw=3), Line2D([0], [0], color=color_y_1, lw=3)]
-    ax.legend(custom_lines, ["Off", "On"], bbox_to_anchor=(1.0, 0.5), loc="center left", ncol=1)
+    ax.legend(custom_lines, ["False", "True"], bbox_to_anchor=(1.0, 0.5), loc="center left", ncol=1)
 
     # --- Strategy Information ---
 
@@ -153,7 +153,7 @@ def render_hnht_only_episode(self, name_suffix=""):  # noqa: PLR0915
     )
     ax.plot(x, y["HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate"], color="grey", linestyle="--", label="VSI")
 
-    ax.set_ylabel("Volume Flow [m^3/h]")
+    ax.set_ylabel("Volume Flow in m^3/h")
     ax.set_xticks(tick_positions)
     ax.set_xticklabels(tick_labels, rotation=45)
     ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
@@ -170,7 +170,7 @@ def render_hnht_only_episode(self, name_suffix=""):  # noqa: PLR0915
     ax.plot(x, y["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"], color="black", label="HEX1")
     ax.plot(x, y["MassFlow_HeatExchanger1"], color="black", linestyle="--", label="HEX1 - target")
 
-    ax.set_ylabel("Volume Flow [m^3/h]")
+    ax.set_ylabel("Volume Flow in m^3/h")
     ax.set_xticks(tick_positions)
     ax.set_xticklabels(tick_labels, rotation=45)
     ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
@@ -194,7 +194,7 @@ def render_hnht_only_episode(self, name_suffix=""):  # noqa: PLR0915
         label="VSI (lower)",
     )
 
-    ax.set_ylabel("Temperature [°C]")
+    ax.set_ylabel("Temperature in °C")
     ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
     ax.grid(alpha=0.1)
 
@@ -218,14 +218,14 @@ def render_hnht_only_episode(self, name_suffix=""):  # noqa: PLR0915
         linestyle="--",
         label="ETA-Factory Electricity Consumption",
     )
-    ax.set_ylabel("Energy [kW]")
+    ax.set_ylabel("Power in kW")
     ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
     ax.grid(alpha=0.1)
 
     # --- (5) Energy Price ---
     ax = axes[7]
     ax.plot(x, y["s_price_electricity_00h"], color="black", label="El. Price")
-    ax.set_ylabel("Price [€/kWh]")
+    ax.set_ylabel("Price in €/kWh")
     ax.set_xticks(tick_positions)
     ax.set_xticklabels(tick_labels, rotation=45)
     ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
@@ -239,7 +239,7 @@ def render_hnht_only_episode(self, name_suffix=""):  # noqa: PLR0915
     ax.plot(x, y["switching_costs"].cumsum(), color="violet", linestyle="--", label="Switch Costs")
     ax.plot(x, y["maintanance_costs"].cumsum(), color="gray", linestyle="--", label="Maintanance Costs")
     ax.plot(x, y["reward_total"].cumsum(), color="black", label="Total Costs")
-    ax.set_ylabel("Costs [€]")
+    ax.set_ylabel("Costs in €")
     ax.set_xticks(tick_positions)
     ax.set_xticklabels(tick_labels, rotation=45)
     ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
@@ -253,7 +253,7 @@ def render_hnht_only_episode(self, name_suffix=""):  # noqa: PLR0915
     ax.plot(x, -y["fHeatFlowRate_StaticHeating"], color="lightgray", linestyle="--", label="SH - target")
     ax.plot(x, y["HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate"], color="green", label="HEX1")
     ax.plot(x, -y["fHeatFlowRate_HeatExchanger1"], color="mediumseagreen", linestyle="--", label="HEX1 - target")
-    ax.set_ylabel("Thermal Load [kW]")
+    ax.set_ylabel("Thermal Load in kW")
     ax.set_xticks(tick_positions)
     ax.set_xticklabels(tick_labels, rotation=45)
     ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")

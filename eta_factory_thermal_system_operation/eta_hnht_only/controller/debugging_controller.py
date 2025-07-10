@@ -41,12 +41,11 @@ class RuleBasedController(RuleBased):
         """
         action = dict.fromkeys(self.action_names, 0)
 
+        action["HNHT.CHP1System.control.bSetStatusOnAlgorithm"] = 1
+        action["HNHT.CHP2System.control.bSetStatusOnAlgorithm"] = 0
+        action["HNHT.CondensingBoilerSystem.control.bSetStatusOnAlgorithm"] = 0
         action["HNHT.VSIStorageSystem.control.bSetStatusOnAlgorithm"] = 0
         action["HNHT.VSIStorageSystem.localSetParameters.bLoadingAlgorithm"] = 0
-        action["HNHT.CHP2System.control.bSetStatusOnAlgorithm"] = 1
-        action["HNHT.CondensingBoilerSystem.control.bSetStatusOnAlgorithm"] = 0
-
-        action["HNHT.CHP1System.control.bSetStatusOnAlgorithm"] = 1
 
         actions = []
         actions.append(list(action.values()))

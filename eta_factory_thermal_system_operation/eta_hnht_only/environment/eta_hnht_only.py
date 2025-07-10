@@ -8,12 +8,12 @@ from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
+from common.action_spaces import AutomaticActionSpace, DRLAgentActionSpace, RuleBasedActionSpace
 from common.render import render_hnht_only_episode, render_hnht_only_evaluation_metrics
 from eta_utility import timeseries
 from eta_utility.eta_x import ConfigOptRun
 from eta_utility.eta_x.envs import BaseEnvSim, StateConfig
 from eta_utility.type_hints import StepResult, TimeStep
-from gymnasium import spaces
 from gymnasium.utils import seeding
 from scipy.special import expit
 
@@ -24,6 +24,11 @@ from eta_factory_thermal_system_operation.eta_hnht_only.common.state_var_process
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 SECONDS_PER_HOUR = 3600
+ACTION_SPACE_CLASSES = {
+    "AutomaticActionSpace": AutomaticActionSpace,
+    "RuleBasedActionSpace": RuleBasedActionSpace,
+    "DRLAgentActionSpace": DRLAgentActionSpace,
+}
 
 
 class HeatingNetworkHighTemperature(BaseEnvSim):
@@ -47,6 +52,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         sampling_time: float,
         episode_duration: TimeStep | str,
         log_remaining_time: bool = False,
+        action_space_class: str,
         statevar_scenario: str,
         scenario_time_begin: datetime.datetime | str,
         scenario_time_end: datetime.datetime | str,
@@ -73,6 +79,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
         # make variables readable class-wide
         self.log_remaining_time = log_remaining_time
+        self.action_space_class = action_space_class
         self.statevar_scenario = statevar_scenario
         self.random_sampling = random_sampling
 
@@ -104,12 +111,13 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         # add another ffillna cause only values which are missing beceause of resampling are interpolated in eta_utility
         self.scenario_data = self.import_scenario(*scenario_files).ffill()
 
-        # define action space
-        self.n_action_space = len(
-            self.state_config.actions
-        )  # get number of actions agent has to give from state_config
-        self.action_space = spaces.MultiDiscrete(np.full(self.n_action_space, 2))  # set 2 discrete actions (On, Off)
-        self.action_disc_index = [0] * self.n_action_space  # initialize action
+        try:
+            action_space_class_callable = ACTION_SPACE_CLASSES[action_space_class]
+        except KeyError as e:
+            raise ValueError(f"Invalid action_space_class: '{action_space_class}'") from e
+
+        self.action_space_instance = action_space_class_callable()
+        self.action_space = self.action_space_instance.action_space
 
         # get observation_space (always continuous)
         self.observation_space = self.state_config.continuous_obs_space()
@@ -126,7 +134,8 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
         # check actions for vilidity, perform simulation step and load new external values for the next time step
         self._actions_valid(action)
-        self.state["step_success"], _ = self._update_state(action)
+        mapped_action = self.action_space_instance.map_action(action)
+        self.state["step_success"], _ = self._update_state(mapped_action)
 
         # check if sim step was successfull
         if self.state["step_success"]:

@@ -5,6 +5,9 @@ import pathlib
 from eta_utility import get_logger
 from eta_utility.eta_x import ETAx
 
+SECONDS_PER_HOUR = 60 * 60
+SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
+
 
 def main() -> None:
     get_logger()
@@ -12,8 +15,14 @@ def main() -> None:
 
     config_experiment_1_learn = {
         "setup": {"agent_import": "controller.debugging_controller.RuleBasedController"},
-        "settings": {"n_environments": 1, "n_episodes_play": 1, "episode_duration": 60 * 60 * 2, "plot_interval": 1},
+        "settings": {
+            "n_environments": 1,
+            "n_episodes_play": 1,
+            "episode_duration": SECONDS_PER_DAY * 1,
+            "plot_interval": 1,
+        },
         "environment_specific": {
+            "action_space_class": "RuleBasedActionSpace",
             "statevar_scenario": [
                 "eta_factory_thermal_system_operation/eta_hnht_only/environment/StateVar_RuleBasedController.csv"
             ],

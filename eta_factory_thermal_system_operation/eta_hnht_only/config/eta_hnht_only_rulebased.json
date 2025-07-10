@@ -21,6 +21,7 @@
         "seed": 123
     },
     "environment_specific": {
+        "action_space_class":"AutomaticActionSpace",
         "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/environment/StateVar_AutomaticMode.csv"],
         "scenario_time_begin": "2024-08-07 01:00",
         "scenario_time_end": "2025-03-25 00:00",
