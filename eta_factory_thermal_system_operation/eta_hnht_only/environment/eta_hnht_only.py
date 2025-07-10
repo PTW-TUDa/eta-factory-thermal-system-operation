@@ -21,7 +21,7 @@ import eta_factory_thermal_system_operation.eta_hnht_only.common.metrics as metr
 from eta_factory_thermal_system_operation.eta_hnht_only.common.evaluate_performance import evaluate_episode
 from eta_factory_thermal_system_operation.eta_hnht_only.common.state_var_processing import get_state_vars
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 SECONDS_PER_HOUR = 3600
 
@@ -46,6 +46,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         *,
         sampling_time: float,
         episode_duration: TimeStep | str,
+        log_remaining_time: bool = False,
         statevar_scenario: str,
         scenario_time_begin: datetime.datetime | str,
         scenario_time_end: datetime.datetime | str,
@@ -71,6 +72,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         )
 
         # make variables readable class-wide
+        self.log_remaining_time = log_remaining_time
         self.statevar_scenario = statevar_scenario
         self.random_sampling = random_sampling
 
@@ -149,13 +151,14 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         )
         total_steps = self.episode_duration / self.sampling_time
 
-        logging.info(
-            "Episode: %s | Progress: %s of %s time steps - Estimated remaining time: %s",
-            self.n_episodes,
-            self.n_steps,
-            total_steps,
-            estimated_remaining_time,
-        )
+        if self.log_remaining_time:
+            logging.info(
+                "Episode: %s | Progress: %s of %s time steps - Estimated remaining time: %s",
+                self.n_episodes,
+                self.n_steps,
+                total_steps,
+                estimated_remaining_time,
+            )
 
         # calculate additional state information
         self.calc_additional_state_variables()
