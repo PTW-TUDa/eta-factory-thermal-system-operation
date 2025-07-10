@@ -6,6 +6,9 @@ from eta_utility import get_logger
 from eta_utility.eta_x import ETAx
 from eta_utility.eta_x.common import LinearSchedule
 
+SECONDS_PER_HOUR = 60 * 60
+SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
+
 
 def main() -> None:
     get_logger()
@@ -22,7 +25,7 @@ def main() -> None:
             "n_environments": 16,
             "n_episodes_learn": 1000,
             "n_episodes_play": 1,
-            "episode_duration": 60 * 60 * 24 * 7,  # 7 days,
+            "episode_duration": SECONDS_PER_DAY * 7,  # 7 days,
             "sampling_time": 60 * 5,  # 5 min
             "plot_interval": 100,
         },
