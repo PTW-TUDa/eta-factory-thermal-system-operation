@@ -11,4 +11,3 @@ HNHT.StaticHeatingSystem.port_a.p;;;HNHT.StaticHeatingSystem.port_a.p;;True;;;;;
 HNHT.CentralMachineHeatingSystem.m_flow_in;;;HNHT.CentralMachineHeatingSystem.m_flow_in;;True;;;;;;;
 HNHT.CentralMachineHeatingSystem.idealConsumer_DefinedMassFlow.switch1.y;;;HNHT.CentralMachineHeatingSystem.idealConsumer_DefinedMassFlow.switch1.y;;True;;;;;;;
 HNHT.CentralMachineHeatingSystem.idealConsumer_DefinedMassFlow.volume.medium.T;;;HNHT.CentralMachineHeatingSystem.idealConsumer_DefinedMassFlow.volume.medium.T;;True;;;;;;;
-HNHT.CentralMachineHeatingSystem.idealConsumer_DefinedMassFlow.greaterThreshold.y;;;HNHT.CentralMachineHeatingSystem.idealConsumer_DefinedMassFlow.greaterThreshold.y;;True;;;;;;;
