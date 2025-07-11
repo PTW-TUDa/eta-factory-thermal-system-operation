@@ -64,6 +64,7 @@ cover/
 *.mo
 *.pot
 dsfinal.txt
+eventlog.txt
 
 # Django stuff:
 *.log
