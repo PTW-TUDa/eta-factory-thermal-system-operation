@@ -117,7 +117,10 @@ def evaluate_episode(self, name_suffix=""):
     )
 
     # calulate energy production in relation to consumption
-    energy_efficiency = (thermal_load_total + stored_energy_total) / (energy_consumption_sum) * 100
+    if energy_consumption_sum == 0:
+        energy_efficiency = -1
+    else:
+        energy_efficiency = (thermal_load_total + stored_energy_total) / (energy_consumption_sum) * 100
 
     ### Temperature Requirements ###
 
