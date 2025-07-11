@@ -28,50 +28,50 @@ $$
 
 **2. Costs**
 
-Electrical Energy Costs:
+*Electrical Energy Costs:*
 
 The CHPs produce electrical energy, white the pumps are consumers. For this use case, we assume that there is no remuneration for feed-in due to the low electrical CHP power output (6 and 9 kW). This leads to a more complex relationship between CHP operation and electrical costs, as the power consumption of the rest of the factory, including other energy supply systems, production machines and the building, must be considered.
 
 If no electricity is fed into the grid at the level of the entire factory, the electricity costs are calculated as follows:
 
 $$
-\text{costs_{el}} = hnht_{\text{electricity_consumption}} * C_{el}
+\text{costs}_{\mathrm{el}} = hnht_{\mathrm{electricity\_consumption}} \times C_{\mathrm{el}}
 $$
 
 Otherwise, we just calculate costs for the amount of overall electrical energy, which the CHPs compensate for:
 
 $$
-\text{costs_{el}} = eta_{\text{electricity_consumption}} * C_{el}
+\mathrm{costs}_{\mathrm{el}} = \eta_{\mathrm{electricity\_consumption}} \times C_{\mathrm{el}}
 $$
 
 This leads to the fact that electrical energy fed into the grid does not generate any income. Note, thate $\text{costs_{el}}$ is mostly negative due to the CHPs. We assume Day-Ahead prices.
 
-Gas Energy Costs:
+*Gas Energy Costs:*
 
 To calculate the gas costs we assume a constant gas price:
 
 $$
-\text{costs_{gas}} = hnht_{\text{gas_consumption}} * C_{gas}
+\mathrm{costs}_{\mathrm{gas}} = hnht_{\mathrm{gas\_consumption}} \times C_{\mathrm{gas}}
 $$
 
-Maintanance:
+*Maintanance:*
 
 The CHP (combined heat and power units) have a maintenance contract under which they are billed per operating hour. This is taken into account accordingly in the evaluation.
 
 $$
-\text{costs_{maintanance}} = CHP_{runtime} * C_{maintanance}
+\mathrm{costs}_{\mathrm{maintenance}} = CHP_{\mathrm{runtime}} \times C_{\mathrm{maintenance}}
 $$
 
-Total Costs:
+*Total Costs:*
 
 While we do calculate the total costs, we do compare strategies based on the stored thermal energy plus supplied thermal energy as described above.
 
 $$
-\text{costs of thermal energy} = \frac{C_{\text{{total}}}}{E_{\text{th, stored}} + E_{\text{th, load}}}
+\mathrm{costs\ of\ thermal\ energy} = \frac{C_{\mathrm{total}}}{E_{\mathrm{th,\ stored}} + E_{\mathrm{th,\ load}}}
 $$
 
 
-**Security of Supply**
+**3. Security of Supply**
 
 The security of supply is measured based on the uppter buffer temperature, since this equals the consumer feed temperature. To ensure security of supply, this temperature should be greater than the target temperatre. The target temperature is dependent on the operation mode:
 - production mode: 70 °C
@@ -79,10 +79,11 @@ The security of supply is measured based on the uppter buffer temperature, since
 
 Since a greater deviation from this target value means a greater loss in terms of security of supply, we consider the RMSE. This is only calculated for downward deviations, as a higher temperature does not restrict the security of supply.
 $$
-e_i = \text{temperature}_i - \text{target\_temperature}
+e_i = \mathrm{temperature}_i - \mathrm{target\_temperature}
 $$
+
 $$
-\text{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^{n} e_i^2} \quad \text{for } e_i < 0
+\mathrm{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^{n} e_i^2} \quad \text{for } e_i < 0
 $$
 
 **4. Wear and Tear**
@@ -92,7 +93,7 @@ While there are specifications for the CHPs regarding the minimum runtime per st
 Therefore we calculate minimum runtime violations as well as the average runtime per start.
 
 $$
-\text{chp mean runtime} = \frac{\text{total_runtime}}{n_{\text{switches}}}
+\mathrm{CHP\ mean\ runtime} = \frac{\mathrm{total\_runtime}}{n_{\mathrm{switches}}}
 $$
 
 ## Simulation Environment
