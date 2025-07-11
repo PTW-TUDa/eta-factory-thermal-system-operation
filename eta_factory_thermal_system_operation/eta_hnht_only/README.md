@@ -23,7 +23,7 @@ The gas and electricity consumption is calculated and evaluated in kWh. Since th
 The relevant factor is then the ratio of consumed energy (gas and electricity) and stored thermal energy plus supplied thermal energy.
 
 $$
-\text{energy efficiency} = \frac{E_{\text{gas}} + E_{\text{el}}}{E_{\text{th, stored}} + E_{\text{th, load}}} * 100 \%
+\text{energy efficiency} = \frac{E_{\text{gas}} + E_{\text{el}}}{E_{\text{th, stored}} + E_{\text{th, load}}} \quad 100 \%
 $$
 
 **2. Costs**
@@ -41,10 +41,10 @@ $$
 Otherwise, we just calculate costs for the amount of overall electrical energy, which the CHPs compensate for:
 
 $$
-\mathrm{costs}_{\mathrm{el}} = \eta_{\mathrm{electricity\_consumption}} \times C_{\mathrm{el}}
+\mathrm{costs}_{\mathrm{el}} = eta_{\mathrm{electricity\_consumption}} \times C_{\mathrm{el}}
 $$
 
-This leads to the fact that electrical energy fed into the grid does not generate any income. Note, thate $\text{costs_{el}}$ is mostly negative due to the CHPs. We assume Day-Ahead prices.
+This leads to the fact that electrical energy fed into the grid does not generate any income. Note, that $\mathrm{costs}_{\mathrm{el}}$ is mostly negative due to the CHPs. We assume Day-Ahead prices.
 
 *Gas Energy Costs:*
 
@@ -56,7 +56,7 @@ $$
 
 *Maintanance:*
 
-The CHP (combined heat and power units) have a maintenance contract under which they are billed per operating hour. This is taken into account accordingly in the evaluation.
+The CHPs have a maintenance contract under which they are billed per operating hour. This is taken into account accordingly in the evaluation.
 
 $$
 \mathrm{costs}_{\mathrm{maintenance}} = CHP_{\mathrm{runtime}} \times C_{\mathrm{maintenance}}
@@ -64,7 +64,7 @@ $$
 
 *Total Costs:*
 
-While we do calculate the total costs, we do compare strategies based on the stored thermal energy plus supplied thermal energy as described above.
+While we do calculate the total costs, we do compare strategies based on the costs per stored thermal energy plus supplied thermal energy as described above.
 
 $$
 \mathrm{costs\ of\ thermal\ energy} = \frac{C_{\mathrm{total}}}{E_{\mathrm{th,\ stored}} + E_{\mathrm{th,\ load}}}
@@ -79,7 +79,7 @@ The security of supply is measured based on the uppter buffer temperature, since
 
 Since a greater deviation from this target value means a greater loss in terms of security of supply, we consider the RMSE. This is only calculated for downward deviations, as a higher temperature does not restrict the security of supply.
 $$
-e_i = \mathrm{temperature}_i - \mathrm{target\_temperature}
+e_i = \mathrm{T}_i - \mathrm{T}_{\mathrm{target}, i}
 $$
 
 $$
