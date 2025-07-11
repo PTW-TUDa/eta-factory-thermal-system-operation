@@ -165,7 +165,7 @@ def evaluate_episode(self, name_suffix=""):
     ### define dict ###
 
     results_dict = {
-        "energy": {
+        "energy_efficiency": {
             "energy_consumption_electrical": {"value": round(energy_consumption_electrical_sum, 2), "unit": "kWh"},
             "energy_consumption_gas": {"value": round(energy_consumption_gas_sum, 2), "unit": "kWh"},
             "energy_consumption_total": {"value": round(energy_consumption_sum, 2), "unit": "kWh"},
@@ -180,7 +180,7 @@ def evaluate_episode(self, name_suffix=""):
             "costs_total": {"value": round(total_costs, 2), "unit": "Euro"},
             "costs_of_thermal_energy": {"value": round(cote, 4), "unit": "Euro/kWh"},
         },
-        "temperature": {
+        "security_of_supply": {
             "exceeded_temperature_limits_abs": {"value": round(exceeded_temperature_limits_abs, 2), "unit": "hours"},
             "exceeded_temperature_limits_relative": {
                 "value": round(exceeded_temperature_limits_relative, 2),
@@ -188,7 +188,7 @@ def evaluate_episode(self, name_suffix=""):
             },
             "rmse": {"value": round(rmse, 2), "unit": "Kelvin"},
         },
-        "switching": {
+        "wear_and_tear": {
             "n_chp1_runtime_violation": {"value": n_runtime_violation_chp1, "unit": "-"},
             "n_chp2_runtime_violation": {"value": n_runtime_violation_chp2, "unit": "-"},
             "chp1_mean_runtime": {"value": round(mean_runtime_chp1, 2), "unit": "hours"},

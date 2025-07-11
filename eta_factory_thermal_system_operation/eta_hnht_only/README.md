@@ -14,34 +14,61 @@ The figure above shows the hydraulic system of the HNHT only network. It consist
 
 ## Evaluation Metrics
 
-The performance of various operation strategies should be evaluated using common metrics. Therefore we introduce different categories.
+The performance of various operation strategies should be evaluated using common metrics. These are independent of a strategy cost function. For this purpose we introduce different categories.
 
-**Energy Consumption**
+**1. Energy Efficiency**
 
-The gas and electricity consumption is calculated and evaluated in kWh. Since this energy consumption depends heavily on whether a thermal store is full or empty at the end of the episode, the change in thermal energy stored within the system boundary is also calculated.
+The gas and electricity consumption is calculated and evaluated in kWh. Since this energy consumption depends heavily on whether a thermal storage is full or empty at the beginning and end of the episode, the change in thermal energy stored within the system boundary is also calculated.
 
 The relevant factor is then the ratio of consumed energy (gas and electricity) and stored thermal energy plus supplied thermal energy.
 
 $$
-\text{energy efficiency} = \frac{E_{\text{gas}} + E_{\text{el}}}{E_{\text{th, stored}} + E_{\text{th, load}}}
+\text{energy efficiency} = \frac{E_{\text{gas}} + E_{\text{el}}}{E_{\text{th, stored}} + E_{\text{th, load}}} * 100 \%
 $$
 
-**Maintanance Costs**
+**2. Costs**
+
+Electrical Energy Costs:
+
+The CHPs produce electrical energy, white the pumps are consumers. For this use case, we assume that there is no remuneration for feed-in due to the low electrical CHP power output (6 and 9 kW). This leads to a more complex relationship between CHP operation and electrical costs, as the power consumption of the rest of the factory, including other energy supply systems, production machines and the building, must be considered.
+
+If no electricity is fed into the grid at the level of the entire factory, the electricity costs are calculated as follows:
+
+$$
+\text{costs_{el}} = hnht_{\text{electricity_consumption}} * C_{el}
+$$
+
+Otherwise, we just calculate costs for the amount of overall electrical energy, which the CHPs compensate for:
+
+$$
+\text{costs_{el}} = eta_{\text{electricity_consumption}} * C_{el}
+$$
+
+This leads to the fact that electrical energy fed into the grid does not generate any income. Note, thate $\text{costs_{el}}$ is mostly negative due to the CHPs. We assume Day-Ahead prices.
+
+Gas Energy Costs:
+
+To calculate the gas costs we assume a constant gas price:
+
+$$
+\text{costs_{gas}} = hnht_{\text{gas_consumption}} * C_{gas}
+$$
+
+Maintanance:
 
 The CHP (combined heat and power units) have a maintenance contract under which they are billed per operating hour. This is taken into account accordingly in the evaluation.
 
-**Energy Costs**
-
-**Total Costs**
-
-The relevant factor is the total costs (energy costs and maintanance costs) and stored thermal energy plus supplied thermal energy.
-
 $$
-\text{costs of thermal energy} = \frac{\text{total costs}}{E_{\text{th, stored}} + E_{\text{th, load}}}
+\text{costs_{maintanance}} = CHP_{runtime} * C_{maintanance}
 $$
 
+Total Costs:
 
-**Switching Frequency**
+While we do calculate the total costs, we do compare strategies based on the stored thermal energy plus supplied thermal energy as described above.
+
+$$
+\text{costs of thermal energy} = \frac{C_{\text{{total}}}}{E_{\text{th, stored}} + E_{\text{th, load}}}
+$$
 
 
 **Security of Supply**
@@ -51,6 +78,22 @@ The security of supply is measured based on the uppter buffer temperature, since
 - building mode: 55 °C
 
 Since a greater deviation from this target value means a greater loss in terms of security of supply, we consider the RMSE. This is only calculated for downward deviations, as a higher temperature does not restrict the security of supply.
+$$
+e_i = \text{temperature}_i - \text{target\_temperature}
+$$
+$$
+\text{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^{n} e_i^2} \quad \text{for } e_i < 0
+$$
+
+**4. Wear and Tear**
+
+While there are specifications for the CHPs regarding the minimum runtime per start (3 hours per start on average), the longer the running time per start, the better.
+
+Therefore we calculate minimum runtime violations as well as the average runtime per start.
+
+$$
+\text{chp mean runtime} = \frac{\text{total_runtime}}{n_{\text{switches}}}
+$$
 
 ## Simulation Environment
 

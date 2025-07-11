@@ -29,7 +29,15 @@ def render_hnht_only_evaluation_metrics(self, episode_evaluation_dict, name_suff
             # Title subplot
             ax_title = fig.add_subplot(gs[i * 2])
             ax_title.axis("off")
-            ax_title.text(0.5, 0.5, table_title.capitalize(), fontsize=11, weight="bold", ha="center", va="center")
+            ax_title.text(
+                0.5,
+                0.5,
+                table_title.replace("_", " ").capitalize(),
+                fontsize=11,
+                weight="bold",
+                ha="center",
+                va="center",
+            )
 
             # Table subplot
             ax_table = fig.add_subplot(gs[i * 2 + 1])
