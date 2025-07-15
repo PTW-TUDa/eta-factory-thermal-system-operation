@@ -1,0 +1,41 @@
+{
+    "setup": {
+        "environment_import": "environment.eta_hnht_only_live.HeatingNetworkHighTemperatureLive",
+        "agent_import": "controller.dummy_controller.RuleBasedController",
+        "norm_wrapper_obs": false,
+        "norm_wrapper_reward": false
+    },
+    "paths": {
+        "relpath_results": "results/"
+    },
+    "settings": {
+        "sampling_time": 30,
+        "episode_duration": 300,
+        "sim_steps_per_sample": 1,
+        "n_episodes_play": 1,
+        "n_environments": 1,
+        "verbose": 2,
+        "seed": 123
+    },
+    "environment_specific": {
+        "action_space_class":"AutomaticActionSpace",
+        "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/environment/LiveStateVar_AutomaticMode.csv"],
+        "rel_path_live_connect_config":"live_config/",
+        "live_connect_config_names": ["glt_hnht_only.json"],
+        "scenario_time_begin": "2025-02-19 15:38",
+        "scenario_time_end": "2025-02-19 15:40",
+        "date_format": "%Y-%m-%d %H:%M",
+        "bheatingmodeactivated":true,
+        "reward_settings":{
+            "chp1_switching_costs": 0.4,
+            "chp2_switching_costs": 0.4,
+            "CondensingBoiler_switching_costs":0.1,
+            "vsi_storage_switching_costs":0.1,
+            "chp1_maintanance_costs": 0.41,
+            "chp2_maintanance_costs": 0.41,
+            "termination_costs": 200,
+            "temperature_costs":0.01
+        }
+    },
+    "agent_specific": {}
+}
