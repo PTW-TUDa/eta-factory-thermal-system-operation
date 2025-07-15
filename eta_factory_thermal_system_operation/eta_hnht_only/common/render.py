@@ -69,7 +69,7 @@ def render_hnht_only_evaluation_metrics(self, episode_evaluation_dict, name_suff
         plt.close(fig)
 
 
-def render_hnht_only_episode(self, name_suffix=""):  # noqa: PLR0915
+def render_hnht_only_sim_episode(self, name_suffix=""):  # noqa: PLR0915
     # --- Setup Figure and Subplots ---
     fig, axes = plt.subplots(
         10,
@@ -259,8 +259,208 @@ def render_hnht_only_episode(self, name_suffix=""):  # noqa: PLR0915
     ax.plot(x, -y["fHeatFlowRate_CentralMachineHeating"], color="lightsalmon", linestyle="--", label="CMH - target")
     ax.plot(x, y["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"], color="black", label="SH")
     ax.plot(x, -y["fHeatFlowRate_StaticHeating"], color="lightgray", linestyle="--", label="SH - target")
-    ax.plot(x, y["HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate"], color="green", label="HEX1")
+    ax.plot(x, y["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"], color="green", label="HEX1")
     ax.plot(x, -y["fHeatFlowRate_HeatExchanger1"], color="mediumseagreen", linestyle="--", label="HEX1 - target")
+    ax.set_ylabel("Thermal Load in kW")
+    ax.set_xticks(tick_positions)
+    ax.set_xticklabels(tick_labels, rotation=45)
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
+    ax.grid(alpha=0.1)
+
+    # --- Save Figure ---
+    filename = (
+        f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-{str(self.env_id).zfill(2)}_episode{name_suffix}.png"
+    )
+
+    plt.tight_layout()
+    plt.savefig(Path(self.path_results) / filename)
+    plt.close(fig)
+
+
+def render_hnht_only_live_episode(self, name_suffix=""):  # noqa: PLR0915
+    # --- Setup Figure and Subplots ---
+    fig, axes = plt.subplots(
+        10,
+        1,
+        figsize=(14, 30),
+        dpi=200,
+        sharex=True,
+        gridspec_kw={"height_ratios": [0.5, 0.2, 0.5, 0.3, 0.7, 0.2, 0.5, 0.2, 0.5, 0.5]},
+    )
+    plt.tight_layout()
+    fig.subplots_adjust(left=0.1, bottom=0.05, right=0.85, top=0.95, wspace=0.2, hspace=0.05)
+
+    # --- Prepare Data ---
+    x = self.episode_df.index.to_numpy()
+    y = self.episode_df
+    dt_begin = self.episode_datetime_begin.replace(microsecond=0, second=0, minute=0)
+    sampling_time = self.sampling_time
+
+    # --- Helper: Configure Time Ticks ---
+    time_range = np.arange(
+        (1 - self.episode_datetime_begin.minute / 60) * 3600 / sampling_time,
+        self.episode_duration / sampling_time,
+        3600 / sampling_time,
+    )
+
+    tick_positions, tick_labels = [], []
+    for i in time_range:
+        tick_date = dt_begin + timedelta(seconds=i * sampling_time)
+        if tick_date.hour in [6, 12, 18]:
+            tick_positions.append(i)
+            tick_labels.append(tick_date.strftime("%H"))
+        elif tick_date.hour == 0:
+            tick_positions.append(i)
+            tick_labels.append(tick_date.strftime("%d.%m.'%y"))
+
+    # --- Actions Heatmap ---
+    ax = axes[0]
+    actions = (
+        y[
+            [
+                "HNHT.CHP1System.CHP.bStatusOn",
+                "HNHT.CHP2System.CHP.bStatusOn",
+                "HNHT.CondensingBoilerSystem.controlState.bStatusOn",
+                "HNHT.VSIStorageSystem.controlState.bStatusOn",
+                "HNHT.VSIStorageSystem.localState.bLoading",
+            ]
+        ]
+        .astype(int)
+        .transpose()
+    )
+    ax.imshow(actions, cmap="Reds", vmin=0, vmax=1, aspect="auto", interpolation="none")
+    ax.set_yticks(np.arange(len(actions)))
+    ax.set_yticklabels(["CHP1", "CHP2", "Boiler", "VSI On/Off", "VSI bLoading"], rotation=0, ha="right")
+    ax.grid(which="minor", color="w", linestyle="-", linewidth=3)
+
+    # get the rgb colors for the legend
+    cmap = plt.get_cmap("Reds")
+    norm = mcolors.Normalize(vmin=0, vmax=1)
+    norm_y_0 = norm(0)
+    norm_y_1 = norm(1)
+    color_y_0 = cmap(norm_y_0)[:3]  # RGBA format
+    color_y_1 = cmap(norm_y_1)[:3]  # RGBA format
+
+    custom_lines = [Line2D([0], [0], color=color_y_0, lw=3), Line2D([0], [0], color=color_y_1, lw=3)]
+    ax.legend(custom_lines, ["False", "True"], bbox_to_anchor=(1.0, 0.5), loc="center left", ncol=1)
+
+    # --- Strategy Information ---
+
+    ax = axes[1]
+    ax.plot(x, y["Strategy.hnhtControl.bAlgorithmPermission"], color="black", label="Algorithm Permission")
+    ax.plot(x, y["bHeatingModeActivated"], color="darkgray", linestyle="dotted", label="bHeatingModeActivated")
+    ax.plot(x, y["bProductionModeActivated"], color="grey", linestyle="--", label="bProductionModeActivated")
+    ax.set_ylabel("True/False")
+    ax.set_xticks(tick_positions)
+    ax.set_ylim(-0.1, 1.1)  # Y-Achse auf den Bereich 0-1 beschränken
+    ax.set_yticks([0, 1])  # Nur die Ticks 0 und 1 anzeigen
+    ax.set_xticklabels(tick_labels, rotation=45)
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
+    ax.grid(alpha=0.1)
+
+    # --- Volume Flows Producer ---
+
+    ax = axes[2]
+    ax.plot(x, y["HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate"], color="red", label="CHP1")
+    ax.plot(x, y["HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate"], color="orange", label="CHP2")
+    ax.plot(x, y["HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate"], color="peru", label="Boiler")
+    ax.plot(
+        x, y["HNHT.BufferStorage.WMZx01.sensorState.fVolumeFlowRate"], color="black", linestyle="--", label="Buffer"
+    )
+    ax.plot(x, y["HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate"], color="grey", linestyle="--", label="VSI")
+
+    ax.set_ylabel("Volume Flow in m^3/h")
+    ax.set_xticks(tick_positions)
+    ax.set_xticklabels(tick_labels, rotation=45)
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
+    ax.grid(alpha=0.1)
+
+    # --- Volume Flows Consumers ---
+    ax = axes[3]
+    ax.plot(x, y["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"], color="gray", label="CMH")
+    ax.plot(x, y["HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate"], color="darkgray", label="SH")
+    ax.plot(x, y["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"], color="black", label="HEX1")
+
+    ax.set_ylabel("Volume Flow in m^3/h")
+    ax.set_xticks(tick_positions)
+    ax.set_xticklabels(tick_labels, rotation=45)
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
+    ax.grid(alpha=0.1)
+
+    # --- HNHT Temperatures ---
+    ax = axes[4]
+    hnht_colors = [(192 / 255, 0, 0), (230 / 255, 125 / 255, 60 / 255)]
+    ax.plot(x, y["HNHT.localState.fUpperTemperature"], color=hnht_colors[0], label="HNHT Buffer (upper)")
+    ax.plot(
+        x, y["HNHT.localState.fLowerTemperature"], color=hnht_colors[0], linestyle="--", label="HNHT Buffer (lower)"
+    )
+    ax.plot(
+        x, y["HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature"], color=hnht_colors[1], label="VSI (upper)"
+    )
+    ax.plot(
+        x,
+        y["HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature"],
+        color=hnht_colors[1],
+        linestyle="--",
+        label="VSI (lower)",
+    )
+
+    ax.set_ylabel("Temperature in °C")
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
+    ax.grid(alpha=0.1)
+
+    # --- Temperature Metrics ---
+    ax = axes[5]
+    ax.plot(x, y["absolute_temperature_error"], color="black", label="Absolute Error")
+    ax.set_ylabel("Error in K")
+    ax.set_xticks(tick_positions)
+    ax.set_xticklabels(tick_labels, rotation=45)
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
+    ax.grid(alpha=0.1)
+
+    # --- (3) Energy Consumption ---
+    ax = axes[6]
+    ax.plot(x, y["hnht_electricity_consumption"], color=(1, 153 / 255, 51 / 255), label="Electricity Consumption")
+    ax.plot(x, y["hnht_gas_consumption"], color=(153 / 255, 76 / 255, 0), label="Gas Consumption")
+    ax.plot(
+        x,
+        y["eta_without_hnht_electric_power"],
+        color="darkgray",
+        linestyle="--",
+        label="ETA-Factory Electricity Consumption",
+    )
+    ax.set_ylabel("Power in kW")
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
+    ax.grid(alpha=0.1)
+
+    # --- (5) Energy Price ---
+    ax = axes[7]
+    ax.plot(x, y["s_price_electricity_00h"], color="black", label="El. Price")
+    ax.set_ylabel("Price in €/kWh")
+    ax.set_xticks(tick_positions)
+    ax.set_xticklabels(tick_labels, rotation=45)
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
+    ax.grid(alpha=0.1)
+
+    # --- (5) Reward ---
+    ax = axes[8]
+    ax.plot(x, y["electric_costs"].cumsum(), color="orange", linestyle="--", label="Electricity Costs")
+    ax.plot(x, y["gas_costs"].cumsum(), color="brown", linestyle="--", label="Gas Costs")
+    ax.plot(x, y["temperature_costs"].cumsum(), color="red", linestyle="--", label="Temperature Costs")
+    ax.plot(x, y["switching_costs"].cumsum(), color="violet", linestyle="--", label="Switch Costs")
+    ax.plot(x, y["maintanance_costs"].cumsum(), color="gray", linestyle="--", label="Maintanance Costs")
+    ax.plot(x, y["reward_total"].cumsum(), color="black", label="Total Costs")
+    ax.set_ylabel("Costs in €")
+    ax.set_xticks(tick_positions)
+    ax.set_xticklabels(tick_labels, rotation=45)
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
+    ax.grid(alpha=0.1)
+
+    # --- (6) WMZ ---
+    ax = axes[9]
+    ax.plot(x, y["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate"], color="red", label="CMH")
+    ax.plot(x, y["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"], color="black", label="SH")
+    ax.plot(x, y["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"], color="green", label="HEX1")
     ax.set_ylabel("Thermal Load in kW")
     ax.set_xticks(tick_positions)
     ax.set_xticklabels(tick_labels, rotation=45)
