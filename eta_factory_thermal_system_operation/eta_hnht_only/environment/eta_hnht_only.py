@@ -289,8 +289,8 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
                 self.state["HNHT.VSIStorageSystem.controlState.bStatusOn"],
                 self.reward_settings["vsi_storage_switching_costs"]
                 + switch_cost(
-                    self.state_backup["HNHT.VSIStorageSystem.selectLocalControlModeBoolean.bLoading"],
-                    self.state["HNHT.VSIStorageSystem.selectLocalControlModeBoolean.bLoading"],
+                    self.state_backup["HNHT.VSIStorageSystem.localState.bLoading"],
+                    self.state["HNHT.VSIStorageSystem.localState.bLoading"],
                     self.reward_settings["vsi_storage_switching_costs"],
                 ),
             )

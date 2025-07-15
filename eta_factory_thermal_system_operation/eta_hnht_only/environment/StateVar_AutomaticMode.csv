@@ -25,7 +25,7 @@ HNHT.CHP1System.CHP.bStatusOn;;;HNHT.CHP1System.CHP.bStatusOn;;True;;;;;;;
 HNHT.CHP2System.CHP.bStatusOn;;;HNHT.CHP2System.CHP.bStatusOn;;True;;;;;;;
 HNHT.CondensingBoilerSystem.controlState.bStatusOn;;;HNHT.CondensingBoilerSystem.controlState.bStatusOn;;True;;;;;;;
 HNHT.VSIStorageSystem.controlState.bStatusOn;;;HNHT.VSIStorageSystem.controlState.bStatusOn;;True;;;;;;;
-HNHT.VSIStorageSystem.selectLocalControlModeBoolean.bLoading;;;HNHT.VSIStorageSystem.selectLocalControlModeBoolean.bLoading;;True;;;;;;;
+HNHT.VSIStorageSystem.localState.bLoading;;;HNHT.VSIStorageSystem.selectLocalControlModeBoolean.bLoading;;True;;;;;;;
 HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate;;;HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate;;True;;;;;;;
 HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate;;;HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate;;True;;;;;;;
 HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate;;;HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate;;True;;;;;;;

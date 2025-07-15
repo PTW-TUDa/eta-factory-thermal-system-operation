@@ -114,7 +114,7 @@ def render_hnht_only_episode(self, name_suffix=""):  # noqa: PLR0915
                 "HNHT.CHP2System.CHP.bStatusOn",
                 "HNHT.CondensingBoilerSystem.controlState.bStatusOn",
                 "HNHT.VSIStorageSystem.controlState.bStatusOn",
-                "HNHT.VSIStorageSystem.selectLocalControlModeBoolean.bLoading",
+                "HNHT.VSIStorageSystem.localState.bLoading",
             ]
         ]
         .astype(int)
