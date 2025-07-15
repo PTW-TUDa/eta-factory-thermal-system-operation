@@ -25,6 +25,7 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
 
 SECONDS_PER_HOUR = 3600
+KG_PER_S_TO_CUBIC_METERS_PER_HOUR = 3.6
 ACTION_SPACE_CLASSES = {
     "AutomaticActionSpace": AutomaticActionSpace,
     "RuleBasedActionSpace": RuleBasedActionSpace,
@@ -59,6 +60,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         scenario_files: Sequence[Mapping[str, Any]],
         rel_path_live_connect_config: Path | str,
         live_connect_config_names: list[str],
+        bheatingmodeactivated: bool = True,
         **extra_args: Any,
     ):
         # Build your attrs-based config internally
@@ -91,6 +93,9 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
 
         self.episode_df = pd.DataFrame()
         self.scenario_time = [self.scenario_time_begin]
+
+        # use as user input, because this datapoint is not available on building automation
+        self.bheatingmodeactivated = bheatingmodeactivated
 
         self.result_path = Path(self.path_results) / f"{self.config_run.name}.csv"
         self.config_path = Path(self.path_results) / f"{self.config_run.name}_info.json"
@@ -187,31 +192,18 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
 
         return super().reset(seed=seed)
 
-    def convert_temp_limits_from_str_to_float(self):
-        hnht_temperature_limits = ast.literal_eval(self.state["Strategy.localState.aTemperatureLimits_HNHT"])
-        # write into episode dataframe
-        (
-            self.episode_df["Strategy.localState.aTemperatureLimits_HNHT_upper"],
-            self.episode_df["Strategy.localState.aTemperatureLimits_HNHT_lower"],
-        ) = hnht_temperature_limits
-
-        # drop string columns
-        self.episode_df.drop(columns=["Strategy.localState.aTemperatureLimits_HNHT"])
-
     def calc_additional_state_variables(self):
         """
-        This function calculates additional state variables, which are not available in the simulation model.
+        This function calculates additional state variables, which are not available as sensor data in the real system.
 
         """
 
         # Consumption is positive, production is negative
-
         self.state["hnht_electricity_consumption"] = (
-            self.state["HNHT.CHP1System.P_el"] * 1000  # output of sim is in kW
+            self.state["HNHT.CHP1System.P_el"] * 1000  # output is in kW
             + self.state["HNHT.CHP1System.PU32x.P_el"]
-            + self.state["HNHT.CHP2System.P_el"] * 1000  # output of sim is in kW
+            + self.state["HNHT.CHP2System.P_el"] * 1000  # output is in kW
             + self.state["HNHT.CHP2System.PU32x.P_el"]
-            + self.state["HNHT.CondensingBoilerSystem.PU.P_el"]
             + self.state["HNHT.VSIStorageSystem.PU305.P_el"]
             + self.state["HNHT.VSIStorageSystem.PU306.P_el"]
         ) / 1000  # unit kW
@@ -227,6 +219,53 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.state["absolute_temperature_error"] = metrcis.abs_temperature_error_heating_network(
             temperature=self.state["HNHT.localState.fUpperTemperature"], target_temperature=target_temperature
         )
+
+        self.state["eta_without_hnht_electric_power"] = (
+            self.state["eta_total_electric_power"] - self.state["hnht_electricity_consumption"]
+        )
+
+        self.state["s_price_electricity_00h"] = 0.1  # dummy variable
+        self.state["bHeatingModeActivated"] = self.bheatingmodeactivated
+
+        # calculate mass flow in kg/s
+        self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate"] = min(
+            (
+                self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"]
+                * 1000
+                / (
+                    4183
+                    * (
+                        self.state["HNHT.localState.fUpperTemperature"]
+                        - self.state["HNHT_HNLT.HeatExchanger1System.PU315.localState.fTemperatureExternal"]
+                    )
+                )
+            )
+            * KG_PER_S_TO_CUBIC_METERS_PER_HOUR,
+            self.state["HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate"],
+        )
+
+        self.state["HNHT.BufferStorage.WMZx01.sensorState.fVolumeFlowRate"] = (
+            self.state["HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate"]
+            + self.state["HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate"]
+            + self.state["HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate"]
+            + self.state["HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate"]  # producer pump
+            - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
+            - self.state["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"]
+            - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
+            - self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate"]
+            - self.state["HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate"]  # consumer pump
+        )
+
+    def convert_temp_limits_from_str_to_float(self):
+        hnht_temperature_limits = ast.literal_eval(self.state["Strategy.localState.aTemperatureLimits_HNHT"])
+        # write into episode dataframe
+        (
+            self.episode_df["Strategy.localState.aTemperatureLimits_HNHT_upper"],
+            self.episode_df["Strategy.localState.aTemperatureLimits_HNHT_lower"],
+        ) = hnht_temperature_limits
+
+        # drop string columns
+        self.episode_df.drop(columns=["Strategy.localState.aTemperatureLimits_HNHT"])
 
     def calc_reward(self):
         """
