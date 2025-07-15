@@ -50,7 +50,6 @@ HNHT.CHP2System.P_el;;;HNHT.CHP2System.P_el;;True;;;;;;;
 HNHT.CHP2System.PU32x.P_el;;;HNHT.CHP2System.PU32x.pump_Physical.InterpolationTable_Power.y;;True;;;;;;;
 HNHT.CHP2System.P_gas;;;HNHT.CHP2System.P_gas;;True;;;;;;;
 HNHT.CondensingBoilerSystem.P_gas;;;HNHT.CondensingBoilerSystem.P_gas;;True;;;;;;;
-HNHT.CondensingBoilerSystem.PU.P_el;;;HNHT.CondensingBoilerSystem.PU.pump_Physical.InterpolationTable_Power.y;;True;;;;;;;
 HNHT.VSIStorageSystem.PU305.P_el;;;HNHT.VSIStorageSystem.PU305.pump_Physical.InterpolationTable_Power.y;;True;;;;;;;
 HNHT.VSIStorageSystem.PU306.P_el;;;HNHT.VSIStorageSystem.PU306.pump_Physical.InterpolationTable_Power.y;;True;;;;;;;
 hnht_electricity_consumption;;;;;;;;;;;;

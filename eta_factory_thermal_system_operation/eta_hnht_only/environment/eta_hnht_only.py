@@ -195,7 +195,6 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
             + self.state["HNHT.CHP1System.PU32x.P_el"]
             + self.state["HNHT.CHP2System.P_el"] * 1000  # output of sim is in kW
             + self.state["HNHT.CHP2System.PU32x.P_el"]
-            + self.state["HNHT.CondensingBoilerSystem.PU.P_el"]
             + self.state["HNHT.VSIStorageSystem.PU305.P_el"]
             + self.state["HNHT.VSIStorageSystem.PU306.P_el"]
         ) / 1000  # unit kW
