@@ -10,7 +10,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 from common.action_spaces import AutomaticActionSpace, DRLAgentActionSpace, RuleBasedActionSpace
-from common.render import render_hnht_only_episode, render_hnht_only_evaluation_metrics
+from common.render import render_hnht_only_evaluation_metrics, render_hnht_only_live_episode
 from eta_utility import timeseries
 from eta_utility.eta_x import ConfigOptRun
 from eta_utility.eta_x.envs import BaseEnvLive, StateConfig
@@ -41,7 +41,8 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
 
     # set info
     version = "v0"
-    description = "(c) Tobias Lademann"
+    description = "Heating Network High Temperatur Live Environment"
+    config_name = "eta_hnht_only_live"
 
     def __init__(  # noqa: PLR0913
         self,
@@ -61,6 +62,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         rel_path_live_connect_config: Path | str,
         live_connect_config_names: list[str],
         bheatingmodeactivated: bool = True,
+        reward_settings,
         **extra_args: Any,
     ):
         # Build your attrs-based config internally
@@ -91,11 +93,11 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             **extra_args,
         )
 
-        self.episode_df = pd.DataFrame()
         self.scenario_time = [self.scenario_time_begin]
 
         # use as user input, because this datapoint is not available on building automation
         self.bheatingmodeactivated = bheatingmodeactivated
+        self.reward_settings = reward_settings
 
         self.result_path = Path(self.path_results) / f"{self.config_run.name}.csv"
         self.config_path = Path(self.path_results) / f"{self.config_run.name}_info.json"
@@ -103,14 +105,14 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.startTime = datetime.now(timezone.utc)
         self.episode_df = pd.DataFrame()  # init episode statistics
 
-        self.render_episode = render_hnht_only_episode  # define render function to use
+        self.render_episode = render_hnht_only_live_episode  # define render function to use
 
         state_var_tuple = get_state_vars(paths_to_csv=statevar_scenario)  # import StateVar from csv
         self.state_config = StateConfig(*state_var_tuple)  # build final state_config
 
         # import all scenario files
-        # add another ffillna cause only values which are missing beceause of resampling are interpolated in eta_utility
-        self.scenario_data = self.import_scenario(*scenario_files).ffill()
+        if scenario_files:
+            self.scenario_data = self.import_scenario(*scenario_files).ffill()
 
         try:
             action_space_class_callable = ACTION_SPACE_CLASSES[action_space_class]
@@ -122,8 +124,8 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.observation_space = self.state_config.continuous_obs_space()  # get observation_space (always continuous)
 
         live_connect_config_path_list = []  # create paths to json files
-        for element in self._cfg.live_connect_config_names:
-            live_connect_config_path_list.append(self.path_env / self._cfg.rel_path_live_connect_config / element)
+        for element in live_connect_config_names:
+            live_connect_config_path_list.append(self.path_env / rel_path_live_connect_config / element)
 
         self.live_connect_config_path_sequence: Sequence[Path] = live_connect_config_path_list
 
@@ -137,6 +139,8 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         :param action: Actions to perform in the environment.
         :return: The return value represents the state of the environment after the step was performed.
         """
+        # generate state backup for rl reward calculation
+        self.state_backup = self.state.copy()
 
         # proceed in time
         current_time = datetime.now(timezone.utc)
@@ -145,22 +149,24 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self._actions_valid(action)
         mapped_action = self.action_space_instance.map_action(action)
 
-        observations = super().step(mapped_action)
+        observations, _reward, done, truncated, info = super().step(mapped_action)
 
         self.state["terminate_step"] = not StateConfig.within_abort_conditions(self.state_config, self.state)
 
-        # create dataframe from state_log
-        self.episode_df = pd.DataFrame(self.state_log)
-        self.episode_df.bfill()
-        self.episode_df["scenario_time"] = self.scenario_time
-
         # convert temperature limits from string to floats
         self.convert_temp_limits_from_str_to_float()
-
+        self.calc_additional_state_variables()
         reward = self.calc_reward()
 
+        # create dataframe from state_log
+        self.episode_df = pd.DataFrame(self.state_log)
+        self.episode_df = self.episode_df.bfill()
+
+        # update state_log
+        self.state_log.append(self.state)
+
         # check if episode is over or not
-        done = self._done() if not self.state["terminate_step"] else True
+        done = done if not self.state["terminate_step"] else True
 
         # save episode df as csv file
         if not Path(self.result_path).is_file():
@@ -173,7 +179,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             except PermissionError:
                 logger.info("Cannot write to .csv file: File is probably used by another program.")
 
-        return observations, reward, done, False, {}
+        return observations, reward, done, truncated, info
 
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> np.ndarray:
         """Resets the state of the environment and returns an initial observation.
@@ -182,8 +188,15 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             space.
         """
 
+        if self.n_steps > 0:
+            self.episode_df = pd.DataFrame(self.state_log)
+
+            # Since for the actions, there are no value for the first time step, so we bfill the generated NaNs
+            self.episode_df = self.episode_df.bfill().infer_objects(copy=False)
+
         # render episode if reset is called at the end of an episode
         if self.n_steps > 0:
+            self.episode_datetime_begin = self.scenario_time_begin
             self.render()
 
         assert self.state_config is not None, "Set state_config before calling reset function."
@@ -228,7 +241,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.state["bHeatingModeActivated"] = self.bheatingmodeactivated
 
         # calculate mass flow in kg/s
-        self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate"] = min(
+        self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"] = min(
             (
                 self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"]
                 * 1000
@@ -252,29 +265,132 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
             - self.state["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"]
             - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
-            - self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate"]
+            - self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"]
             - self.state["HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate"]  # consumer pump
         )
+
+        # set algorithm permission here, because datapoint is not available in real system
+        self.state["Strategy.hnhtControl.bAlgorithmPermission"] = 1
+        if (
+            self.state["HNHT.localState.fMidTemperature"]
+            > self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"]
+        ) or (
+            self.state["HNHT.localState.fMidTemperature"]
+            < self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"]
+        ):
+            self.state["Strategy.hnhtControl.bAlgorithmPermission"] = 0
 
     def convert_temp_limits_from_str_to_float(self):
         hnht_temperature_limits = ast.literal_eval(self.state["Strategy.localState.aTemperatureLimits_HNHT"])
         # write into episode dataframe
         (
-            self.episode_df["Strategy.localState.aTemperatureLimits_HNHT_upper"],
-            self.episode_df["Strategy.localState.aTemperatureLimits_HNHT_lower"],
+            self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"],
+            self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"],
         ) = hnht_temperature_limits
-
-        # drop string columns
-        self.episode_df.drop(columns=["Strategy.localState.aTemperatureLimits_HNHT"])
 
     def calc_reward(self):
         """
-        Not implemented yet.
+        Calculates the step reward for reinforcement learning agents. Needs to be called from step()
+        method after state update.
 
-        :return: 0
+        All costs are calculated in € (positive values), the return is multiplied by -1 since the agent
+        optimized for max. reward.
+
+        :return: Normalized or non-normalized reward
+        :rtype: Real
         """
 
-        return 0
+        gas_price = 0.08  # [€/kWh]
+
+        # switching costs helper function
+        def switch_cost(u_old, u_new, penalty):
+            if (u_old <= 0 and u_new > 0) or (u_old > 0 and u_new <= 0):  # if u_old != u_new :
+                return penalty  # else 0.1*penalty*abs(u_new - u_old)
+            return 0
+
+        # energy costs
+        if self.state["eta_without_hnht_electric_power"] + self.state["hnht_electricity_consumption"] > 0:
+            self.state["electric_costs"] = (
+                self.state["s_price_electricity_00h"]
+                * self.state["hnht_electricity_consumption"]
+                * self.sampling_time
+                / SECONDS_PER_HOUR
+            )
+        else:
+            self.state["electric_costs"] = (
+                self.state["s_price_electricity_00h"]
+                * self.state["eta_without_hnht_electric_power"]
+                * self.sampling_time
+                / SECONDS_PER_HOUR
+            )
+
+        self.state["gas_costs"] = gas_price * self.state["hnht_gas_consumption"] * self.sampling_time / SECONDS_PER_HOUR
+
+        self.state["maintanance_costs"] = (
+            self.reward_settings["chp1_maintanance_costs"]
+            * self.state["HNHT.CHP1System.CHP.bStatusOn"]
+            * self.sampling_time
+            / SECONDS_PER_HOUR
+        ) + (
+            self.reward_settings["chp2_maintanance_costs"]
+            * self.state["HNHT.CHP2System.CHP.bStatusOn"]
+            * self.sampling_time
+            / SECONDS_PER_HOUR
+        )  # maintanance costs are in euro per hour
+
+        # temperature costs
+        self.state["temperature_costs"] = -(
+            self.reward_settings["temperature_costs"] * self.state["absolute_temperature_error"]
+        )
+        # costs are positive, since absolute temperature error is negative
+
+        # switch costs
+        self.state["switching_costs"] = (
+            switch_cost(
+                self.state_backup["HNHT.CHP1System.CHP.bStatusOn"],
+                self.state["HNHT.CHP1System.CHP.bStatusOn"],
+                self.reward_settings["chp1_switching_costs"],
+            )
+            + switch_cost(
+                self.state_backup["HNHT.CHP2System.CHP.bStatusOn"],
+                self.state["HNHT.CHP2System.CHP.bStatusOn"],
+                self.reward_settings["chp2_switching_costs"],
+            )
+            + switch_cost(
+                self.state_backup["HNHT.CondensingBoilerSystem.controlState.bStatusOn"],
+                self.state["HNHT.CondensingBoilerSystem.controlState.bStatusOn"],
+                self.reward_settings["CondensingBoiler_switching_costs"],
+            )
+            + switch_cost(
+                self.state_backup["HNHT.VSIStorageSystem.controlState.bStatusOn"],
+                self.state["HNHT.VSIStorageSystem.controlState.bStatusOn"],
+                self.reward_settings["vsi_storage_switching_costs"]
+                + switch_cost(
+                    self.state_backup["HNHT.VSIStorageSystem.localState.bLoading"],
+                    self.state["HNHT.VSIStorageSystem.localState.bLoading"],
+                    self.reward_settings["vsi_storage_switching_costs"],
+                ),
+            )
+        )
+
+        # other costs
+        self.state["termination_costs"] = (
+            self.reward_settings["termination_costs"]
+            if not self.state["Strategy.hnhtControl.bAlgorithmPermission"]
+            else 0
+        )
+
+        # total reward
+        self.state["reward_total"] = (
+            self.state["electric_costs"]
+            + self.state["gas_costs"]
+            + self.state["maintanance_costs"]
+            + self.state["temperature_costs"]
+            + self.state["switching_costs"]
+            + self.state["termination_costs"]
+        )
+
+        return -self.state["reward_total"]
 
     def import_scenario(self, *scenario_paths: Mapping[str, Any], prefix_renamed: bool = True) -> pd.DataFrame:
         paths = []

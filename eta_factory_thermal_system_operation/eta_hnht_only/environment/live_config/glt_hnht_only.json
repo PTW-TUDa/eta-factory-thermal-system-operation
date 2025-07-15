@@ -1,7 +1,7 @@
 {
   "system": [
     {
-      "name": "glt",
+      "name": "glt_hnht_only",
       "servers": {
         "glt": {
           "url": "opc.tcp://192.168.116.86:4840",
@@ -66,14 +66,14 @@
         {
           "name": "HNHT.CHP1System.P_gas",
           "server": "glt",
-          "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.GM32x.sensorState.fPulseGasPower",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.GM32x.sensorState.fPower",
           "dtype": "float"
         },
         {
           "name": "HNHT.CHP1System.controlState.bStatusOn",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.controlState.bStatusOn",
-          "dtype": "float"
+          "dtype": "bool"
         },
         {
           "name": "HNHT.CHP2System.PU32x.localState.fPowerElectric",
@@ -102,14 +102,14 @@
         {
           "name": "HNHT.CHP2System.P_gas",
           "server": "glt",
-          "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.GM32x.sensorState.fPulseGasPower",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.GM32x.sensorState.fPower",
           "dtype": "float"
         },
         {
           "name": "HNHT.CHP2System.controlState.bStatusOn",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.controlState.bStatusOn",
-          "dtype": "float"
+          "dtype": "bool"
         },
         {
           "name": "HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate",
@@ -133,7 +133,7 @@
           "name": "HNHT.CondensingBoilerSystem.controlState.bStatusOn",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CondensingBoilerSystem.controlState.bStatusOn",
-          "dtype": "float"
+          "dtype": "bool"
         },
         {
           "name": "HNHT.VSIStorageSystem.PU305.localState.fPowerElectric",
@@ -193,13 +193,13 @@
           "name": "HNHT.VSIStorageSystem.controlState.bStatusOn",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.controlState.bStatusOn",
-          "dtype": "float"
+          "dtype": "bool"
         },
         {
           "name": "HNHT.VSIStorageSystem.localState.bLoading",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.localState.bLoading",
-          "dtype": "float"
+          "dtype": "bool"
         },
         {
           "name": "HNHT.CentralMachineHeatingSystem.PU300.localState.fPowerElectric",

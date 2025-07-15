@@ -4,7 +4,6 @@ import logging
 import pathlib
 from datetime import datetime, timedelta, timezone
 
-from eta_utility import get_logger
 from eta_utility.eta_x import ETAx
 
 SECONDS_PER_MINUTE = 60
@@ -14,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 
 def main() -> None:
-    get_logger()
     root_path = pathlib.Path(__file__).parent
 
     ## --- settings for every experiment --- ##

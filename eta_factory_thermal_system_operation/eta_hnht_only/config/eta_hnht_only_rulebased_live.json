@@ -22,9 +22,9 @@
         "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/environment/LiveStateVar_AutomaticMode.csv"],
         "rel_path_live_connect_config":"live_config/",
         "live_connect_config_names": ["glt_hnht_only.json"],
+        "scenario_files":[],
         "scenario_time_begin": "2025-02-19 15:38",
         "scenario_time_end": "2025-02-19 15:40",
-        "date_format": "%Y-%m-%d %H:%M",
         "bheatingmodeactivated":true,
         "reward_settings":{
             "chp1_switching_costs": 0.4,
