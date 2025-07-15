@@ -52,6 +52,12 @@
           "dtype": "float"
         },
         {
+          "name": "HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate",
+          "dtype": "float"
+        },
+        {
           "name": "HNHT.CHP1System.P_el",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.EM32x.sensorState.fPower",
@@ -60,7 +66,13 @@
         {
           "name": "HNHT.CHP1System.P_gas",
           "server": "glt",
-          "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.GM32x.sensorState.fPower",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.GM32x.sensorState.fPulseGasPower",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CHP1System.controlState.bStatusOn",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.controlState.bStatusOn",
           "dtype": "float"
         },
         {
@@ -76,6 +88,12 @@
           "dtype": "float"
         },
         {
+          "name": "HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate",
+          "dtype": "float"
+        },
+        {
           "name": "HNHT.CHP2System.P_el",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.EM32x.sensorState.fPower",
@@ -84,7 +102,13 @@
         {
           "name": "HNHT.CHP2System.P_gas",
           "server": "glt",
-          "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.GM32x.sensorState.fPower",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.GM32x.sensorState.fPulseGasPower",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CHP2System.controlState.bStatusOn",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.controlState.bStatusOn",
           "dtype": "float"
         },
         {
@@ -94,9 +118,21 @@
           "dtype": "float"
         },
         {
+          "name": "HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate",
+          "dtype": "float"
+        },
+        {
           "name": "HNHT.CondensingBoilerSystem.P_gas",
           "server": "glt",
-          "opc_id": "ns=4;s=MAIN.HNHT.CondensingBoilerSystem.GM331.sensorState.fPower",
+          "opc_id": "ns=4;s=MAIN.HNHT.CondensingBoilerSystem.GM331.sensorState.fPulseGasPower",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CondensingBoilerSystem.controlState.bStatusOn",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CondensingBoilerSystem.controlState.bStatusOn",
           "dtype": "float"
         },
         {
@@ -118,6 +154,24 @@
           "dtype": "float"
         },
         {
+          "name": "HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate",
+          "dtype": "float"
+        },
+        {
           "name": "HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature",
@@ -136,6 +190,18 @@
           "dtype": "float"
         },
         {
+          "name": "HNHT.VSIStorageSystem.controlState.bStatusOn",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.controlState.bStatusOn",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.VSIStorageSystem.localState.bLoading",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.localState.bLoading",
+          "dtype": "float"
+        },
+        {
           "name": "HNHT.CentralMachineHeatingSystem.PU300.localState.fPowerElectric",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CentralMachineHeatingSystem.PU300.localState.fPowerElectric",
@@ -145,6 +211,12 @@
           "name": "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate",
           "dtype": "float"
         },
         {
@@ -160,9 +232,27 @@
           "dtype": "float"
         },
         {
+          "name": "HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate",
+          "dtype": "float"
+        },
+        {
           "name": "HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT_HNLT.HeatExchanger1System.PU315.localState.fTemperatureExternal",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT_HNLT.HeatExchanger1System.PU315.localState.fTemperatureExternal",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate",
           "dtype": "float"
         },
         {
@@ -186,24 +276,39 @@
         "HNHT.localState.fLowerTemperature",
         "HNHT.CHP1System.PU32x.localState.fPowerElectric",
         "HNHT.CHP1System.WMZ32x.sensorState.fHeatFlowRate",
+        "HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate",
         "HNHT.CHP1System.P_el",
         "HNHT.CHP1System.P_gas",
+        "HNHT.CHP1System.controlState.bStatusOn",
         "HNHT.CHP2System.PU32x.localState.fPowerElectric",
         "HNHT.CHP2System.WMZ32x.sensorState.fHeatFlowRate",
+        "HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate",
         "HNHT.CHP2System.P_el",
         "HNHT.CHP2System.P_gas",
+        "HNHT.CHP2System.controlState.bStatusOn",
         "HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate",
+        "HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate",
         "HNHT.CondensingBoilerSystem.P_gas",
+        "HNHT.CondensingBoilerSystem.controlState.bStatusOn",
         "HNHT.VSIStorageSystem.PU305.localState.fPowerElectric",
         "HNHT.VSIStorageSystem.PU306.localState.fPowerElectric",
         "HNHT.VSIStorageSystem.localState.fHeatFlowRate",
+        "HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate",
+        "HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate",
+        "HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate",
         "HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature",
         "HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature",
         "HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature",
+        "HNHT.VSIStorageSystem.controlState.bStatusOn",
+        "HNHT.VSIStorageSystem.localState.bLoading",
         "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate",
+        "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate",
         "HNHT.StaticHeatingSystem.PU350.localState.fPowerElectric",
         "HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate",
+        "HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate",
         "HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate",
+        "HNHT_HNLT.HeatExchanger1System.PU315.localState.fTemperatureExternal",
+        "HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate",
         "LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fPower",
         "Strategy.localState.aTemperatureLimits_HNHT"
       ]
