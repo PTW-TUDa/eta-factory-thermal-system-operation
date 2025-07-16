@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -93,19 +94,14 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             **extra_args,
         )
 
-        self.scenario_time = [self.scenario_time_begin]
-
         # use as user input, because this datapoint is not available on building automation
         self.bheatingmodeactivated = bheatingmodeactivated
         self.reward_settings = reward_settings
 
-        self.result_path = Path(self.path_results) / f"{self.config_run.name}.csv"
         self.config_path = Path(self.path_results) / f"{self.config_run.name}_info.json"
 
         self.startTime = datetime.now(timezone.utc)
         self.episode_df = pd.DataFrame()  # init episode statistics
-
-        self.render_episode = render_hnht_only_live_episode  # define render function to use
 
         state_var_tuple = get_state_vars(paths_to_csv=statevar_scenario)  # import StateVar from csv
         self.state_config = StateConfig(*state_var_tuple)  # build final state_config
@@ -142,10 +138,6 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         # generate state backup for rl reward calculation
         self.state_backup = self.state.copy()
 
-        # proceed in time
-        current_time = datetime.now(timezone.utc)
-        self.scenario_time.append(current_time)
-
         self._actions_valid(action)
         mapped_action = self.action_space_instance.map_action(action)
 
@@ -158,26 +150,8 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.calc_additional_state_variables()
         reward = self.calc_reward()
 
-        # create dataframe from state_log
-        self.episode_df = pd.DataFrame(self.state_log)
-        self.episode_df = self.episode_df.bfill()
-
-        # update state_log
-        self.state_log.append(self.state)
-
         # check if episode is over or not
         done = done if not self.state["terminate_step"] else True
-
-        # save episode df as csv file
-        if not Path(self.result_path).is_file():
-            self.episode_df.to_csv(self.result_path, mode="w", index=False, header=True, sep=";", decimal=",")
-        else:
-            try:
-                self.episode_df.iloc[[-1]].to_csv(
-                    self.result_path, mode="a", index=False, header=False, sep=";", decimal=","
-                )
-            except PermissionError:
-                logger.info("Cannot write to .csv file: File is probably used by another program.")
 
         return observations, reward, done, truncated, info
 
@@ -191,17 +165,11 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         if self.n_steps > 0:
             self.episode_df = pd.DataFrame(self.state_log)
 
-            # Since for the actions, there are no value for the first time step, so we bfill the generated NaNs
-            self.episode_df = self.episode_df.bfill().infer_objects(copy=False)
+            # Since in the first reset, not all values are avaialbale in the state_log we drop the first row
+            self.episode_df = self.episode_df.iloc[1:].reset_index(drop=True)
 
-        # render episode if reset is called at the end of an episode
         if self.n_steps > 0:
-            self.episode_datetime_begin = self.scenario_time_begin
             self.render()
-
-        assert self.state_config is not None, "Set state_config before calling reset function."
-        self._reset_state()
-        self._init_live_connector()
 
         return super().reset(seed=seed)
 
@@ -210,6 +178,8 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         This function calculates additional state variables, which are not available as sensor data in the real system.
 
         """
+
+        self.state["time"] = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%d %H:%M:%S")
 
         # Consumption is positive, production is negative
         self.state["hnht_electricity_consumption"] = (
@@ -284,8 +254,8 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         hnht_temperature_limits = ast.literal_eval(self.state["Strategy.localState.aTemperatureLimits_HNHT"])
         # write into episode dataframe
         (
-            self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"],
             self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"],
+            self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"],
         ) = hnht_temperature_limits
 
     def calc_reward(self):
@@ -424,7 +394,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             time_conversion_str=time_conversion_str,
         )
 
-    def render(self, mode="human", name_suffix=""):
+    def render(self, name_suffix=""):
         episode_df_file_name = (
             f"{self.config_run.name}_"
             f"{str(self.n_episodes).zfill(3)}-"
@@ -443,7 +413,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         episode_evaluation_dict = evaluate_episode(self, name_suffix)  # evaluate episode
 
         # render episode and evaluation metrics
-        self.render_episode(self, name_suffix)
+        render_hnht_only_live_episode(self, name_suffix)
         render_hnht_only_evaluation_metrics(self, episode_evaluation_dict, name_suffix)
 
 

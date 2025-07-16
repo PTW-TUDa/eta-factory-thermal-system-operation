@@ -45,3 +45,4 @@ HNHT.VSIStorageSystem.PU306.P_el;;;glt_hnht_only.HNHT.VSIStorageSystem.PU306.loc
 hnht_electricity_consumption;;;;;;;;;;;;
 hnht_gas_consumption;;;;;;;;;;;;
 absolute_temperature_error;;;;;;;;;;;;
+time;;;;;;;;;;;;

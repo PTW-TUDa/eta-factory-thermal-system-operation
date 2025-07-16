@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import matplotlib.colors as mcolors
@@ -293,12 +293,13 @@ def render_hnht_only_live_episode(self, name_suffix=""):  # noqa: PLR0915
     # --- Prepare Data ---
     x = self.episode_df.index.to_numpy()
     y = self.episode_df
-    dt_begin = self.episode_datetime_begin.replace(microsecond=0, second=0, minute=0)
+    dt_begin_str = self.episode_df["time"].iloc[0]
+    dt_begin = datetime.strptime(dt_begin_str, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
     sampling_time = self.sampling_time
 
     # --- Helper: Configure Time Ticks ---
     time_range = np.arange(
-        (1 - self.episode_datetime_begin.minute / 60) * 3600 / sampling_time,
+        (1 - dt_begin.minute / 60) * 3600 / sampling_time,
         self.episode_duration / sampling_time,
         3600 / sampling_time,
     )

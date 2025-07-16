@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import logging
 import pathlib
-from datetime import datetime, timedelta, timezone
+import warnings
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from eta_utility.eta_x import ETAx
+
+warnings.filterwarnings("error")
 
 SECONDS_PER_MINUTE = 60
 SECONDS_PER_HOUR = 60 * 60
@@ -17,14 +21,14 @@ def main() -> None:
 
     ## --- settings for every experiment --- ##
 
-    series_name = "eta_hnht_only_live_20250715"
+    series_name = "eta_hnht_only_live_20250716"
     run_name = "experiment_1"
     episode_duration = SECONDS_PER_MINUTE * 1  # 1 minute
     bheatingmodeactivated = False  # define if heating mode is activated during live experiment (summer/winter)
 
     ## --- start live env --- ##
 
-    scenario_time_begin = datetime.now(timezone.utc)
+    scenario_time_begin = datetime.now(ZoneInfo("Europe/Berlin"))
     scenario_time_end = scenario_time_begin + timedelta(seconds=episode_duration)
     scenario_time_begin = scenario_time_begin.strftime("%Y-%m-%d %H:%M")
     scenario_time_end = scenario_time_end.strftime("%Y-%m-%d %H:%M")
