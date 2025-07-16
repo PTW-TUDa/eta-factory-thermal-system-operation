@@ -9,7 +9,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 from common.action_spaces import AutomaticActionSpace, DRLAgentActionSpace, RuleBasedActionSpace
-from common.render import render_hnht_only_episode, render_hnht_only_evaluation_metrics
+from common.render import render_hnht_only_evaluation_metrics, render_hnht_only_sim_episode
 from eta_utility import timeseries
 from eta_utility.eta_x import ConfigOptRun
 from eta_utility.eta_x.envs import BaseEnvSim, StateConfig
@@ -39,7 +39,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
     # set info
     version = "v0"
-    description = "(c) Tobias Lademann"
+    description = "Heating Network High Temperatur Live Environment"
     fmu_name = "eta_hnht_only_dassl"
 
     def __init__(  # noqa: PLR0913
@@ -102,7 +102,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         state_var_tuple = get_state_vars(paths_to_csv=statevar_scenario)
 
         # define render function to use
-        self.render_episode = render_hnht_only_episode
+        self.render_episode = render_hnht_only_sim_episode
 
         # build final state_config
         self.state_config = StateConfig(*state_var_tuple)
@@ -195,7 +195,6 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
             + self.state["HNHT.CHP1System.PU32x.P_el"]
             + self.state["HNHT.CHP2System.P_el"] * 1000  # output of sim is in kW
             + self.state["HNHT.CHP2System.PU32x.P_el"]
-            + self.state["HNHT.CondensingBoilerSystem.PU.P_el"]
             + self.state["HNHT.VSIStorageSystem.PU305.P_el"]
             + self.state["HNHT.VSIStorageSystem.PU306.P_el"]
         ) / 1000  # unit kW
@@ -290,8 +289,8 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
                 self.state["HNHT.VSIStorageSystem.controlState.bStatusOn"],
                 self.reward_settings["vsi_storage_switching_costs"]
                 + switch_cost(
-                    self.state_backup["HNHT.VSIStorageSystem.selectLocalControlModeBoolean.bLoading"],
-                    self.state["HNHT.VSIStorageSystem.selectLocalControlModeBoolean.bLoading"],
+                    self.state_backup["HNHT.VSIStorageSystem.localState.bLoading"],
+                    self.state["HNHT.VSIStorageSystem.localState.bLoading"],
                     self.reward_settings["vsi_storage_switching_costs"],
                 ),
             )

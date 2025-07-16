@@ -109,7 +109,9 @@ def evaluate_episode(self, name_suffix=""):
             * sampling_time_in_hours
         ).sum()
         + (self.episode_df["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"] * sampling_time_in_hours).sum()
-        + (self.episode_df["HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate"] * sampling_time_in_hours).sum()
+        + (
+            self.episode_df["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"] * sampling_time_in_hours
+        ).sum()
     )
 
     cote = metrics.costs_of_thermal_energy(
