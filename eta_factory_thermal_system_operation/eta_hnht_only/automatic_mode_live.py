@@ -2,13 +2,10 @@ from __future__ import annotations
 
 import logging
 import pathlib
-import warnings
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from eta_utility.eta_x import ETAx
-
-warnings.filterwarnings("error")
 
 SECONDS_PER_MINUTE = 60
 SECONDS_PER_HOUR = 60 * 60

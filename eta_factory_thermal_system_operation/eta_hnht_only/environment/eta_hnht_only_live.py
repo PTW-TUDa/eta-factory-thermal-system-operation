@@ -3,7 +3,7 @@ from __future__ import annotations
 import ast
 import logging
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
@@ -66,7 +66,6 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         reward_settings,
         **extra_args: Any,
     ):
-        # Build your attrs-based config internally
         super().__init__(
             env_id=env_id,
             config_run=config_run,
@@ -82,26 +81,11 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             extra_args=extra_args,
         )
 
-        # Call the BaseEnvLive initializer with the original signature
-        super().__init__(
-            env_id=env_id,
-            config_run=config_run,
-            callback=callback,
-            sampling_time=sampling_time,
-            episode_duration=episode_duration,
-            scenario_time_begin=scenario_time_begin,
-            scenario_time_end=scenario_time_end,
-            **extra_args,
-        )
-
         # use as user input, because this datapoint is not available on building automation
         self.bheatingmodeactivated = bheatingmodeactivated
         self.reward_settings = reward_settings
 
         self.config_path = Path(self.path_results) / f"{self.config_run.name}_info.json"
-
-        self.startTime = datetime.now(timezone.utc)
-        self.episode_df = pd.DataFrame()  # init episode statistics
 
         state_var_tuple = get_state_vars(paths_to_csv=statevar_scenario)  # import StateVar from csv
         self.state_config = StateConfig(*state_var_tuple)  # build final state_config
