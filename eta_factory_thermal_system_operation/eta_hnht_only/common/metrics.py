@@ -1,3 +1,5 @@
+import logging
+
 import numpy as np
 
 SECONDS_PER_HOUR = 3600
@@ -19,6 +21,9 @@ def costs_of_thermal_energy(costs: float, thermal_load: float, thermal_energy_st
         float: costs per thermal energy provided and stored in €/kWh.
 
     """
+    if thermal_load + thermal_energy_stored == 0:
+        logging.warning("No thermal energy provided or stored. Metric calculation not possible.")
+        return float("inf")
 
     return costs / (thermal_load + thermal_energy_stored)
 
