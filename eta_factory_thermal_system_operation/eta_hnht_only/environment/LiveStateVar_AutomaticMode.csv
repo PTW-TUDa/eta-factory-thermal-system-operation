@@ -1,4 +1,5 @@
 name;is_agent_action;is_agent_observation;ext_id;is_ext_input;is_ext_output;from_scenario;scenario_id;scenario_scale_mult;low_value;high_value;abort_condition_min;abort_condition_max
+time;;;;;;;;;;;;
 T_ambient;;;glt_hnht_only.Ambient.localState.fOutsideTemperature;;True;;;;;;;
 eta_total_electric_power;;;glt_hnht_only.LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fPower;;True;;;;;;;
 eta_without_hnht_electric_power;;;;;;;;;;;;
@@ -45,4 +46,3 @@ HNHT.VSIStorageSystem.PU306.P_el;;;glt_hnht_only.HNHT.VSIStorageSystem.PU306.loc
 hnht_electricity_consumption;;;;;;;;;;;;
 hnht_gas_consumption;;;;;;;;;;;;
 absolute_temperature_error;;;;;;;;;;;;
-time;;;;;;;;;;;;
