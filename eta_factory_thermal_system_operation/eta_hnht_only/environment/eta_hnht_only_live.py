@@ -217,9 +217,9 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             + self.state["HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate"]
             + self.state["HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate"]  # producer pump
             - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
-            - self.state["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"]
+            - self.state["HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate"]
             - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
-            - self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"]
+            - self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fVolumeFlowRate"]
             - self.state["HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate"]  # consumer pump
         )
 
@@ -235,12 +235,20 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             self.state["Strategy.hnhtControl.bAlgorithmPermission"] = 0
 
     def convert_temp_limits_from_str_to_float(self):
-        hnht_temperature_limits = ast.literal_eval(self.state["Strategy.localState.aTemperatureLimits_HNHT"])
-        # write into episode dataframe
-        (
-            self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"],
-            self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"],
-        ) = hnht_temperature_limits
+        if isinstance(self.state["Strategy.localState.aTemperatureLimits_HNHT"], str):
+            hnht_temperature_limits = ast.literal_eval(self.state["Strategy.localState.aTemperatureLimits_HNHT"])
+            (
+                self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"],
+                self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"],
+            ) = hnht_temperature_limits
+        else:
+            logging.warning("Temperature limits can not be converted from string to float. Using backup state.")
+            self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"] = self.state_backup[
+                "Strategy.localState.aTemperatureLimits_HNHT_lower"
+            ]
+            self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"] = self.state_backup[
+                "Strategy.localState.aTemperatureLimits_HNHT_upper"
+            ]
 
     def calc_reward(self):
         """
