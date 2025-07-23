@@ -23,7 +23,7 @@ The gas and electricity consumption is calculated and evaluated in kWh. Since th
 The energy efficiency is therefore defined as the ratio of stored thermal energy plus supplied thermal energy and consumed energy (gas and electricity).
 
 $$
-\text{energy efficiency} = \frac{E_{\text{th, load}} + \Delta E_{\text{th, storage}}}{E_{\text{gas}} + E_{\text{el}}} \quad 100 \%
+\text{energy efficiency} = \frac{E_{\text{th, load}} + \Delta E_{\text{th, storage}}}{E_{\text{gas}} + E_{\text{el}}} \cdot 100 \%
 $$
 
 The gas power ist calculated with a constant calorific value of 11.2 $kWh/m^3$.
@@ -100,7 +100,7 @@ While there are specifications for the CHPs regarding the minimum runtime per st
 Therefore we track the number of runtime violations as well as the average runtime per start.
 
 $$
-\mathrm{CHP\ mean\ runtime} = \frac{\mathrm{total\_runtime}}{n_{\mathrm{switches}}}
+\text{CHP}_{\text{mean runtime}} = \frac{\mathrm{total\_runtime}}{n_{\mathrm{switches}}}
 $$
 
 ## Simulation Environment
