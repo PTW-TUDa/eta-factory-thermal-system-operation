@@ -51,7 +51,7 @@ This leads to the fact that electrical energy fed into the grid does not generat
 To calculate the gas costs we assume a constant gas price of 0.08 $\text{€}/m^3$:
 
 $$
-\mathrm{costs}_{\mathrm{gas}} = P_{\text{gas}} C_{\mathrm{gas}}
+\mathrm{costs}_{\mathrm{gas}} = P_{\text{gas}} \cdot C_{\mathrm{gas}}
 $$
 
 *Maintenance:*
@@ -59,7 +59,7 @@ $$
 The CHPs have a maintenance contract under which they are billed per operating hour. This is taken into account accordingly in the evaluation.
 
 $$
-\mathrm{costs}_{\mathrm{maintenance}} = \text{CHP}_{\mathrm{runtime}} C_{\mathrm{maintenance}}
+\mathrm{costs}_{\mathrm{maintenance}} = \text{CHP}_{\mathrm{runtime}} \cdot C_{\mathrm{maintenance}}
 $$
 
 *Total Costs:*
