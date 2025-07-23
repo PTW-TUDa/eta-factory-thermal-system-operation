@@ -26,29 +26,29 @@ $$
 \text{energy efficiency} = \frac{E_{\text{th, load}} + \Delta E_{\text{th, storage}}}{E_{\text{gas}} + E_{\text{el}}} \quad 100 \%
 $$
 
+The gas power ist calculated with a constant calorific value of 11.2 $kWh/m^3$.
+
 **2. Costs**
 
 *Electrical Energy Costs:*
 
 The CHPs produce electrical energy, while the pumps are consumers. For this use case, we assume that there is no remuneration for feed-in due to the low electrical CHP power output (6 and 9 kW). This leads to a more complex relationship between CHP operation and electrical costs, as the power consumption of the rest of the factory, including other energy supply systems, production machines and the building, must be considered.
 
-If no electricity is fed into the grid at the level of the entire factory, the electricity costs are calculated as follows:
+The electricity costs of the HNHT operation are dependent on the overall ETA-factory consumption:
 
 $$
-\text{costs}_{\mathrm{el}} = hnht_{\mathrm{electricity\_consumption}} C_{\mathrm{el}}
+\text{costs}_{\mathrm{el}} =
+\begin{cases}
+\int_{t_0}^{t_1} P_{\mathrm{el, HNHT}}(t) \cdot C_{\mathrm{el}}(t) \,\mathrm{d}t, & \text{if } P_{\mathrm{el, ETA}} \geq 0 \\
+\int_{t_0}^{t_1} P_{\mathrm{el, HNHT without ETA}}(t) \cdot C_{\mathrm{el}}(t) \,\mathrm{d}t, & \text{otherwise}
+\end{cases}
 $$
 
-Otherwise, we just calculate costs for the amount of overall electrical energy, which the CHPs compensate for:
-
-$$
-\mathrm{costs}_{\mathrm{el}} = eta_{\mathrm{electricity\_consumption}} C_{\mathrm{el}}
-$$
-
-This leads to the fact that electrical energy fed into the grid does not generate any income. Note, that $\mathrm{costs}_{\mathrm{el}}$ is mostly negative due to the CHPs. We assume Day-Ahead prices.
+This leads to the fact that electrical energy fed into the grid does not generate any income. Note, that $\mathrm{costs}_{\mathrm{el}}$ is mostly negative due to the CHPs. We assume Day-Ahead prices for $C_{\mathrm{el}}(t)$.
 
 *Gas Energy Costs:*
 
-To calculate the gas costs we assume a constant gas price:
+To calculate the gas costs we assume a constant gas price of 0.08 $\text{€}/m^3$:
 
 $$
 \mathrm{costs}_{\mathrm{gas}} = hnht_{\mathrm{gas\_consumption}} C_{\mathrm{gas}}
@@ -67,7 +67,11 @@ $$
 While we do calculate the total costs, we do compare strategies based on the costs per stored thermal energy plus supplied thermal energy as described above.
 
 $$
-\mathrm{costs\ of\ thermal\ energy} = \frac{C_{\mathrm{total}}}{E_{\mathrm{th,\ stored}} + E_{\mathrm{th,\ load}}}
+\mathrm{costs}_{\mathrm{total}} = \mathrm{costs}_{\mathrm{el}} + \mathrm{costs}_{\mathrm{gas}} + \mathrm{costs}_{\mathrm{maintenance}}
+$$
+
+$$
+\mathrm{costs\ of\ thermal\ energy} = \frac{\mathrm{costs}_{\mathrm{total}}}{E_{\mathrm{th,\ stored}} + E_{\mathrm{th,\ load}}}
 $$
 
 
