@@ -39,8 +39,8 @@ The electricity costs of the HNHT operation are dependent on the overall ETA-fac
 $$
 \text{costs}_{\mathrm{el}} =
 \begin{cases}
-\int_{t_0}^{t_1} P_{\mathrm{el, HNHT}}(t) \cdot C_{\mathrm{el}}(t) \,\mathrm{d}t, & \text{if } P_{\mathrm{el, ETA}} \geq 0 \\
-\int_{t_0}^{t_1} P_{\mathrm{el, HNHT without ETA}}(t) \cdot C_{\mathrm{el}}(t) \,\mathrm{d}t, & \text{otherwise}
+\int_{0}^{T} P_{\text{el, HNHT}}(t) \cdot C_{\text{el}}(t) \,\mathrm{d}t, & \text{if } P_{\text{el, ETA}} \geq 0 \\
+\int_{0}^{T} P_{\text{el, ETA without HNHT}}(t) \cdot C_{\mathrm{el}}(t) \,\mathrm{d}t, & \text{otherwise}
 \end{cases}
 $$
 
@@ -51,7 +51,7 @@ This leads to the fact that electrical energy fed into the grid does not generat
 To calculate the gas costs we assume a constant gas price of 0.08 $\text{€}/m^3$:
 
 $$
-\mathrm{costs}_{\mathrm{gas}} = hnht_{\mathrm{gas\_consumption}} C_{\mathrm{gas}}
+\mathrm{costs}_{\mathrm{gas}} = P_{\text{gas}} C_{\mathrm{gas}}
 $$
 
 *Maintenance:*
@@ -59,7 +59,7 @@ $$
 The CHPs have a maintenance contract under which they are billed per operating hour. This is taken into account accordingly in the evaluation.
 
 $$
-\mathrm{costs}_{\mathrm{maintenance}} = CHP_{\mathrm{runtime}} C_{\mathrm{maintenance}}
+\mathrm{costs}_{\mathrm{maintenance}} = \text{CHP}_{\mathrm{runtime}} C_{\mathrm{maintenance}}
 $$
 
 *Total Costs:*
@@ -90,6 +90,8 @@ $$
 $$
 \mathrm{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^{n} e_i^2} \quad \text{for } e_i < 0
 $$
+
+In addition, we track the temperature boundaries for algorithm mode and the relative time of temperature violation.
 
 **4. Wear**
 
