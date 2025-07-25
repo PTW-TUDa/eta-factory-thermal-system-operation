@@ -12,7 +12,6 @@ import pandas as pd
 from common.action_spaces import AutomaticActionSpace, DRLAgentActionSpace, RuleBasedActionSpace
 from common.render import (
     render_hnht_only_evaluation_metrics,
-    render_hnht_only_live_episode,
     render_hnht_only_sim_episode,
 )
 from eta_utility import timeseries
@@ -444,7 +443,6 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
         plot_functions = {
             "render_hnht_only_sim_episode": render_hnht_only_sim_episode,
-            "render_hnht_only_live_episode": render_hnht_only_live_episode,
         }
 
         for plot_key in self.plotter:
