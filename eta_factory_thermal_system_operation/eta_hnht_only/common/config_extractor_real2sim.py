@@ -57,6 +57,7 @@ def get_experiment_config_from_live_experiment(
             "scenario_time_begin": dt_start,
             "scenario_time_end": dt_end,
             "random_sampling": False,
+            "plotter": ["render_hnht_only_sim_episode", "render_hnht_sim_live_compare"],
             "buffer_storage_upper_init_range": [buffer_init_temp_upper, buffer_init_temp_upper],
             "buffer_storage_mid_init_range": [buffer_init_temp_mid, buffer_init_temp_mid],
             "buffer_storage_lower_init_range": [buffer_init_temp_lower, buffer_init_temp_lower],
