@@ -217,9 +217,9 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             + self.state["HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate"]
             + self.state["HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate"]  # producer pump
             - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
-            - self.state["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"]
+            - self.state["HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate"]
             - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
-            - self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"]
+            - self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fVolumeFlowRate"]
             - self.state["HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate"]  # consumer pump
         )
 
@@ -235,12 +235,20 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             self.state["Strategy.hnhtControl.bAlgorithmPermission"] = 0
 
     def convert_temp_limits_from_str_to_float(self):
-        hnht_temperature_limits = ast.literal_eval(self.state["Strategy.localState.aTemperatureLimits_HNHT"])
-        # write into episode dataframe
-        (
-            self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"],
-            self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"],
-        ) = hnht_temperature_limits
+        if isinstance(self.state["Strategy.localState.aTemperatureLimits_HNHT"], str):
+            hnht_temperature_limits = ast.literal_eval(self.state["Strategy.localState.aTemperatureLimits_HNHT"])
+            (
+                self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"],
+                self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"],
+            ) = hnht_temperature_limits
+        else:
+            logging.warning("Temperature limits can not be converted from string to float. Using backup state.")
+            self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"] = self.state_backup[
+                "Strategy.localState.aTemperatureLimits_HNHT_lower"
+            ]
+            self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"] = self.state_backup[
+                "Strategy.localState.aTemperatureLimits_HNHT_upper"
+            ]
 
     def calc_reward(self):
         """
@@ -392,6 +400,56 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             path_or_buf=file_path,
             sep=";",
             decimal=",",
+        )
+
+        # save extra episode df for real2sim simulation
+        episode_df_real2sim = pd.DataFrame()
+        episode_df_real2sim = pd.DataFrame(
+            {
+                "static_heating_thermal_load": -self.episode_df[
+                    "HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"
+                ],
+                "central_machine_heating_thermal_load": -self.episode_df[
+                    "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate"
+                ],
+                "hex1_thermal_load": -self.episode_df[
+                    "HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"
+                ],
+                "central_machine_heating_mass_flow": self.episode_df[
+                    "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"
+                ],
+                "static_heating_mass_flow": self.episode_df[
+                    "HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate"
+                ],
+                "hex1_mass_flow_hnht": self.episode_df["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"],
+                "bproductionmodeactivated": self.episode_df["bProductionModeActivated"].astype(float),
+                "bheatingmodeactivated": self.episode_df["bHeatingModeActivated"].astype(float),
+                "t_amb": self.episode_df["T_ambient"],
+                "electricity_price_sin": self.episode_df["s_price_electricity_00h"],
+                "eta_without_hnht_electric_power": self.episode_df["eta_without_hnht_electric_power"],
+                "buffer_storage_upper_temperature": self.episode_df["HNHT.localState.fUpperTemperature"],
+                "buffer_storage_mid_temperature": self.episode_df["HNHT.localState.fMidTemperature"],
+                "buffer_storage_lower_temperature": self.episode_df["HNHT.localState.fLowerTemperature"],
+                "vsi_storage_upper_temperature": self.episode_df[
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature"
+                ],
+                "vsi_storage_mid_temperature": self.episode_df[
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature"
+                ],
+                "vsi_storage_lower_temperature": self.episode_df[
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature"
+                ],
+                "time": self.episode_df["time"],
+            }
+        )
+
+        episode_df_real2sim = episode_df_real2sim.set_index("time")  # optional, only if not already set
+
+        episode_df_real2sim.to_csv(
+            "eta_factory_thermal_system_operation/eta_hnht_only/results/eta_hnht_only_live_20250717_2/experiment_1_000-01_episode_real2sim.csv",
+            sep=";",
+            decimal=",",
+            index=True,
         )
 
         episode_evaluation_dict = evaluate_episode(self, name_suffix)  # evaluate episode

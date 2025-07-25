@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from ast import List
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,7 +10,11 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 from common.action_spaces import AutomaticActionSpace, DRLAgentActionSpace, RuleBasedActionSpace
-from common.render import render_hnht_only_evaluation_metrics, render_hnht_only_sim_episode
+from common.render import (
+    render_hnht_only_evaluation_metrics,
+    render_hnht_only_live_episode,
+    render_hnht_only_sim_episode,
+)
 from eta_utility import timeseries
 from eta_utility.eta_x import ConfigOptRun
 from eta_utility.eta_x.envs import BaseEnvSim, StateConfig
@@ -58,9 +63,13 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         scenario_time_end: datetime.datetime | str,
         scenario_files: Sequence[Mapping[str, Any]],
         random_sampling,
-        buffer_storage_init_range,
-        vsi_storage_init_range,
-        temperature_difference_top_bottom,
+        plotter: List[str],
+        buffer_storage_upper_init_range,
+        buffer_storage_mid_init_range,
+        buffer_storage_lower_init_range,
+        vsi_storage_upper_init_range,
+        vsi_storage_mid_init_range,
+        vsi_storage_lower_init_range,
         consider_algorithm_permission,
         reward_settings,
         **kwargs: Any,
@@ -83,9 +92,15 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         self.statevar_scenario = statevar_scenario
         self.random_sampling = random_sampling
 
-        self.BufferStorage_init_range = buffer_storage_init_range
-        self.VSIStorage_init_range = vsi_storage_init_range
-        self.temperature_difference_top_bottom = temperature_difference_top_bottom
+        self.plotter = plotter
+
+        self.buffer_storage_upper_init_range = buffer_storage_upper_init_range
+        self.buffer_storage_mid_init_range = buffer_storage_mid_init_range
+        self.buffer_storage_lower_init_range = buffer_storage_lower_init_range
+        self.vsi_storage_upper_init_range = vsi_storage_upper_init_range
+        self.vsi_storage_mid_init_range = vsi_storage_mid_init_range
+        self.vsi_storage_lower_init_range = vsi_storage_lower_init_range
+
         self.consider_algorithm_permission = consider_algorithm_permission
         self.reward_settings = reward_settings
 
@@ -100,9 +115,6 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
         # import StateVar from csv
         state_var_tuple = get_state_vars(paths_to_csv=statevar_scenario)
-
-        # define render function to use
-        self.render_episode = render_hnht_only_sim_episode
 
         # build final state_config
         self.state_config = StateConfig(*state_var_tuple)
@@ -339,26 +351,27 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         # set starting temperatures in K
         self.model_parameters["T_start"] = 45 + 273.15  # starting temperature of all volumes except buffer and VSI
 
-        buffer_upper_init_temp = (
-            self.np_random.uniform(self.BufferStorage_init_range[0], self.BufferStorage_init_range[1]) + 273.15
+        self.model_parameters["T_start_upper"] = (
+            self.np_random.uniform(self.buffer_storage_upper_init_range[0], self.buffer_storage_upper_init_range[1])
+            + 273.15
         )
-        vsi_upper_init_temp = (
-            self.np_random.uniform(self.VSIStorage_init_range[0], self.VSIStorage_init_range[1]) + 273.15
+        self.model_parameters["T_start_lower"] = (
+            self.np_random.uniform(self.buffer_storage_lower_init_range[0], self.buffer_storage_lower_init_range[1])
+            + 273.15
         )
-
-        self.model_parameters["T_start_upper"] = buffer_upper_init_temp
-        self.model_parameters["T_start_lower"] = buffer_upper_init_temp - self.temperature_difference_top_bottom
-        self.model_parameters["T_start_ActiveStorage_upper"] = vsi_upper_init_temp
+        self.model_parameters["T_start_ActiveStorage_upper"] = (
+            self.np_random.uniform(self.vsi_storage_upper_init_range[0], self.vsi_storage_upper_init_range[1]) + 273.15
+        )
         self.model_parameters["T_start_ActiveStorage_lower"] = (
-            vsi_upper_init_temp - self.temperature_difference_top_bottom
+            self.np_random.uniform(self.vsi_storage_lower_init_range[0], self.vsi_storage_lower_init_range[1]) + 273.15
         )
 
         # get current slice of timeseries dataframe and one additional step because step 0 = init conditions
         self.ts_current = timeseries.df_time_slice(
-            self.scenario_data,
-            self.scenario_time_begin,
-            self.scenario_time_end,
-            self.episode_duration + self.sampling_time,
+            df=self.scenario_data,
+            time_begin=self.scenario_time_begin,
+            time_end=self.scenario_time_end,
+            total_time=self.episode_duration + self.sampling_time,
             random=self.np_random if self.random_sampling else False,
         )
 
@@ -389,14 +402,16 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
             paths.append(self.path_scenarios / path["path"])
             prefix.append(path.get("prefix", None))
             int_methods.append(path.get("interpolation_method", None))
+            resample_time = path.get("resample_time", self.sampling_time)
             scale_factors.append(path.get("scale_factors", None))
             rename_cols.update(path.get("rename_cols", {}))
             infer_datetime_from.append(path.get("infer_datetime_cols", "string"))
             time_conversion_str.append(path.get("time_conversion_str", "%Y-%m-%d %H:%M"))
 
+        # set random to False
         return timeseries.scenario_from_csv(
             paths=paths,
-            resample_time=self.sampling_time,
+            resample_time=resample_time,
             start_time=self.scenario_time_begin,
             end_time=self.scenario_time_end,
             random=False,
@@ -425,10 +440,16 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         )
 
         episode_evaluation_dict = evaluate_episode(self, name_suffix)  # evaluate episode
-
-        # render episode and evaluation metrics
-        self.render_episode(self, name_suffix)
         render_hnht_only_evaluation_metrics(self, episode_evaluation_dict, name_suffix)
+
+        plot_functions = {
+            "render_hnht_only_sim_episode": render_hnht_only_sim_episode,
+            "render_hnht_only_live_episode": render_hnht_only_live_episode,
+        }
+
+        for plot_key in self.plotter:
+            if plot_key in plot_functions:
+                plot_functions[plot_key](self, name_suffix)
 
 
 def reward_boundary(state, state_min, state_max, reward, penalty, smoothed=True, k=1):
