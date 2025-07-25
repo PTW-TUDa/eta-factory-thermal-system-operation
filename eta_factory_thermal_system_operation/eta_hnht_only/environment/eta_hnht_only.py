@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from ast import List
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,7 +10,11 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 from common.action_spaces import AutomaticActionSpace, DRLAgentActionSpace, RuleBasedActionSpace
-from common.render import render_hnht_only_evaluation_metrics, render_hnht_only_sim_episode
+from common.render import (
+    render_hnht_only_evaluation_metrics,
+    render_hnht_only_live_episode,
+    render_hnht_only_sim_episode,
+)
 from eta_utility import timeseries
 from eta_utility.eta_x import ConfigOptRun
 from eta_utility.eta_x.envs import BaseEnvSim, StateConfig
@@ -58,6 +63,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         scenario_time_end: datetime.datetime | str,
         scenario_files: Sequence[Mapping[str, Any]],
         random_sampling,
+        plotter: List[str],
         buffer_storage_upper_init_range,
         buffer_storage_mid_init_range,
         buffer_storage_lower_init_range,
@@ -86,6 +92,8 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         self.statevar_scenario = statevar_scenario
         self.random_sampling = random_sampling
 
+        self.plotter = plotter
+
         self.buffer_storage_upper_init_range = buffer_storage_upper_init_range
         self.buffer_storage_mid_init_range = buffer_storage_mid_init_range
         self.buffer_storage_lower_init_range = buffer_storage_lower_init_range
@@ -107,9 +115,6 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
         # import StateVar from csv
         state_var_tuple = get_state_vars(paths_to_csv=statevar_scenario)
-
-        # define render function to use
-        self.render_episode = render_hnht_only_sim_episode
 
         # build final state_config
         self.state_config = StateConfig(*state_var_tuple)
@@ -435,10 +440,16 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         )
 
         episode_evaluation_dict = evaluate_episode(self, name_suffix)  # evaluate episode
-
-        # render episode and evaluation metrics
-        self.render_episode(self, name_suffix)
         render_hnht_only_evaluation_metrics(self, episode_evaluation_dict, name_suffix)
+
+        plot_functions = {
+            "render_hnht_only_sim_episode": render_hnht_only_sim_episode,
+            "render_hnht_only_live_episode": render_hnht_only_live_episode,
+        }
+
+        for plot_key in self.plotter:
+            if plot_key in plot_functions:
+                plot_functions[plot_key](self, name_suffix)
 
 
 def reward_boundary(state, state_min, state_max, reward, penalty, smoothed=True, k=1):
