@@ -1,15 +1,11 @@
 # Project Title
 
-Insert a short project description here
+This project includes real use cases within the ETA reserach factory. For now, we only implemented the Heating Network High Temperature (HNHT only) use case. More information can be found in the README of this use case.
 
-## Usage
-
-__When using this template it is imperative to switch ALL mentions of "package_name" in the configuration to the name you are actually going to call your project. Also rename the "package_name" folder to your chosen name.__
-
-Here you should give a short introduction on how to use your project
 
 ## Development
-If you want to perform development work, you have to install Poetry. See the [eta-utility docs](https://eta-utility.readthedocs.io/en/main/guide/development.html) for more information.
+
+If you want to perform experiments or development work, you have to install Poetry. See the [eta-utility docs](https://eta-utility.readthedocs.io/en/main/guide/development.html) for more information.
 
 ### Install required packages
 
@@ -26,6 +22,12 @@ Followed by
 After this you are ready to perform the first commits to the repository.
 
 Pre-commit ensures that the repository accepts your commit, automatically fixes some code styling problems and provides some hints for better coding.
+
+### Recommended Extensions
+
+To adhere to the code style, it is recommended that you use the VS Code *Ruff* extension.
+
+The *Edit CSV* extension is also useful for specifying a state variable configuration.
 
 ### Adding dependencies
 Adding dependencies to the project can be done via
