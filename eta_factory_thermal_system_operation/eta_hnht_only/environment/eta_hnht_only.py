@@ -354,12 +354,19 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
             self.np_random.uniform(self.buffer_storage_upper_init_range[0], self.buffer_storage_upper_init_range[1])
             + 273.15
         )
+        self.model_parameters["T_start_mid"] = (
+            self.np_random.uniform(self.buffer_storage_mid_init_range[0], self.buffer_storage_mid_init_range[1])
+            + 273.15
+        )
         self.model_parameters["T_start_lower"] = (
             self.np_random.uniform(self.buffer_storage_lower_init_range[0], self.buffer_storage_lower_init_range[1])
             + 273.15
         )
         self.model_parameters["T_start_ActiveStorage_upper"] = (
             self.np_random.uniform(self.vsi_storage_upper_init_range[0], self.vsi_storage_upper_init_range[1]) + 273.15
+        )
+        self.model_parameters["T_start_ActiveStorage_mid"] = (
+            self.np_random.uniform(self.vsi_storage_mid_init_range[0], self.vsi_storage_mid_init_range[1]) + 273.15
         )
         self.model_parameters["T_start_ActiveStorage_lower"] = (
             self.np_random.uniform(self.vsi_storage_lower_init_range[0], self.vsi_storage_lower_init_range[1]) + 273.15
