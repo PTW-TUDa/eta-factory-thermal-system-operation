@@ -34,7 +34,7 @@
             "vsi_storage_switching_costs":0.1,
             "chp1_maintanance_costs": 0.41,
             "chp2_maintanance_costs": 0.41,
-            "termination_costs": 200,
+            "termination_costs": 0,
             "temperature_costs":0.01
         }
     },

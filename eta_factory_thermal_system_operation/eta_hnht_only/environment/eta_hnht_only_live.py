@@ -167,9 +167,9 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
 
         # Consumption is positive, production is negative
         self.state["hnht_electricity_consumption"] = (
-            self.state["HNHT.CHP1System.P_el"] * 1000  # output is in kW
+            -self.state["HNHT.CHP1System.P_el"] * 1000  # output is in kW
             + self.state["HNHT.CHP1System.PU32x.P_el"]
-            + self.state["HNHT.CHP2System.P_el"] * 1000  # output is in kW
+            - self.state["HNHT.CHP2System.P_el"] * 1000  # output is in kW
             + self.state["HNHT.CHP2System.PU32x.P_el"]
             + self.state["HNHT.VSIStorageSystem.PU305.P_el"]
             + self.state["HNHT.VSIStorageSystem.PU306.P_el"]
