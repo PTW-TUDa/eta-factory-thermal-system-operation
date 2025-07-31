@@ -154,6 +154,12 @@
           "dtype": "float"
         },
         {
+          "name": "HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatFlowRate",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatFlowRate",
+          "dtype": "float"
+        },
+        {
           "name": "HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate",
@@ -293,6 +299,7 @@
         "HNHT.VSIStorageSystem.PU305.localState.fPowerElectric",
         "HNHT.VSIStorageSystem.PU306.localState.fPowerElectric",
         "HNHT.VSIStorageSystem.localState.fHeatFlowRate",
+        "HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatFlowRate",
         "HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate",
         "HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate",
         "HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate",
