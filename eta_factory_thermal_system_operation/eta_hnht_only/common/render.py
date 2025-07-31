@@ -11,10 +11,15 @@ from matplotlib.lines import Line2D
 
 
 class MetricRender:
-    def __init__(self) -> None:
-        self.path_results: str = None
-        self.file_name: str = None
-        self.episode_evaluation_dict: dict = None
+    def __init__(
+        self,
+        path_results: Path,
+        file_name: Path,
+        episode_evaluation_dict: dict,
+    ) -> None:
+        self.path_results = path_results
+        self.file_name = file_name
+        self.episode_evaluation_dict = episode_evaluation_dict
 
     def render_hnht_only_evaluation_metrics(self):
         """
@@ -74,13 +79,21 @@ class MetricRender:
 
 
 class Plotter:
-    def __init__(self) -> None:
-        self.path_results: str = None
-        self.file_name: str = None
-        self.episode_df: pd.DataFrame = None
-        self.sampling_time: float = None
-        self.episode_duration: float = None
-        self.episode_datetime_begin: datetime = None
+    def __init__(
+        self,
+        path_results: Path,
+        file_name: Path,
+        episode_df: pd.DataFrame,
+        sampling_time: float,
+        episode_duration: float,
+        episode_datetime_begin: datetime,
+    ) -> None:
+        self.path_results = path_results
+        self.file_name = file_name
+        self.episode_df = episode_df
+        self.sampling_time = sampling_time
+        self.episode_duration = episode_duration
+        self.episode_datetime_begin = episode_datetime_begin
 
     def render_hnht_only_sim_episode(self):  # noqa: PLR0915
         # --- Setup Figure and Subplots ---
@@ -489,10 +502,9 @@ class Plotter:
         plt.savefig(Path(self.path_results) / self.file_name)
         plt.close(fig)
 
-    def render_hnht_sim_live_compare(  # noqa: PLR0915
+    def render_hnht_only_real2sim(  # noqa: PLR0915
         self,
-        df_real: pd.DataFrame,
-        df_sim: pd.DataFrame,
+        real_scenario_path: Path,
     ):
         # --- Setup Figure and Subplots ---
         fig, axes = plt.subplots(
@@ -507,8 +519,9 @@ class Plotter:
         fig.subplots_adjust(left=0.1, bottom=0.05, right=0.85, top=0.95, wspace=0.2, hspace=0.05)
 
         # --- Prepare Data ---
-        x = df_real.index.to_numpy()
-        y1 = df_sim
+        df_real = pd.read_csv(real_scenario_path, sep=";", decimal=",")
+        x = self.episode_df.index.to_numpy()
+        y1 = self.episode_df
         y2 = df_real
         episode_datetime_begin = pd.to_datetime(df_real["time"][0])
         dt_begin = episode_datetime_begin.replace(microsecond=0, second=0, minute=0)

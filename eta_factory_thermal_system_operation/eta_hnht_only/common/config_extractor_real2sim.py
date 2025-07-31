@@ -9,7 +9,8 @@ import pandas as pd
 def get_experiment_config_from_live_experiment(
     root_path: pathlib.Path,
     result_folder: str,
-    scenario_name: str = "experiment_1_000-01_episode_real2sim.csv",
+    scenario_name_for_sim: str = "experiment_1_000-01_episode_real2sim.csv",
+    scenario_name_for_plotter: str = "experiment_1_000-01_episode.csv",
     config_name: str = "experiment_1_info.json",
 ) -> dict:
     """
@@ -20,7 +21,7 @@ def get_experiment_config_from_live_experiment(
     """
 
     config_path = root_path / "results" / result_folder / config_name
-    scenario_path = root_path / "results" / result_folder / scenario_name
+    scenario_path = root_path / "results" / result_folder / scenario_name_for_sim
 
     with Path.open(config_path) as f:
         live_config = json.load(f)
@@ -57,7 +58,7 @@ def get_experiment_config_from_live_experiment(
             "scenario_time_begin": dt_start,
             "scenario_time_end": dt_end,
             "random_sampling": False,
-            "plotter": ["render_hnht_only_sim_episode", "render_hnht_sim_live_compare"],
+            "real_scenario_path": root_path / "results" / result_folder / scenario_name_for_plotter,
             "buffer_storage_upper_init_range": [buffer_init_temp_upper, buffer_init_temp_upper],
             "buffer_storage_mid_init_range": [buffer_init_temp_mid, buffer_init_temp_mid],
             "buffer_storage_lower_init_range": [buffer_init_temp_lower, buffer_init_temp_lower],
