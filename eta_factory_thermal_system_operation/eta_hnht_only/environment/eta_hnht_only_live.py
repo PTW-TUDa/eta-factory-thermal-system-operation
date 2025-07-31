@@ -219,7 +219,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
             - self.state["HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate"]
             - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
-            - self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fVolumeFlowRate"]
+            - self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"]
             - self.state["HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate"]  # consumer pump
         )
 
