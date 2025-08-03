@@ -651,7 +651,7 @@ class Plotter:
         ax.plot(x, y1["HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate"], color="grey", label="VSI sim")
         ax.plot(
             x,
-            y2["HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate"],
+            y2["HNHT.VSIStorageSystem.localState.fHeatFlowRate"],
             color="grey",
             linestyle="--",
             label="VSI real",
@@ -699,7 +699,11 @@ class Plotter:
 
         # --- HNHT Buffer Temperatures ---
         ax = axes[5]
-        hnht_colors = [(192 / 255, 0, 0), (230 / 255, 125 / 255, 60 / 255)]
+        hnht_colors = [
+            (192 / 255, 0 / 255, 0 / 255),  # Dark red
+            (211 / 255, 80 / 255, 25 / 255),  # Medium red-orange
+            (230 / 255, 125 / 255, 60 / 255),  # Lighter orange
+        ]
         ax.plot(x, y1["HNHT.localState.fUpperTemperature"], color=hnht_colors[0], label="HNHT Buffer (upper) sim")
         ax.plot(
             x,
@@ -708,11 +712,19 @@ class Plotter:
             linestyle="--",
             label="HNHT Buffer (upper) real",
         )
-        ax.plot(x, y1["HNHT.localState.fLowerTemperature"], color=hnht_colors[1], label="HNHT Buffer (lower) sim")
+        ax.plot(x, y1["HNHT.localState.fMidTemperature"], color=hnht_colors[1], label="HNHT Buffer (mid) sim")
+        ax.plot(
+            x,
+            y2["HNHT.localState.fMidTemperature"],
+            color=hnht_colors[1],
+            linestyle="--",
+            label="HNHT Buffer (mid) real",
+        )
+        ax.plot(x, y1["HNHT.localState.fLowerTemperature"], color=hnht_colors[2], label="HNHT Buffer (lower) sim")
         ax.plot(
             x,
             y2["HNHT.localState.fLowerTemperature"],
-            color=hnht_colors[1],
+            color=hnht_colors[2],
             linestyle="--",
             label="HNHT Buffer (lower) real",
         )
@@ -738,14 +750,27 @@ class Plotter:
         )
         ax.plot(
             x,
-            y1["HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature"],
+            y1["HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature"],
             color=hnht_colors[1],
+            label="VSI (mid) sim",
+        )
+        ax.plot(
+            x,
+            y2["HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature"],
+            color=hnht_colors[1],
+            linestyle="--",
+            label="VSI (mid) real",
+        )
+        ax.plot(
+            x,
+            y1["HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature"],
+            color=hnht_colors[2],
             label="VSI (lower) sim",
         )
         ax.plot(
             x,
             y2["HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature"],
-            color=hnht_colors[1],
+            color=hnht_colors[2],
             linestyle="--",
             label="VSI (lower) real",
         )
