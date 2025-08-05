@@ -19,7 +19,7 @@ eta_without_hnht_electric_power;;;eta_without_hnht_electric_power;;;True;eta_wit
 HNHT.CentralMachineHeatingSystem.control.bAlgorithmModeActivated;;;HNHT.CentralMachineHeatingSystem.control.bAlgorithmModeActivated;;;;;;;;;
 HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate;;;HNHT.StaticHeatingSystem.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;
 HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate;;;HNHT.CentralMachineHeatingSystem.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;
-HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate;;;HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;
+HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate;;;HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;
 s_price_electricity_00h;;;;;;True;electricity_price_sin;;-1000;1000;;
 Strategy.hnhtControl.bAlgorithmPermission;;;Strategy.hnhtControl.bAlgorithmPermission;;True;;;;0;1;;
 bProductionModeActivated;;;bProductionModeActivated;True;;True;bproductionmodeactivated;;0;1;;
