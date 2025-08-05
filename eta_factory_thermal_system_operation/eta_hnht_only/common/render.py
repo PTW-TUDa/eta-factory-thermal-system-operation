@@ -611,14 +611,18 @@ class Plotter:
         ax = axes[2]
         ax.plot(x, y1["HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate"], color="red", label="CHP1 sim")
         ax.plot(
-            x, y2["HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate"], color="red", linestyle="--", label="CHP1 real"
+            x,
+            y2["HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate"],
+            color="red",
+            linestyle="dotted",
+            label="CHP1 real",
         )
         ax.plot(x, y1["HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate"], color="orange", label="CHP2 sim")
         ax.plot(
             x,
             y2["HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate"],
             color="orange",
-            linestyle="--",
+            linestyle="dotted",
             label="CHP2 real",
         )
         ax.plot(
@@ -628,7 +632,7 @@ class Plotter:
             x,
             y2["HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate"],
             color="peru",
-            linestyle="--",
+            linestyle="dotted",
             label="Boiler real",
         )
         ax.set_ylabel("Volume Flow in m^3/h")
@@ -645,15 +649,18 @@ class Plotter:
             x,
             y2["HNHT.BufferStorage.WMZx01.sensorState.fVolumeFlowRate"],
             color="black",
-            linestyle="--",
+            linestyle="dotted",
             label="Buffer real",
         )
         ax.plot(x, y1["HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate"], color="grey", label="VSI sim")
         ax.plot(
             x,
-            y2["HNHT.VSIStorageSystem.localState.fHeatFlowRate"],
+            (
+                y2["HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate"]
+                + y2["HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate"]
+            ),
             color="grey",
-            linestyle="--",
+            linestyle="dotted",
             label="VSI real",
         )
         ax.set_ylabel("Volume Flow in m^3/h")
@@ -671,7 +678,7 @@ class Plotter:
             x,
             y2["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"],
             color="gray",
-            linestyle="--",
+            linestyle="dotted",
             label="CMH real",
         )
         ax.plot(x, y1["HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate"], color="darkgray", label="SH sim")
@@ -679,7 +686,7 @@ class Plotter:
             x,
             y2["HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate"],
             color="darkgray",
-            linestyle="--",
+            linestyle="dotted",
             label="SH real",
         )
         ax.plot(x, y1["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"], color="black", label="HEX1 sim")
@@ -687,7 +694,7 @@ class Plotter:
             x,
             y2["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"],
             color="black",
-            linestyle="--",
+            linestyle="dotted",
             label="HEX1 real",
         )
 
@@ -709,7 +716,7 @@ class Plotter:
             x,
             y2["HNHT.localState.fUpperTemperature"],
             color=hnht_colors[0],
-            linestyle="--",
+            linestyle="dotted",
             label="HNHT Buffer (upper) real",
         )
         ax.plot(x, y1["HNHT.localState.fMidTemperature"], color=hnht_colors[1], label="HNHT Buffer (mid) sim")
@@ -717,7 +724,7 @@ class Plotter:
             x,
             y2["HNHT.localState.fMidTemperature"],
             color=hnht_colors[1],
-            linestyle="--",
+            linestyle="dotted",
             label="HNHT Buffer (mid) real",
         )
         ax.plot(x, y1["HNHT.localState.fLowerTemperature"], color=hnht_colors[2], label="HNHT Buffer (lower) sim")
@@ -725,7 +732,7 @@ class Plotter:
             x,
             y2["HNHT.localState.fLowerTemperature"],
             color=hnht_colors[2],
-            linestyle="--",
+            linestyle="dotted",
             label="HNHT Buffer (lower) real",
         )
 
@@ -745,7 +752,7 @@ class Plotter:
             x,
             y2["HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature"],
             color=hnht_colors[0],
-            linestyle="--",
+            linestyle="dotted",
             label="VSI (upper) real",
         )
         ax.plot(
@@ -758,7 +765,7 @@ class Plotter:
             x,
             y2["HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature"],
             color=hnht_colors[1],
-            linestyle="--",
+            linestyle="dotted",
             label="VSI (mid) real",
         )
         ax.plot(
@@ -771,7 +778,7 @@ class Plotter:
             x,
             y2["HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature"],
             color=hnht_colors[2],
-            linestyle="--",
+            linestyle="dotted",
             label="VSI (lower) real",
         )
 
@@ -782,7 +789,7 @@ class Plotter:
         # --- Temperature Metrics ---
         ax = axes[7]
         ax.plot(x, y1["absolute_temperature_error"], color="black", label="Absolute Error sim")
-        ax.plot(x, y2["absolute_temperature_error"], color="black", linestyle="--", label="Absolute Error real")
+        ax.plot(x, y2["absolute_temperature_error"], color="black", linestyle="dotted", label="Absolute Error real")
         ax.set_ylabel("Error in K")
         ax.set_xticks(tick_positions)
         ax.set_xticklabels(tick_labels, rotation=45)
@@ -798,12 +805,16 @@ class Plotter:
             x,
             y2["hnht_electricity_consumption"],
             color=(1, 153 / 255, 51 / 255),
-            linestyle="--",
+            linestyle="dotted",
             label="Electricity Consumption real",
         )
         ax.plot(x, y1["hnht_gas_consumption"], color=(153 / 255, 76 / 255, 0), label="Gas Consumption sim")
         ax.plot(
-            x, y2["hnht_gas_consumption"], color=(153 / 255, 76 / 255, 0), linestyle="--", label="Gas Consumption real"
+            x,
+            y2["hnht_gas_consumption"],
+            color=(153 / 255, 76 / 255, 0),
+            linestyle="dotted",
+            label="Gas Consumption real",
         )
         ax.plot(
             x, y1["eta_without_hnht_electric_power"], color="darkgray", label="ETA-Factory Electricity Consumption sim"
@@ -812,7 +823,7 @@ class Plotter:
             x,
             y2["eta_without_hnht_electric_power"],
             color="darkgray",
-            linestyle="--",
+            linestyle="dotted",
             label="ETA-Factory Electricity Consumption real",
         )
         ax.set_ylabel("Power in kW")
@@ -844,11 +855,11 @@ class Plotter:
 
         # --- Reward real---
         ax = axes[11]
-        ax.plot(x, y2["electric_costs"].cumsum(), color="orange", linestyle="--", label="Electricity Costs real")
-        ax.plot(x, y2["gas_costs"].cumsum(), color="brown", linestyle="--", label="Gas Costs real")
-        ax.plot(x, y2["temperature_costs"].cumsum(), color="red", linestyle="--", label="Temperature Costs real")
-        ax.plot(x, y2["switching_costs"].cumsum(), color="violet", linestyle="--", label="Switch Costs real")
-        ax.plot(x, y2["maintanance_costs"].cumsum(), color="gray", linestyle="--", label="Maintanance Costs real")
+        ax.plot(x, y2["electric_costs"].cumsum(), color="orange", linestyle="dotted", label="Electricity Costs real")
+        ax.plot(x, y2["gas_costs"].cumsum(), color="brown", linestyle="dotted", label="Gas Costs real")
+        ax.plot(x, y2["temperature_costs"].cumsum(), color="red", linestyle="dotted", label="Temperature Costs real")
+        ax.plot(x, y2["switching_costs"].cumsum(), color="violet", linestyle="dotted", label="Switch Costs real")
+        ax.plot(x, y2["maintanance_costs"].cumsum(), color="gray", linestyle="dotted", label="Maintanance Costs real")
         ax.plot(x, y2["reward_total"].cumsum(), color="black", label="Total Costs real")
         ax.set_ylabel("Costs in €")
         ax.set_xticks(tick_positions)
@@ -865,7 +876,7 @@ class Plotter:
             x,
             y2["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate"],
             color="red",
-            linestyle="--",
+            linestyle="dotted",
             label="CMH real",
         )
         ax.plot(x, y1["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"], color="black", label="SH sim")
@@ -873,7 +884,7 @@ class Plotter:
             x,
             y2["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"],
             color="black",
-            linestyle="--",
+            linestyle="dotted",
             label="SH real",
         )
         ax.plot(
@@ -883,7 +894,7 @@ class Plotter:
             x,
             y2["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"],
             color="green",
-            linestyle="--",
+            linestyle="dotted",
             label="HEX1 real",
         )
         ax.set_ylabel("Thermal Load in kW")
