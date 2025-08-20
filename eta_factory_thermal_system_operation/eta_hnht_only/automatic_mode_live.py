@@ -27,8 +27,6 @@ def main() -> None:
 
     scenario_time_begin = datetime.now(ZoneInfo("Europe/Berlin"))
     scenario_time_end = scenario_time_begin + timedelta(seconds=episode_duration)
-    scenario_time_begin = scenario_time_begin.strftime("%Y-%m-%d %H:%M")
-    scenario_time_end = scenario_time_end.strftime("%Y-%m-%d %H:%M")
 
     config_overwrite = {
         "settings": {"episode_duration": episode_duration},

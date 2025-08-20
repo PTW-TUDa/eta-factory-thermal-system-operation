@@ -392,7 +392,14 @@ class Plotter:
             x, y["HNHT.BufferStorage.WMZx01.sensorState.fVolumeFlowRate"], color="black", linestyle="--", label="Buffer"
         )
         ax.plot(
-            x, y["HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate"], color="grey", linestyle="--", label="VSI"
+            x,
+            (
+                y["HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate"]
+                + y["HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate"]
+            ),
+            color="grey",
+            linestyle="--",
+            label="VSI",
         )
 
         ax.set_ylabel("Volume Flow in m^3/h")
@@ -513,7 +520,7 @@ class Plotter:
             figsize=(14, 30),
             dpi=200,
             sharex=True,
-            gridspec_kw={"height_ratios": [0.5, 0.5, 0.5, 0.3, 0.5, 0.5, 0.5, 0.2, 0.5, 0.3, 0.5, 0.5, 0.5]},
+            gridspec_kw={"height_ratios": [0.5, 0.5, 0.5, 0.5, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.2, 0.5, 0.5]},
         )
         plt.tight_layout()
         fig.subplots_adjust(left=0.1, bottom=0.05, right=0.85, top=0.95, wspace=0.2, hspace=0.05)
@@ -786,18 +793,85 @@ class Plotter:
         ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
         ax.grid(alpha=0.1)
 
-        # --- Temperature Metrics ---
+        # --- WMZ Producer ---
         ax = axes[7]
-        ax.plot(x, y1["absolute_temperature_error"], color="black", label="Absolute Error sim")
-        ax.plot(x, y2["absolute_temperature_error"], color="black", linestyle="dotted", label="Absolute Error real")
-        ax.set_ylabel("Error in K")
+        ax.plot(x, y1["HNHT.CHP1System.WMZ32x.sensorState.fHeatFlowRate"], color="red", label="CHP1 sim")
+        ax.plot(
+            x,
+            y2["HNHT.CHP1System.WMZ32x.sensorState.fHeatFlowRate"],
+            color="red",
+            linestyle="dotted",
+            label="CHP1 real",
+        )
+        ax.plot(x, y1["HNHT.CHP2System.WMZ32x.sensorState.fHeatFlowRate"], color="orange", label="CHP2 sim")
+        ax.plot(
+            x,
+            y2["HNHT.CHP2System.WMZ32x.sensorState.fHeatFlowRate"],
+            color="orange",
+            linestyle="dotted",
+            label="CHP2 real",
+        )
+        ax.plot(x, y1["HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate"], color="peru", label="CB sim")
+        ax.plot(
+            x,
+            y2["HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate"],
+            color="peru",
+            linestyle="dotted",
+            label="CB real",
+        )
+
+        ax.plot(x, -y1["HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatFlowRate"], color="gray", label="VSI sim")
+        ax.plot(
+            x,
+            y2["HNHT.VSIStorageSystem.localState.fHeatFlowRate"],
+            color="gray",
+            linestyle="dotted",
+            label="VSI real",
+        )
+        ax.set_ylabel("Thermal Load in kW")
+        ax.set_xticks(tick_positions)
+        ax.set_xticklabels(tick_labels, rotation=45)
+        ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
+        ax.grid(alpha=0.1)
+
+        # --- WMZ Consumer ---
+        ax = axes[8]
+        ax.plot(
+            x, y1["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate"], color="red", label="CMH sim"
+        )
+        ax.plot(
+            x,
+            y2["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate"],
+            color="red",
+            linestyle="dotted",
+            label="CMH real",
+        )
+        ax.plot(x, y1["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"], color="black", label="SH sim")
+        ax.plot(
+            x,
+            y2["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"],
+            color="black",
+            linestyle="dotted",
+            label="SH real",
+        )
+        ax.plot(
+            x, y1["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"], color="green", label="HEX1 sim"
+        )
+        ax.plot(
+            x,
+            y2["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"],
+            color="green",
+            linestyle="dotted",
+            label="HEX1 real",
+        )
+        ax.set_ylabel("Thermal Load in kW")
         ax.set_xticks(tick_positions)
         ax.set_xticklabels(tick_labels, rotation=45)
         ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
         ax.grid(alpha=0.1)
 
         # --- Energy Consumption ---
-        ax = axes[8]
+        ax = axes[9]
         ax.plot(
             x, y1["hnht_electricity_consumption"], color=(1, 153 / 255, 51 / 255), label="Electricity Consumption sim"
         )
@@ -831,7 +905,7 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         # --- Energy Price ---
-        ax = axes[9]
+        ax = axes[10]
         ax.plot(x, y2["s_price_electricity_00h"], color="black", label="El. Price")
         ax.set_ylabel("Price in €/kWh")
         ax.set_xticks(tick_positions)
@@ -840,7 +914,7 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         # --- Reward sim---
-        ax = axes[10]
+        ax = axes[11]
         ax.plot(x, y1["electric_costs"].cumsum(), color="orange", linestyle="--", label="Electricity Costs sim")
         ax.plot(x, y1["gas_costs"].cumsum(), color="brown", linestyle="--", label="Gas Costs sim")
         ax.plot(x, y1["temperature_costs"].cumsum(), color="red", linestyle="--", label="Temperature Costs sim")
@@ -854,7 +928,7 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         # --- Reward real---
-        ax = axes[11]
+        ax = axes[12]
         ax.plot(x, y2["electric_costs"].cumsum(), color="orange", linestyle="dotted", label="Electricity Costs real")
         ax.plot(x, y2["gas_costs"].cumsum(), color="brown", linestyle="dotted", label="Gas Costs real")
         ax.plot(x, y2["temperature_costs"].cumsum(), color="red", linestyle="dotted", label="Temperature Costs real")
@@ -862,42 +936,6 @@ class Plotter:
         ax.plot(x, y2["maintanance_costs"].cumsum(), color="gray", linestyle="dotted", label="Maintanance Costs real")
         ax.plot(x, y2["reward_total"].cumsum(), color="black", label="Total Costs real")
         ax.set_ylabel("Costs in €")
-        ax.set_xticks(tick_positions)
-        ax.set_xticklabels(tick_labels, rotation=45)
-        ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
-        ax.grid(alpha=0.1)
-
-        # --- WMZ ---
-        ax = axes[12]
-        ax.plot(
-            x, y1["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate"], color="red", label="CMH sim"
-        )
-        ax.plot(
-            x,
-            y2["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate"],
-            color="red",
-            linestyle="dotted",
-            label="CMH real",
-        )
-        ax.plot(x, y1["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"], color="black", label="SH sim")
-        ax.plot(
-            x,
-            y2["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"],
-            color="black",
-            linestyle="dotted",
-            label="SH real",
-        )
-        ax.plot(
-            x, y1["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"], color="green", label="HEX1 sim"
-        )
-        ax.plot(
-            x,
-            y2["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"],
-            color="green",
-            linestyle="dotted",
-            label="HEX1 real",
-        )
-        ax.set_ylabel("Thermal Load in kW")
         ax.set_xticks(tick_positions)
         ax.set_xticklabels(tick_labels, rotation=45)
         ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")

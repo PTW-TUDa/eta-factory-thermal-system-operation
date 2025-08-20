@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 from common.action_spaces import AutomaticActionSpace, DRLAgentActionSpace, RuleBasedActionSpace
-from common.render import render_hnht_only_evaluation_metrics, render_hnht_only_live_episode
+from common.render import MetricRender, Plotter
 from eta_utility import timeseries
 from eta_utility.eta_x import ConfigOptRun
 from eta_utility.eta_x.envs import BaseEnvLive, StateConfig
@@ -80,6 +80,8 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             callback=callback,
             extra_args=extra_args,
         )
+
+        self.scenario_time_begin = scenario_time_begin
 
         # use as user input, because this datapoint is not available on building automation
         self.bheatingmodeactivated = bheatingmodeactivated
@@ -446,7 +448,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         episode_df_real2sim = episode_df_real2sim.set_index("time")  # optional, only if not already set
 
         episode_df_real2sim.to_csv(
-            "eta_factory_thermal_system_operation/eta_hnht_only/results/eta_hnht_only_live_20250717_2/experiment_1_000-01_episode_real2sim.csv",
+            Path(self.path_results) / "experiment_1_000-01_episode_real2sim.csv",
             sep=";",
             decimal=",",
             index=True,
@@ -455,8 +457,29 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         episode_evaluation_dict = evaluate_episode(self, name_suffix)  # evaluate episode
 
         # render episode and evaluation metrics
-        render_hnht_only_live_episode(self, name_suffix)
-        render_hnht_only_evaluation_metrics(self, episode_evaluation_dict, name_suffix)
+        metric_file_name = Path(
+            f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-"
+            f"{str(self.env_id).zfill(2)}_episode{name_suffix}_evaluation.pdf"
+        )
+        plot_file_name = Path(
+            f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-"
+            f"{str(self.env_id).zfill(2)}_episode{name_suffix}.png"
+        )
+
+        metric_render = MetricRender(
+            path_results=self.path_results, file_name=metric_file_name, episode_evaluation_dict=episode_evaluation_dict
+        )
+        plotter = Plotter(
+            path_results=self.path_results,
+            file_name=plot_file_name,
+            episode_df=self.episode_df,
+            sampling_time=self.sampling_time,
+            episode_duration=self.episode_duration,
+            episode_datetime_begin=self.scenario_time_begin,
+        )
+
+        metric_render.render_hnht_only_evaluation_metrics()
+        plotter.render_hnht_only_live_episode()
 
 
 def reward_boundary(state, state_min, state_max, reward, penalty, smoothed=True, k=1):
