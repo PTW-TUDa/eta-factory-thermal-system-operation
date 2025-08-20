@@ -40,7 +40,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
     # set info
     version = "v0"
     description = "Heating Network High Temperatur Live Environment"
-    fmu_name = "eta_hnht_only_dassl"
+    fmu_name = "eta_hnht_only"
 
     def __init__(  # noqa: PLR0913
         self,
@@ -346,25 +346,25 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         # set starting temperatures in K
         self.model_parameters["T_start"] = 45 + 273.15  # starting temperature of all volumes except buffer and VSI
 
-        self.model_parameters["T_start_upper"] = (
+        self.model_parameters["BufferStorage_T_start_upper"] = (
             self.np_random.uniform(self.buffer_storage_upper_init_range[0], self.buffer_storage_upper_init_range[1])
             + 273.15
         )
-        self.model_parameters["T_start_mid"] = (
+        self.model_parameters["BufferStorage_T_start_mid"] = (
             self.np_random.uniform(self.buffer_storage_mid_init_range[0], self.buffer_storage_mid_init_range[1])
             + 273.15
         )
-        self.model_parameters["T_start_lower"] = (
+        self.model_parameters["BufferStorage_T_start_lower"] = (
             self.np_random.uniform(self.buffer_storage_lower_init_range[0], self.buffer_storage_lower_init_range[1])
             + 273.15
         )
-        self.model_parameters["T_start_ActiveStorage_upper"] = (
+        self.model_parameters["VSIStorageSystem_T_start_upper"] = (
             self.np_random.uniform(self.vsi_storage_upper_init_range[0], self.vsi_storage_upper_init_range[1]) + 273.15
         )
-        self.model_parameters["T_start_ActiveStorage_mid"] = (
+        self.model_parameters["VSIStorageSystem_T_start_mid"] = (
             self.np_random.uniform(self.vsi_storage_mid_init_range[0], self.vsi_storage_mid_init_range[1]) + 273.15
         )
-        self.model_parameters["T_start_ActiveStorage_lower"] = (
+        self.model_parameters["VSIStorageSystem_T_start_lower"] = (
             self.np_random.uniform(self.vsi_storage_lower_init_range[0], self.vsi_storage_lower_init_range[1]) + 273.15
         )
 
