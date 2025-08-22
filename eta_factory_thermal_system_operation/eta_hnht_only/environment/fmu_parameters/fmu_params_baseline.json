@@ -1,6 +1,4 @@
 {
-    "BufferStorage_n_Seg":11,
-    "VSIStorageSystem_n_Seg":7,
     "CHP1System_P_el_nominal":6000,
     "CHP1System_P_gas_nominal":22200,
     "CHP1System_dp_nominal":5000,
