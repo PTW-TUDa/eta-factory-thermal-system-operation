@@ -19,14 +19,13 @@
     },
     "environment_specific": {
         "action_space_class":"AutomaticActionSpace",
-        "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/environment/LiveStateVar_AutomaticMode.csv"],
+        "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables/LiveStateVar_AutomaticMode.csv"],
         "rel_path_live_connect_config":"live_config/",
         "live_connect_config_names": ["glt_hnht_only.json"],
         "scenario_files":[],
         "scenario_time_begin": "2025-02-19 15:38",
         "scenario_time_end": "2025-02-19 15:40",
         "bheatingmodeactivated":true,
-        "plotter":["render_hnht_only_live_episode"],
         "reward_settings":{
             "chp1_switching_costs": 0.4,
             "chp2_switching_costs": 0.4,

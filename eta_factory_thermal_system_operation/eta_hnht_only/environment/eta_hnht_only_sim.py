@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
@@ -54,6 +55,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         log_remaining_time: bool = False,
         action_space_class: str,
         statevar_scenario: str,
+        fmu_parameters_path: str,
         scenario_time_begin: datetime.datetime | str,
         scenario_time_end: datetime.datetime | str,
         scenario_files: Sequence[Mapping[str, Any]],
@@ -98,6 +100,9 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
         self.consider_algorithm_permission = consider_algorithm_permission
         self.reward_settings = reward_settings
+
+        with Path.open(fmu_parameters_path, "r") as f:  # read json file for fmu params
+            self.fmu_parameters = json.load(f)
 
         # get current time
         self.startTime = datetime.now(timezone.utc)
@@ -341,32 +346,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
             # Since for the actions, there are no value for the first time step, so we bfill the generated NaNs
             self.episode_df = self.episode_df.bfill().infer_objects(copy=False)
 
-        # set FMU parameters for initialization
-        self.model_parameters = {}
-        # set starting temperatures in K
-        self.model_parameters["T_start"] = 45 + 273.15  # starting temperature of all volumes except buffer and VSI
-
-        self.model_parameters["BufferStorage_T_start_upper"] = (
-            self.np_random.uniform(self.buffer_storage_upper_init_range[0], self.buffer_storage_upper_init_range[1])
-            + 273.15
-        )
-        self.model_parameters["BufferStorage_T_start_mid"] = (
-            self.np_random.uniform(self.buffer_storage_mid_init_range[0], self.buffer_storage_mid_init_range[1])
-            + 273.15
-        )
-        self.model_parameters["BufferStorage_T_start_lower"] = (
-            self.np_random.uniform(self.buffer_storage_lower_init_range[0], self.buffer_storage_lower_init_range[1])
-            + 273.15
-        )
-        self.model_parameters["VSIStorageSystem_T_start_upper"] = (
-            self.np_random.uniform(self.vsi_storage_upper_init_range[0], self.vsi_storage_upper_init_range[1]) + 273.15
-        )
-        self.model_parameters["VSIStorageSystem_T_start_mid"] = (
-            self.np_random.uniform(self.vsi_storage_mid_init_range[0], self.vsi_storage_mid_init_range[1]) + 273.15
-        )
-        self.model_parameters["VSIStorageSystem_T_start_lower"] = (
-            self.np_random.uniform(self.vsi_storage_lower_init_range[0], self.vsi_storage_lower_init_range[1]) + 273.15
-        )
+        self.set_fmu_params()
 
         # get current slice of timeseries dataframe and one additional step because step 0 = init conditions
         self.ts_current = timeseries.df_time_slice(
@@ -390,6 +370,41 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
         # receive observations from simulation and return them
         return super().reset(seed=seed)
+
+    def set_fmu_params(self):
+        """
+        This function set the init params for the fmu simulation model.
+        The model_parameters consists of:
+            - initial temperatures
+            - identified model parameters (fmu_parameters)
+        """
+        self.model_parameters = {}
+
+        self.model_parameters["T_start"] = 45 + 273.15  # starting temperature of all volumes except buffer and VSI
+        self.model_parameters["BufferStorage_T_start_upper"] = (
+            self.np_random.uniform(self.buffer_storage_upper_init_range[0], self.buffer_storage_upper_init_range[1])
+            + 273.15
+        )
+        self.model_parameters["BufferStorage_T_start_mid"] = (
+            self.np_random.uniform(self.buffer_storage_mid_init_range[0], self.buffer_storage_mid_init_range[1])
+            + 273.15
+        )
+        self.model_parameters["BufferStorage_T_start_lower"] = (
+            self.np_random.uniform(self.buffer_storage_lower_init_range[0], self.buffer_storage_lower_init_range[1])
+            + 273.15
+        )
+        self.model_parameters["VSIStorageSystem_T_start_upper"] = (
+            self.np_random.uniform(self.vsi_storage_upper_init_range[0], self.vsi_storage_upper_init_range[1]) + 273.15
+        )
+        self.model_parameters["VSIStorageSystem_T_start_mid"] = (
+            self.np_random.uniform(self.vsi_storage_mid_init_range[0], self.vsi_storage_mid_init_range[1]) + 273.15
+        )
+        self.model_parameters["VSIStorageSystem_T_start_lower"] = (
+            self.np_random.uniform(self.vsi_storage_lower_init_range[0], self.vsi_storage_lower_init_range[1]) + 273.15
+        )
+
+        for name in self.fmu_parameters:
+            self.model_parameters[name] = self.fmu_parameters[name]
 
     def import_scenario(self, *scenario_paths: Mapping[str, Any], prefix_renamed: bool = True) -> pd.DataFrame:
         paths = []
