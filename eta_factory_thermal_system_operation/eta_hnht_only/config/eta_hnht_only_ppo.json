@@ -1,6 +1,6 @@
 {
     "setup": {
-        "environment_import": "environment.eta_hnht_only.HeatingNetworkHighTemperature",
+        "environment_import": "environment.eta_hnht_only_sim.HeatingNetworkHighTemperature",
         "agent_import": "stable_baselines3.ppo.ppo.PPO",
         "vectorizer_import": "stable_baselines3.common.vec_env.SubprocVecEnv",
         "policy_import": "stable_baselines3.ppo.MlpPolicy",
@@ -26,11 +26,11 @@
     },
     "environment_specific": {
         "action_space_class":"DRLAgentActionSpace",
-        "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/environment/StateVar_DRL.csv"],
+        "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables/StateVar_DRL.csv"],
+        "fmu_parameters_path" : "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_baseline.json",
         "scenario_time_begin": "2024-08-11 01:00",
         "scenario_time_end": "2025-03-20 00:00",
         "random_sampling": true,
-        "plotter":["render_hnht_only_sim_episode"],
         "buffer_storage_upper_init_range": [60,70],
         "buffer_storage_mid_init_range": [55,60],
         "buffer_storage_lower_init_range": [45,55],

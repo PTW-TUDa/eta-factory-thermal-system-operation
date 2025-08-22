@@ -21,6 +21,10 @@ def main() -> None:
         root_path=root_path, result_folder="eta_hnht_only_live_20250731"
     )
 
+    config_overwrite["environment_specific"]["fmu_parameters_path"] = (
+        "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_testing.json"
+    )
+
     experiment_1 = ETAx(
         root_path=root_path,
         config_name="eta_hnht_only_rulebased",
