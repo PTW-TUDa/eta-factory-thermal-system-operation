@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 from common.action_spaces import AutomaticActionSpace, DRLAgentActionSpace, RuleBasedActionSpace
+from common.evaluation import EpisodeEvaluator
 from common.render import MetricRender, Plotter
 from eta_utility import timeseries
 from eta_utility.eta_x import ConfigOptRun
@@ -19,7 +20,6 @@ from eta_utility.type_hints import StepResult, TimeStep
 from scipy.special import expit
 
 import eta_factory_thermal_system_operation.eta_hnht_only.common.metrics as metrcis
-from eta_factory_thermal_system_operation.eta_hnht_only.common.evaluate_performance import evaluate_episode
 from eta_factory_thermal_system_operation.eta_hnht_only.common.state_var_processing import get_state_vars
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -454,10 +454,12 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             index=True,
         )
 
-        episode_evaluation_dict = evaluate_episode(self, name_suffix)  # evaluate episode
-
-        # render episode and evaluation metrics
         metric_file_name = Path(
+            f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-"
+            f"{str(self.env_id).zfill(2)}_episode_evaluation{name_suffix}.json"
+        )
+
+        metric_render_file_name = Path(
             f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-"
             f"{str(self.env_id).zfill(2)}_episode{name_suffix}_evaluation.pdf"
         )
@@ -466,9 +468,22 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             f"{str(self.env_id).zfill(2)}_episode{name_suffix}.png"
         )
 
-        metric_render = MetricRender(
-            path_results=self.path_results, file_name=metric_file_name, episode_evaluation_dict=episode_evaluation_dict
+        epsidoe_evaluater = EpisodeEvaluator(
+            path_results=self.path_results,
+            file_name=metric_file_name,
+            episode_df=self.episode_df,
+            sampling_time=self.sampling_time,
+            episode_duration=self.episode_duration,
         )
+        episode_evaluation_dict = epsidoe_evaluater.evaluate_episode()
+
+        metric_render = MetricRender(
+            path_results=self.path_results,
+            file_name=metric_render_file_name,
+            episode_evaluation_dict=episode_evaluation_dict,
+        )
+        metric_render.render_hnht_only_evaluation_metrics()
+
         plotter = Plotter(
             path_results=self.path_results,
             file_name=plot_file_name,
@@ -477,8 +492,6 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             episode_duration=self.episode_duration,
             episode_datetime_begin=self.scenario_time_begin,
         )
-
-        metric_render.render_hnht_only_evaluation_metrics()
         plotter.render_hnht_only_live_episode()
 
 

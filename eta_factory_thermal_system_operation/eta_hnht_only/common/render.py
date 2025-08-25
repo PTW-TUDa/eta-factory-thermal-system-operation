@@ -77,6 +77,13 @@ class MetricRender:
             pdf.savefig(fig)
             plt.close(fig)
 
+    def render_sim2real_gap(self, real_scenario_path: Path):
+        """
+        Renders evaluation metrics as a PDF with formatted tables using GridSpec for precise spacing.
+        """
+
+        # output_path = Path(self.path_results) / self.file_name  # noqa: ERA001
+
 
 class Plotter:
     def __init__(
