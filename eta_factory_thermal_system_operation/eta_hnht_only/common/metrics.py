@@ -6,6 +6,115 @@ SECONDS_PER_HOUR = 3600
 FROM_JOULE_TO_KWH = 1 / 3.6e6
 
 
+def sim2real_mbe(simulation: np.array, real: np.array) -> float:
+    """
+    Calculates the mean bias error (MBE) of a simulated and real series.
+
+    Parameters:
+        simulation (np.ndarray): Array of simulation values (prediction).
+        real (np.array): Array of real values (reference).
+
+    Returns:
+        float: MBE in Kelvin.
+    """
+    if simulation.shape != real.shape:
+        raise ValueError("simulation and real must have the same shape")
+
+    return np.mean(real - simulation)
+
+
+def sim2real_nmbe(simulation: np.array, real: np.array) -> float:
+    """
+    Calculates the normalized mean bias error (NMBE) of a simulated and real series.
+
+    Parameters:
+        simulation (np.ndarray): Array of simulation values (prediction).
+        real (np.array): Array of real values (reference).
+
+    Returns:
+        float: NMBE in percentage.
+    """
+    if simulation.shape != real.shape:
+        raise ValueError("simulation and real must have the same shape")
+
+    mbe = sim2real_mbe(simulation, real)
+
+    return mbe / np.mean(real) * 100
+
+
+def sim2real_rmse(simulation: np.array, real: np.array) -> float:
+    """
+    Calculates the root mean square error (RMSE) of a simulated and real series.
+
+    This function can also be used for a multi-dimensional array e.g. for multiple sensors within one storage.
+
+    Parameters:
+        simulation (np.ndarray): Array of simulation values (prediction).
+        real (np.array): Array of real values (reference).
+
+    Returns:
+        float: RMSE in Kelvin.
+    """
+    if simulation.shape != real.shape:
+        raise ValueError("simulation and real must have the same shape")
+
+    error = real - simulation
+
+    return np.sqrt(np.mean(error**2))
+
+
+def sim2real_cvrmse(simulation: np.array, real: np.array) -> float:
+    """
+    Calculates the coefficient of variances of root mean square error (CVRMSE) of a simulated and real series.
+
+    Parameters:
+    simulation (np.ndarray): Array of simulation values (prediction).
+    real (np.array): Array of real values (reference).
+
+    Returns:
+        float: CVRMSE in percentage.
+    """
+    if simulation.shape != real.shape:
+        raise ValueError("simulation and real must have the same shape")
+
+    rmse = sim2real_rmse(simulation, real)
+
+    return rmse / np.mean(real) * 100
+
+
+def sim2real_percentage_relative_error(simulation: float, real: float) -> float:
+    """
+    Calculates the percentage relative error between a simulated and real value.
+
+    Parameters:
+        simulation (float): Simulated value.
+        real (float): Real value.
+
+    Returns:
+        float: relative error between simulated and real value.
+    """
+    if real == 0:
+        return float("inf")
+
+    return (simulation - real) / real * 100
+
+
+def calculate_total_energy_consumption(power: np.array, sampling_time: float) -> float:
+    """
+    Converts a series from kW  to kWh.
+    This function can also
+
+    Parameters:
+        power (np.array): Array of power values in kW.
+
+    Returns:
+        float: Total energy consumption in kWh.
+    """
+    sampling_time_in_hours = sampling_time / SECONDS_PER_HOUR
+
+    return (power * sampling_time_in_hours).sum()
+
+
 def costs_of_thermal_energy(costs: float, thermal_load: float, thermal_energy_stored: float) -> float:
     """
     This metric calculates the relative energy costs, which defines the relationship between overall energy costs and

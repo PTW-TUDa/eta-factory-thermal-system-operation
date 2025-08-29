@@ -456,53 +456,48 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
             decimal=",",
         )
 
-        metric_file_name = Path(
-            f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-"
-            f"{str(self.env_id).zfill(2)}_episode_evaluation{name_suffix}.json"
-        )
+        # define file names
+        file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
 
-        metric_render_file_name = Path(
-            f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-"
-            f"{str(self.env_id).zfill(2)}_episode{name_suffix}_evaluation.pdf"
-        )
-        plot_file_name = Path(
-            f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-"
-            f"{str(self.env_id).zfill(2)}_episode{name_suffix}.png"
-        )
-        real2sim_plot_file_name = Path(
-            f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-"
-            f"{str(self.env_id).zfill(2)}_episode{name_suffix}_real2sim.png"
-        )
+        file_name_ep_metrics = Path(f"{file_name_prefix}_episode_evaluation{name_suffix}.json")
+        file_name_sim2real_metrics = Path(f"{file_name_prefix}_episode_evaluation_sim2real{name_suffix}.json")
+        render_name_ep_metrics = Path(f"{file_name_prefix}_episode{name_suffix}_evaluation.pdf")
+        render_name_sim2real_metrics = Path(f"{file_name_prefix}_episode{name_suffix}_sim2real_evaluation.pdf")
+        plot_name_ep = Path(f"{file_name_prefix}_episode{name_suffix}.png")
+        plot_name_sim2real = Path(f"{file_name_prefix}_episode{name_suffix}_real2sim.png")
 
-        epsidoe_evaluater = EpisodeEvaluator(
+        episode_evaluator = EpisodeEvaluator(
             path_results=self.path_results,
-            file_name=metric_file_name,
             episode_df=self.episode_df,
             sampling_time=self.sampling_time,
             episode_duration=self.episode_duration,
         )
-        episode_evaluation_dict = epsidoe_evaluater.evaluate_episode()
+        episode_evaluation_dict = episode_evaluator.evaluate_hnht_only_episode(save_name=file_name_ep_metrics)
 
-        metric_render = MetricRender(
-            path_results=self.path_results,
-            file_name=metric_render_file_name,
-            episode_evaluation_dict=episode_evaluation_dict,
+        metric_render = MetricRender(path_results=self.path_results)
+        metric_render.render_hnht_only_evaluation_metrics(
+            save_name=render_name_ep_metrics, episode_evaluation_dict=episode_evaluation_dict
         )
-        metric_render.render_hnht_only_evaluation_metrics()
 
         plotter = Plotter(
             path_results=self.path_results,
-            file_name=plot_file_name,
             episode_df=self.episode_df,
             sampling_time=self.sampling_time,
             episode_duration=self.episode_duration,
             episode_datetime_begin=self.episode_datetime_begin,
         )
-        plotter.render_hnht_only_sim_episode()
+        plotter.render_hnht_only_sim_episode(save_name=plot_name_ep)
 
         if self.real_scenario_path is not None:
-            plotter.file_name = real2sim_plot_file_name
-            plotter.render_hnht_only_real2sim(real_scenario_path=self.real_scenario_path)
+            plotter.render_hnht_only_real2sim(save_name=plot_name_sim2real, real_scenario_path=self.real_scenario_path)
+
+            episode_sim2real_gap_dict = episode_evaluator.evaluate_hnht_only_sim2real_gap(
+                save_name=file_name_sim2real_metrics, real_scenario_path=self.real_scenario_path
+            )
+
+            metric_render.render_hnht_only_evaluation_metrics(
+                save_name=render_name_sim2real_metrics, episode_evaluation_dict=episode_sim2real_gap_dict
+            )
 
 
 def reward_boundary(state, state_min, state_max, reward, penalty, smoothed=True, k=1):

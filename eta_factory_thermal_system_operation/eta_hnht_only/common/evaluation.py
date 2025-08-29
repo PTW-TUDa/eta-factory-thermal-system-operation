@@ -18,18 +18,16 @@ class EpisodeEvaluator:
     def __init__(
         self,
         path_results: Path,
-        file_name: Path,
         episode_df: pd.DataFrame,
         sampling_time: float,
         episode_duration: float,
     ) -> None:
         self.path_results = path_results
-        self.file_name = file_name
         self.episode_df = episode_df
         self.sampling_time = sampling_time
         self.episode_duration = episode_duration
 
-    def evaluate_episode(self):
+    def evaluate_hnht_only_episode(self, save_name: Path):
         """
         Evaluates an HNHT only episode with relevant performance metrcis based on the episode dataframe and returns
         the results in json format.
@@ -223,7 +221,128 @@ class EpisodeEvaluator:
             },
         }
 
-        with Path.open(Path(self.path_results) / self.file_name, "w") as f:
+        with Path.open(Path(self.path_results) / save_name, "w") as f:
+            json.dump(results_dict, f, indent=4, default=np_encoder)
+
+        return results_dict
+
+    def evaluate_hnht_only_sim2real_gap(self, save_name: Path, real_scenario_path: Path):
+        # Simulation
+        electrical_energy_sim = metrics.calculate_total_energy_consumption(
+            self.episode_df["hnht_electricity_consumption"], self.sampling_time
+        )
+
+        gas_energy_sim = metrics.calculate_total_energy_consumption(
+            self.episode_df["hnht_gas_consumption"], self.sampling_time
+        )
+
+        # Real
+        episode_df_real = pd.read_csv(real_scenario_path, sep=";", decimal=",")
+        electrical_energy_real = metrics.calculate_total_energy_consumption(
+            episode_df_real["hnht_electricity_consumption"], self.sampling_time
+        )
+
+        gas_energy_real = metrics.calculate_total_energy_consumption(
+            episode_df_real["hnht_gas_consumption"], self.sampling_time
+        )
+
+        # Simulation vs. Real
+        electrical_energy_rel_error = metrics.sim2real_percentage_relative_error(
+            electrical_energy_sim, electrical_energy_real
+        )
+
+        gas_energy_rel_error = metrics.sim2real_percentage_relative_error(gas_energy_sim, gas_energy_real)
+
+        buffer_rmse = metrics.sim2real_rmse(
+            self.episode_df[
+                [
+                    "HNHT.localState.fUpperTemperature",
+                    "HNHT.localState.fMidTemperature",
+                    "HNHT.localState.fLowerTemperature",
+                ]
+            ],
+            episode_df_real[
+                [
+                    "HNHT.localState.fUpperTemperature",
+                    "HNHT.localState.fMidTemperature",
+                    "HNHT.localState.fLowerTemperature",
+                ]
+            ],
+        )
+
+        buffer_cvrmse = metrics.sim2real_cvrmse(
+            self.episode_df[
+                [
+                    "HNHT.localState.fUpperTemperature",
+                    "HNHT.localState.fMidTemperature",
+                    "HNHT.localState.fLowerTemperature",
+                ]
+            ],
+            episode_df_real[
+                [
+                    "HNHT.localState.fUpperTemperature",
+                    "HNHT.localState.fMidTemperature",
+                    "HNHT.localState.fLowerTemperature",
+                ]
+            ],
+        )
+
+        vsi_rmse = metrics.sim2real_rmse(
+            self.episode_df[
+                [
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature",
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature",
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature",
+                ]
+            ],
+            episode_df_real[
+                [
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature",
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature",
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature",
+                ]
+            ],
+        )
+
+        vsi_cvrmse = metrics.sim2real_cvrmse(
+            self.episode_df[
+                [
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature",
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature",
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature",
+                ]
+            ],
+            episode_df_real[
+                [
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature",
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature",
+                    "HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature",
+                ]
+            ],
+        )
+
+        results_dict = {
+            "energy_electrical": {
+                "real": {"value": round(electrical_energy_real, 2), "unit": "kWh"},
+                "sim": {"value": round(electrical_energy_sim, 2), "unit": "kWh"},
+                "relative_error": {"value": round(electrical_energy_rel_error, 2), "unit": "%"},
+            },
+            "energy_gas": {
+                "real": {"value": round(gas_energy_real, 2), "unit": "kWh"},
+                "sim": {"value": round(gas_energy_sim, 2), "unit": "kWh"},
+                "relative_error": {"value": round(gas_energy_rel_error, 2), "unit": "%"},
+            },
+            "buffer_storage_temperature": {
+                "rmse": {"value": round(buffer_rmse, 2), "unit": "Kelvin"},
+                "cvrmse": {"value": round(buffer_cvrmse, 2), "unit": "%"},
+            },
+            "vsi_storage_temperature": {
+                "rmse": {"value": round(vsi_rmse, 2), "unit": "Kelvin"},
+                "cvrmse": {"value": round(vsi_cvrmse, 2), "unit": "%"},
+            },
+        }
+
+        with Path.open(Path(self.path_results) / save_name, "w") as f:
             json.dump(results_dict, f, indent=4, default=np_encoder)
 
         return results_dict
