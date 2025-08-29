@@ -18,6 +18,7 @@ MassFlow_StaticHeating;;;MassFlow_StaticHeating;True;;True;static_heating_mass_f
 eta_without_hnht_electric_power;;True;eta_without_hnht_electric_power;;;True;eta_without_hnht_electric_power;;;;;
 HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate;;;HNHT.StaticHeatingSystem.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;
 HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate;;;HNHT.CentralMachineHeatingSystem.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;
+HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate;;;HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;
 HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate;;;HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;
 s_price_electricity_00h;;True;;;;True;electricity_price_sin;;-1000;1000;;
 Strategy.hnhtControl.bAlgorithmPermission;;;Strategy.hnhtControl.bAlgorithmPermission;;True;;;;0;1;;
