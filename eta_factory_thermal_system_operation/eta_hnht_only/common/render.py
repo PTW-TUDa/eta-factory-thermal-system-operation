@@ -824,7 +824,7 @@ class Plotter:
             linestyle="dotted",
             label="VSI real",
         )
-        ax.set_ylabel("Thermal Load in kW")
+        ax.set_ylabel("Thermal Production in kW")
         ax.set_xticks(tick_positions)
         ax.set_xticklabels(tick_labels, rotation=45)
         ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
