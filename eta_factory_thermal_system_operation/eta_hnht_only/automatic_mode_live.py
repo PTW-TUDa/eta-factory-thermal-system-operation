@@ -18,7 +18,7 @@ def main() -> None:
 
     ## --- settings for every experiment --- ##
 
-    series_name = "eta_hnht_only_live_20250716"
+    series_name = "eta_hnht_only_live_xxx"
     run_name = "experiment_1"
     episode_duration = SECONDS_PER_MINUTE * 1  # 1 minute
     bheatingmodeactivated = False  # define if heating mode is activated during live experiment (summer/winter)

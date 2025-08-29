@@ -13,6 +13,7 @@ from scipy.optimize import curve_fit
 current_file_path = Path(__file__)
 logging.basicConfig(format="%(message)s", level=logging.INFO)
 
+
 def fmu_parameter_identification(  # noqa: PLR0913
     initial_guess: list,
     diff_step,
@@ -27,10 +28,10 @@ def fmu_parameter_identification(  # noqa: PLR0913
     csv_to_fmu_inputs,
     fmu_output_to_csv_target,
     day,
-    overwrite_column:bool = False,
+    overwrite_column: bool = False,
     column_to_overwrite=None,
     column_to_cumulate=None,
-    csv_scaling_factors=None
+    csv_scaling_factors=None,
 ):
     """
     Parameter Identification an einer FMU welche Custom Inputs pro Zeitschritt übergeben bekommt
@@ -68,7 +69,7 @@ def fmu_parameter_identification(  # noqa: PLR0913
 
     # read fmu and csv
     model_description = read_model_description(path_to_fmu)
-    csv_inputs = pd.read_csv(path_to_csv, sep=";")  #, usecols=list(csv_to_fmu_inputs.keys())
+    csv_inputs = pd.read_csv(path_to_csv, sep=";")  # , usecols=list(csv_to_fmu_inputs.keys())
 
     if csv_scaling_factors is not None:
         for column_name, factor in csv_scaling_factors.items():
@@ -76,14 +77,14 @@ def fmu_parameter_identification(  # noqa: PLR0913
                 logging.info("[INFO] Scaling column '%s' by factor %s", column_name, factor)
                 csv_inputs[column_name] *= factor
 
-    logging.info("Columns of input csv:\n%s",csv_inputs.columns)
+    logging.info("Columns of input csv:\n%s", csv_inputs.columns)
 
     csv_inputs = csv_inputs.drop(index=csv_inputs.index[0:start_csv_index])
-    if  overwrite_column:
-         if column_to_overwrite is not None:
+    if overwrite_column:
+        if column_to_overwrite is not None:
             csv_inputs.loc[start_csv_index, column_to_cumulate] = 0
             csv_inputs[column_to_overwrite] = csv_inputs[column_to_cumulate].cumsum()
-         else:
+        else:
             raise ValueError("overwrite_column is True, but column_to_overwrite is not specified!")
 
     logging.info("\nFirst lines of input file: \n%s", csv_inputs.head())
@@ -136,7 +137,7 @@ def fmu_parameter_identification(  # noqa: PLR0913
     # Creating the list of tuples again with the updated dictionary
     bounds = [tuple(values[i] for values in variances.values()) for i in range(len(next(iter(variances.values()))))]
 
-    y = csv_inputs[target_csv_output].iloc[0:int(episode_duration / step_size)]
+    y = csv_inputs[target_csv_output].iloc[0 : int(episode_duration / step_size)]
 
     logging.info("\nFirst lines of %s:\n%s", format(target_csv_output), y.head(5))
 
@@ -156,8 +157,8 @@ def fmu_parameter_identification(  # noqa: PLR0913
         directory = current_file_path.parent.parent / "ReducedBoschSystem" / "results" / "parameter_identification"
 
         compare_parameters = {
-                "base": initial_guess,
-                "identified": popt,
+            "base": initial_guess,
+            "identified": popt,
         }
         # fill plot dict
         plot_dict = {}
@@ -186,8 +187,8 @@ def fmu_parameter_identification(  # noqa: PLR0913
 
         # Plotting both lists
         plt.plot(x, y, label="real", color="black")
-        plt.plot(x, plot_dict["base"], label="initial guess", color="blue", linestyle = "-")
-        plt.plot(x, plot_dict["identified"], label="identified", color="green", linestyle = "-.", linewidth = 3.0)
+        plt.plot(x, plot_dict["base"], label="initial guess", color="blue", linestyle="-")
+        plt.plot(x, plot_dict["identified"], label="identified", color="green", linestyle="-.", linewidth=3.0)
 
         # Adding labels and title
         plt.xlabel("Index")
@@ -200,14 +201,11 @@ def fmu_parameter_identification(  # noqa: PLR0913
             directory.mkdir(parents=True)
 
         # Save the plot
-        #for day in PI_days:
+        # for day in PI_days:
         plot_filename = directory / f"day_{day}_{(next(iter(fmu_output_to_csv_target.values())))}.png"
         plt.savefig(plot_filename)
 
     return output_dict
-
-
-
 
 
 def get_system_response(  # noqa: PLR0913
@@ -272,7 +270,6 @@ def get_system_response(  # noqa: PLR0913
     fmu.exitInitializationMode()
 
     logging.debug("Initial values for simulation: %s", csv_init_values)
-
 
     fmu_episode_outputs = []  # prepare list to collect step outputs from the episode
     current_csv_index = start_csv_index  # set current index to start index

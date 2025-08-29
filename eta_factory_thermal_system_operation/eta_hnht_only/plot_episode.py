@@ -24,11 +24,10 @@ with Path.open(config_path) as f:
 
 plotter = Plotter(
     path_results="eta_factory_thermal_system_operation/eta_hnht_only/results/eta_hnht_only_live_20250731",
-    file_name="experiment_1_000-01_episode.png",
     episode_df=episode_df,
     sampling_time=live_config["settings"]["sampling_time"],
     episode_duration=live_config["settings"]["episode_duration"],
     episode_datetime_begin=datetime.strptime(episode_df["time"].iloc[0], "%Y-%m-%d %H:%M:%S"),  # noqa: DTZ007
 )
 
-plotter.render_hnht_only_live_episode()
+plotter.render_hnht_only_live_episode(save_name="experiment_1_000-01_episode.png")

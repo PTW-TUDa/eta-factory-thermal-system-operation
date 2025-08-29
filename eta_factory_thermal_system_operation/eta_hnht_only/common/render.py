@@ -11,30 +11,27 @@ from matplotlib.lines import Line2D
 
 
 class MetricRender:
-    def __init__(
-        self,
-        path_results: Path,
-        file_name: Path,
-        episode_evaluation_dict: dict,
-    ) -> None:
+    def __init__(self, path_results: Path) -> None:
         self.path_results = path_results
-        self.file_name = file_name
-        self.episode_evaluation_dict = episode_evaluation_dict
 
-    def render_hnht_only_evaluation_metrics(self):
+    def render_hnht_only_evaluation_metrics(self, save_name: Path, episode_evaluation_dict: dict):
         """
         Renders evaluation metrics as a PDF with formatted tables using GridSpec for precise spacing.
         """
 
-        output_path = Path(self.path_results) / self.file_name
+        output_path = Path(self.path_results) / save_name
 
         with PdfPages(output_path) as pdf:
-            n_tables = len(self.episode_evaluation_dict)
+            n_tables = len(episode_evaluation_dict)
             fig = plt.figure(figsize=(8.27, 11.69))  # A4 portrait
             gs = gridspec.GridSpec(n_tables * 2, 1, height_ratios=[0.3, 1] * n_tables)
-            gs.update(top=0.95, bottom=0.05, hspace=0.6)
+            gs.update(top=0.90, bottom=0.05, hspace=0.6)
 
-            for i, (table_title, metrics) in enumerate(self.episode_evaluation_dict.items()):
+            fig.text(
+                0.5, 0.95, f"Results Name: {self.path_results.name}", ha="center", va="top", fontsize=8, style="italic"
+            )
+
+            for i, (table_title, metrics) in enumerate(episode_evaluation_dict.items()):
                 # Title subplot
                 ax_title = fig.add_subplot(gs[i * 2])
                 ax_title.axis("off")
@@ -82,20 +79,18 @@ class Plotter:
     def __init__(
         self,
         path_results: Path,
-        file_name: Path,
         episode_df: pd.DataFrame,
         sampling_time: float,
         episode_duration: float,
         episode_datetime_begin: datetime,
     ) -> None:
         self.path_results = path_results
-        self.file_name = file_name
         self.episode_df = episode_df
         self.sampling_time = sampling_time
         self.episode_duration = episode_duration
         self.episode_datetime_begin = episode_datetime_begin
 
-    def render_hnht_only_sim_episode(self):  # noqa: PLR0915
+    def render_hnht_only_sim_episode(self, save_name: Path):  # noqa: PLR0915
         # --- Setup Figure and Subplots ---
         fig, axes = plt.subplots(
             10,
@@ -298,10 +293,10 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         plt.tight_layout()
-        plt.savefig(Path(self.path_results) / self.file_name)
+        plt.savefig(Path(self.path_results) / save_name)
         plt.close(fig)
 
-    def render_hnht_only_live_episode(self):  # noqa: PLR0915
+    def render_hnht_only_live_episode(self, save_name: Path):  # noqa: PLR0915
         # --- Setup Figure and Subplots ---
         fig, axes = plt.subplots(
             10,
@@ -506,11 +501,12 @@ class Plotter:
         # --- Save Figure ---
 
         plt.tight_layout()
-        plt.savefig(Path(self.path_results) / self.file_name)
+        plt.savefig(Path(self.path_results) / save_name)
         plt.close(fig)
 
     def render_hnht_only_real2sim(  # noqa: PLR0915
         self,
+        save_name: Path,
         real_scenario_path: Path,
     ):
         # --- Setup Figure and Subplots ---
@@ -943,5 +939,5 @@ class Plotter:
 
         # --- Save Figure ---
         plt.tight_layout()
-        plt.savefig(Path(self.path_results) / self.file_name)
+        plt.savefig(Path(self.path_results) / save_name)
         plt.close(fig)
