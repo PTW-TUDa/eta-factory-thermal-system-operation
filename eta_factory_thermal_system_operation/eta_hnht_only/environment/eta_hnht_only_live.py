@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 from common.action_spaces import AutomaticActionSpace, DRLAgentActionSpace, RuleBasedActionSpace
+from common.data_processing import apply_threshold_to_column, replace_nan
 from common.evaluation import EpisodeEvaluator
 from common.render import MetricRender, Plotter
 from eta_utility import timeseries
@@ -389,17 +390,37 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         )
 
     def render(self, name_suffix=""):
-        episode_df_file_name = (
-            f"{self.config_run.name}_"
-            f"{str(self.n_episodes).zfill(3)}-"
-            f"{str(self.env_id).zfill(2)}_episode"
-            f"{name_suffix}.csv"
-        )
+        file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
 
-        file_path = Path(self.path_results) / episode_df_file_name
+        file_name_episode_df = Path(f"{file_name_prefix}_episode{name_suffix}.csv")
+        file_name_episode_df_raw = Path(f"{file_name_prefix}_episode{name_suffix}_raw.csv")
+        file_name_episode_df_real2sim = Path(f"{file_name_prefix}_episode{name_suffix}_real2sim.csv")
 
         self.episode_df.to_csv(
-            path_or_buf=file_path,
+            path_or_buf=Path(self.path_results) / file_name_episode_df_raw,
+            sep=";",
+            decimal=",",
+        )
+
+        # filter heat counter values
+        heat_flow_names_to_filer = [
+            "HNHT.CHP1System.WMZ32x.sensorState.fHeatFlowRate",
+            "HNHT.CHP2System.WMZ32x.sensorState.fHeatFlowRate",
+            "HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate",
+            "HNHT.VSIStorageSystem.localState.fHeatFlowRate",
+            "HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatFlowRate",
+            "HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate",
+            "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate",
+            "HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate",
+        ]
+
+        self.episode_df = apply_threshold_to_column(
+            self.episode_df, heat_flow_names_to_filer, lower_threshold=-10000, upper_threshold=10000
+        )
+        self.episode_df = replace_nan(self.episode_df, heat_flow_names_to_filer)
+
+        self.episode_df.to_csv(
+            path_or_buf=Path(self.path_results) / file_name_episode_df,
             sep=";",
             decimal=",",
         )
@@ -448,14 +469,13 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         episode_df_real2sim = episode_df_real2sim.set_index("time")  # optional, only if not already set
 
         episode_df_real2sim.to_csv(
-            Path(self.path_results) / "experiment_1_000-01_episode_real2sim.csv",
+            path_or_buf=Path(self.path_results) / file_name_episode_df_real2sim,
             sep=";",
             decimal=",",
             index=True,
         )
 
         # define file names
-        file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
         metric_file_name = Path(f"{file_name_prefix}_episode_evaluation{name_suffix}.json")
         metric_render_file_name = Path(f"{file_name_prefix}_episode{name_suffix}_evaluation.pdf")
         plot_file_name = Path(f"{file_name_prefix}_episode{name_suffix}.png")

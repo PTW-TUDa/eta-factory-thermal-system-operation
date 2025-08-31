@@ -6,42 +6,46 @@ import numpy as np
 import pandas as pd
 
 
-def apply_threshold_to_column(df: pd.DataFrame, column_name, lower_threshold=None, upper_threshold=None):
+def apply_threshold_to_column(
+    df: pd.DataFrame, column_names: list[str] | str, lower_threshold=None, upper_threshold=None
+):
     """
-    Sets values in the specified column to NaN if they are outside the given thresholds.
-    Prints a summary of the number and percentage of outliers.
+    Sets values in the specified columns to NaN if they are outside the given thresholds.
+    Prints a summary of the number and percentage of outliers per column.
 
     Parameters:
-        df (pd.DataFrame): The DataFrame containing the column to modify.
-        column_name (str): The name of the column to apply the thresholds.
+        df (pd.DataFrame): The DataFrame containing the columns to modify.
+        column_names (list[str]): List of column names to apply the thresholds.
         lower_threshold (float, optional): The lower bound. Values below this will be set to NaN.
         upper_threshold (float, optional): The upper bound. Values above this will be set to NaN.
 
     Returns:
         pd.DataFrame: The modified DataFrame.
     """
+    if isinstance(column_names, str):
+        column_names = [column_names]
 
-    # Identify outliers
-    if lower_threshold is not None:
-        lower_outliers = df[column_name] < lower_threshold
-    else:
-        pd.Series(False, index=df.index)
+    for column_name in column_names:
+        if column_name not in df.columns:
+            logging.warning("Column '%s' not found in DataFrame. Skipping.", column_name)
+            continue
 
-    if upper_threshold is not None:
-        upper_outliers = df[column_name] > upper_threshold
-    else:
-        pd.Series(False, index=df.index)
+        lower_outliers = (
+            df[column_name] < lower_threshold if lower_threshold is not None else pd.Series(False, index=df.index)
+        )
+        upper_outliers = (
+            df[column_name] > upper_threshold if upper_threshold is not None else pd.Series(False, index=df.index)
+        )
 
-    # Combine outlier masks
-    outliers = lower_outliers | upper_outliers
-    num_outliers = outliers.sum()
+        outliers = lower_outliers | upper_outliers
+        num_outliers = outliers.sum()
 
-    # Apply thresholds to set outliers to NaN
-    df.loc[lower_outliers, column_name] = np.nan
-    df.loc[upper_outliers, column_name] = np.nan
+        # Apply thresholds
+        df.loc[outliers, column_name] = np.nan
 
-    # summary
-    logging.info("Processing column '%s' with %d values.", column_name, num_outliers)
+        # Summary
+        percentage = (num_outliers / len(df) * 100) if len(df) > 0 else 0
+        logging.info("Column '%s': %d outliers (%.2f%%)", column_name, num_outliers, percentage)
 
     return df
 
