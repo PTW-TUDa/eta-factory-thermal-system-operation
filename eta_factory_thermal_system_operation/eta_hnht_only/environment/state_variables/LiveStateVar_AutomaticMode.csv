@@ -37,7 +37,6 @@ HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate;;;glt_hnht_only.HNHT
 HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate;;;;;;;;;;;;
 HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate;;;glt_hnht_only.HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate;;True;;;;;;;
 HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate;;;glt_hnht_only.HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate;;True;;;;;;;
-HNHT.VSIStorageSystem.localState.fHeatFlowRate;;;glt_hnht_only.HNHT.VSIStorageSystem.localState.fHeatFlowRate;;True;;;;;;;
 HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatFlowRate;;;glt_hnht_only.HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatFlowRate;;True;;;;;;;
 HNHT.CHP1System.P_el;;;glt_hnht_only.HNHT.CHP1System.P_el;;True;;;;;;;
 HNHT.CHP1System.PU32x.P_el;;;glt_hnht_only.HNHT.CHP1System.PU32x.localState.fPowerElectric;;True;;;;;;;
