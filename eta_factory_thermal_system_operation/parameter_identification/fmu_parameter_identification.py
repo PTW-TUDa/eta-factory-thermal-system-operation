@@ -101,6 +101,7 @@ class FMUParameterIdentification:
 
         self.target_csv_output = next(iter(self.fmu_output_to_scenario_target.values()))
         fmu_output = list(self.fmu_output_to_scenario_target.keys())
+        self.fmu_output = fmu_output
 
         # x create list of time steps
         self.xdata = list(range(0, self.episode_duration, self.step_size))
@@ -125,6 +126,7 @@ class FMUParameterIdentification:
 
         # get temporary directory of unzipped fmu
         fmu_temp_dir = extract(self.path_to_fmu)
+        self.fmu_temp_dir = fmu_temp_dir
 
         # Custom Inputs/Outputs/Varianzparameter werden aus der FMU ausgelesen
         fmu_inputs = [v for v in self.model_description.modelVariables if v.causality == "input"]
@@ -137,6 +139,7 @@ class FMUParameterIdentification:
 
         # Create list of all variance parameters and inputs for the FMU
         fmu_params_inputs = fmu_variance_parameters + fmu_inputs
+        self.fmu_params_inputs = fmu_params_inputs
 
         # Extract the column names for usecols in pd.read_csv()
         column_names = [details["name"] for details in model_parameters.values()]
@@ -193,11 +196,13 @@ class FMUParameterIdentification:
 
         # function to store results
         file_path_json = self.path_results / self.series_name / f"{run_name}.json"
+        if not file_path_json.parent.exists():
+            file_path_json.parent.mkdir(parents=True, exist_ok=True)
         with Path.open(file_path_json, "w") as json_file:
             json.dump(self.output_dict, json_file, indent=4)
 
         if plot_results:
-            save_name = f"{run_name}.json"
+            save_name = f"{run_name}.png"
             self._plot_results(save_name)
 
         return self.output_dict
@@ -329,21 +334,21 @@ class FMUParameterIdentification:
             plot_dict[list(compare_parameters.keys())[i]] = self.model_function(
                 self.xdata,
                 *args,
-                csv_inputs=self.csv_inputs,
+                # csv_inputs=self.csv_inputs,
                 fmu_output=self.fmu_output,
                 fmu_params_inputs=self.fmu_params_inputs,
-                model_description=self.model_description,
+                # model_description=self.model_description,
                 fmu_temp_dir=self.fmu_temp_dir,
-                csv_init_values=self.csv_init_values,
-                csv_to_fmu_inputs=self.csv_to_fmu_inputs,
+                # csv_init_values=self.model_parameters_init_values,
+                # csv_to_fmu_inputs=self.scenario_to_fmu_inputs,
             )
 
         plt.figure(figsize=(10, 5))  # Optional: Sets the figure size
 
         # Plotting both lists
-        plt.plot(self.x, self.y, label="real", color="black")
-        plt.plot(self.x, plot_dict["base"], label="initial guess", color="blue", linestyle="-")
-        plt.plot(self.x, plot_dict["identified"], label="identified", color="green", linestyle="-.", linewidth=3.0)
+        plt.plot(self.xdata, self.ydata, label="real", color="black")
+        plt.plot(self.xdata, plot_dict["base"], label="initial guess", color="blue", linestyle="-")
+        plt.plot(self.xdata, plot_dict["identified"], label="identified", color="green", linestyle="-.", linewidth=3.0)
 
         # Adding labels and title
         plt.xlabel("Index")
