@@ -3,7 +3,7 @@ import logging
 import sys
 from pathlib import Path
 
-from common.parameter_identification import fmu_parameter_identification
+from parameter_identification.common.parameter_identification import fmu_parameter_identification
 
 # load local package
 current_file_path = Path(__file__)
@@ -183,7 +183,7 @@ for idx, experiment in enumerate(experiment_list):
             plot=True,
             path_to_fmu=r"C:\GitHub\eiskig\EISKIG Applications\BOSCH\ReducedBoschSystem\
                 environment\Bosch_KTs_PI_fixed_pumps.fmu",
-            path_to_csv=r"C:\GitHub\eiskig\EISKIG Applications\BOSCH\ReducedBoschSystem\
+            path_to_scenario_csv=r"C:\GitHub\eiskig\EISKIG Applications\BOSCH\ReducedBoschSystem\
                 data\PI_data_input_OctNov2024.csv",
             start_csv_index=start_csv_index,  # csv headlines are not regarded as a line
             csv_inits=csv_inits,

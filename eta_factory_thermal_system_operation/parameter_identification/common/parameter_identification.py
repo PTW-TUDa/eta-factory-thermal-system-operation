@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 from functools import partial
 from pathlib import Path
@@ -14,20 +16,21 @@ current_file_path = Path(__file__)
 logging.basicConfig(format="%(message)s", level=logging.INFO)
 
 
-def fmu_parameter_identification(  # noqa: PLR0913
-    initial_guess: list,
-    diff_step,
+def fmu_parameter_identification(  # noqa: PLR0913, PLR0915
+    initial_guess: list[float],
+    diff_step: float,
     plot: bool,
-    path_to_fmu,
-    path_to_csv,
-    start_csv_index,
-    csv_inits,
-    variances,
-    step_size,
-    episode_duration,
-    csv_to_fmu_inputs,
-    fmu_output_to_csv_target,
-    day,
+    path_to_fmu: Path,
+    path_to_scenario_csv: Path,
+    csv_inits: dict,
+    variances: dict,
+    step_size: float,
+    episode_duration: float,
+    csv_to_fmu_inputs: dict,
+    fmu_output_to_csv_target: dict,
+    days_per_experiment: int,
+    start_csv_index: int = 0,
+    path_to_results_csv: Path | None = None,
     overwrite_column: bool = False,
     column_to_overwrite=None,
     column_to_cumulate=None,
@@ -37,19 +40,23 @@ def fmu_parameter_identification(  # noqa: PLR0913
     Parameter Identification an einer FMU welche Custom Inputs pro Zeitschritt übergeben bekommt
 
     Args:
-        initial_guess: Initiale Schätzung der Parameter
-        diff_step: wie stark die Parameter pro Zeitschritt variieren sollen (0.1 = 10% Variation je Schritt)
-        plot: plotten wenn True
-        path_to_fmu: Pfad zur FMU-Datei
-        path_to_csv: Pfad zur CSV-Datei, aus der die Szenariodaten gelesen werden sollen
-        start_csv_index: Startindex, ab welchem die CSV ausgelesen soll
+        initial_guess: initial guess for the parameters
+        diff_step: how much the parameters should vary per time step (0.1 = 10% variation per step)
+        plot: True, if a plot should be generated
+        path_to_fmu: path to fmu file
+        path_to_scenario_csv: path to csv which contains the scenario data for fmu input
         csv_inits: Initiale Werte der CSV Datei, welche verwendet werden sollen
         variances: Parameter, die in der PI variiert werden sollen
         step_size: Größe der Zeitschritte in Sekunden
         episode_duration: Dauer der Episode in Sekunden (=Simulationszeit)
         csv_to_fmu_inputs: Inputs, die zu jedem Zeitschritt in die FMU gegeben werden sollen
         fmu_output_to_csv_target: FMU-Outputs (entspricht der variierten Parameter)
-        PI_days: Tage innerhalb eines Experiments
+        days_per_experiment: Tage innerhalb eines Experiments
+        path_to_results_csv: optional, seperate csv for results to fit data
+        start_csv_index: Startindex, ab welchem die CSV ausgelesen soll
+
+        # Make the following more precise!
+
         overwrite_column: wenn True, wird die Spalte column_to_overwrite ueberschrieben (Standard:False)
         column_to_overwrite: Spalte in der input-csv, die überschrieben werden soll
                              (Usecase: Kumulierung eines Wertes soll erst ab start_csv_index starten)
@@ -69,7 +76,7 @@ def fmu_parameter_identification(  # noqa: PLR0913
 
     # read fmu and csv
     model_description = read_model_description(path_to_fmu)
-    csv_inputs = pd.read_csv(path_to_csv, sep=";")  # , usecols=list(csv_to_fmu_inputs.keys())
+    csv_inputs = pd.read_csv(path_to_scenario_csv, decimal=",", sep=";")  # , usecols=list(csv_to_fmu_inputs.keys())
 
     if csv_scaling_factors is not None:
         for column_name, factor in csv_scaling_factors.items():
@@ -108,7 +115,7 @@ def fmu_parameter_identification(  # noqa: PLR0913
     column_names = [details["name"] for details in csv_inits.values()]
 
     # Reading the initialization values from the CSV
-    init_values = pd.read_csv(path_to_csv, sep=";", usecols=column_names).iloc[start_csv_index]
+    init_values = pd.read_csv(path_to_scenario_csv, decimal=",", sep=";", usecols=column_names).iloc[start_csv_index]
 
     # Creating a reversed dictionary for mapping CSV column names back to the original keys in csv_inits
     reversed_csv_inits = {details["name"]: key for key, details in csv_inits.items()}
@@ -137,7 +144,12 @@ def fmu_parameter_identification(  # noqa: PLR0913
     # Creating the list of tuples again with the updated dictionary
     bounds = [tuple(values[i] for values in variances.values()) for i in range(len(next(iter(variances.values()))))]
 
-    y = csv_inputs[target_csv_output].iloc[0 : int(episode_duration / step_size)]
+    if path_to_results_csv is not None:
+        csv_results = pd.read_csv(path_to_results_csv, decimal=",", sep=";")
+        csv_results = csv_results.drop(index=csv_results.index[0:start_csv_index])
+        y = csv_results[target_csv_output].iloc[0 : int(episode_duration / step_size)]
+    else:
+        y = csv_inputs[target_csv_output].iloc[0 : int(episode_duration / step_size)]
 
     logging.info("\nFirst lines of %s:\n%s", format(target_csv_output), y.head(5))
 
@@ -202,13 +214,13 @@ def fmu_parameter_identification(  # noqa: PLR0913
 
         # Save the plot
         # for day in PI_days:
-        plot_filename = directory / f"day_{day}_{(next(iter(fmu_output_to_csv_target.values())))}.png"
+        plot_filename = directory / f"day_{days_per_experiment}_{(next(iter(fmu_output_to_csv_target.values())))}.png"
         plt.savefig(plot_filename)
 
     return output_dict
 
 
-def get_system_response(  # noqa: PLR0913
+def get_system_response(  # noqa: PLR0912, PLR0913
     xdata,
     *args,
     csv_inputs,
@@ -257,7 +269,6 @@ def get_system_response(  # noqa: PLR0913
     fmu.setupExperiment(startTime=current_time)
 
     # Initialize
-    fmu.enterInitializationMode()
     # Set the initialization values here
     for value_name, value_ in csv_init_values.items():
         tempvalue = [v for v in model_description.modelVariables if v.name == value_name]
@@ -267,6 +278,7 @@ def get_system_response(  # noqa: PLR0913
         else:
             logging.warning("Initialization variable %s not found in FMU.", value_name)
 
+    fmu.enterInitializationMode()
     fmu.exitInitializationMode()
 
     logging.debug("Initial values for simulation: %s", csv_init_values)
@@ -275,8 +287,20 @@ def get_system_response(  # noqa: PLR0913
     current_csv_index = start_csv_index  # set current index to start index
 
     # get the indices of the selected outputs for the sensitivity analysis
-    all_outputs = [v for v in model_description.modelVariables if v.causality == "output"]
-    selected_outputs = [output for output in all_outputs if output.name in fmu_output]
+    _model_vars: dict[str, dict[str, str]] = {}
+    _type_map = {"Real": "real", "Boolean": "bool", "Integer": "int", "Enumeration": "enum"}
+
+    for var in model_description.modelVariables:
+        _model_vars[var.name] = {"ref": var.valueReference, "type": _type_map[var.type]}
+
+    refs = []
+    vars_ = []
+    for var in fmu_output:
+        try:
+            refs.append(_model_vars[var]["ref"])
+            vars_.append(var)
+        except KeyError as e:
+            raise KeyError(f"Specified an output value for a variable which is not available in the FMU: {var}") from e
 
     # create flipped dictiary for csv -> fmu linkage
     csv_colums_for_fmu_input = {value: key for key, value in csv_to_fmu_inputs.items()}
@@ -300,7 +324,7 @@ def get_system_response(  # noqa: PLR0913
                     fmu.setBoolean([fmu_param_info.valueReference], [int(current_value)])
 
         # Collecting and storing output values
-        fmu_step_outputs = [fmu.getReal([v.valueReference])[0] for v in selected_outputs]
+        fmu_step_outputs = fmu.getReal(refs)
         fmu_episode_outputs.append(fmu_step_outputs[0])
 
         # perform step and collect step outputs of the chosen
