@@ -99,7 +99,7 @@ class FMUParameterIdentification:
         # read sensitive parameters from variance info
         sensitive_parameters = list(variances.keys())
 
-        self.target_csv_output = next(iter(self.fmu_output_to_scenario_target.values()))
+        self.target_csv_output = list(self.fmu_output_to_scenario_target.values())
         fmu_output = list(self.fmu_output_to_scenario_target.keys())
         self.fmu_output = fmu_output
 
@@ -172,7 +172,9 @@ class FMUParameterIdentification:
         if self.path_to_results_csv is not None:
             csv_results = pd.read_csv(self.path_to_results_csv, decimal=",", sep=";")
             csv_results = csv_results.drop(index=csv_results.index[0:start_csv_index])
-            self.ydata = csv_results[self.target_csv_output].iloc[0 : int(self.episode_duration / self.step_size)]
+            self.ydata = (
+                csv_results[self.target_csv_output].iloc[0 : int(self.episode_duration / self.step_size)].to_numpy().reshape(-1)
+            )
         else:
             self.ydata = self.csv_inputs[self.target_csv_output].iloc[0 : int(self.episode_duration / self.step_size)]
 
@@ -300,13 +302,13 @@ class FMUParameterIdentification:
 
             # Collecting and storing output values
             fmu_step_outputs = fmu.getReal(refs)
-            fmu_episode_outputs.append(fmu_step_outputs[0])
+            fmu_episode_outputs.append(fmu_step_outputs)
 
             # perform step and collect step outputs of the chosen
             try:
                 fmu.doStep(currentCommunicationPoint=current_time, communicationStepSize=self.step_size)
             except FMICallException:
-                return [1e10] * len(xdata)  # penalize invalid parameter guess
+                return np.full(len(xdata) * len(fmu_output), 1e10)  # penalize invalid parameter guess
             current_time += self.step_size
             current_csv_index += 1
 
@@ -315,7 +317,8 @@ class FMUParameterIdentification:
         fmu.freeInstance()
 
         # return list of chosen fmu output
-        return np.array(fmu_episode_outputs)
+        arr = np.array(fmu_episode_outputs)
+        return arr.reshape(-1)
 
     def _plot_results(self, save_name: str):
         # TODO: Plotter anpassen  # noqa: TD002, TD003
