@@ -334,13 +334,9 @@ class FMUParameterIdentification:
             plot_dict[list(compare_parameters.keys())[i]] = self.model_function(
                 self.xdata,
                 *args,
-                # csv_inputs=self.csv_inputs,
                 fmu_output=self.fmu_output,
                 fmu_params_inputs=self.fmu_params_inputs,
-                # model_description=self.model_description,
                 fmu_temp_dir=self.fmu_temp_dir,
-                # csv_init_values=self.model_parameters_init_values,
-                # csv_to_fmu_inputs=self.scenario_to_fmu_inputs,
             )
 
         plt.figure(figsize=(10, 5))  # Optional: Sets the figure size
