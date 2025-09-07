@@ -1,0 +1,11 @@
+{
+    "CHP1System_P_el_nominal": 6000.0,
+    "CHP1System_P_gas_nominal": 22200.0,
+    "CHP1System_dp_nominal": 2629.903811012122,
+    "CHP2System_P_el_nominal": 9557.067662757105,
+    "CHP2System_P_gas_nominal": 34881.985167029845,
+    "CHP2System_dp_nominal": 3731.8552007641206,
+    "CondensingBoilerSystem_P_gas_nominal": 21265.996787718555,
+    "CondensingBoilerSystem_dp_nominal": 1.3262960713687686,
+    "VSIStorageSystem_dp_nominal": 99991.62727854578
+}

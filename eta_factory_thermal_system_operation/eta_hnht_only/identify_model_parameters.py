@@ -69,8 +69,13 @@ csv_to_fmu_inputs = get_scenario_id_to_ext_id_mappings(
 experiment_list = [
     {
         "fmu_output_to_scenario_target": {
+            "HNHT.CHP1System.P_gas": "HNHT.CHP1System.P_gas",
+            # "HNHT.CHP1System.P_el": "HNHT.CHP1System.P_el",
             "HNHT.CHP2System.P_gas": "HNHT.CHP2System.P_gas",
-            "HNHT.CHP2System.P_el": "HNHT.CHP2System.P_el",
+            # "HNHT.CHP2System.P_el": "HNHT.CHP2System.P_el",
+            "HNHT.CondensingBoilerSystem.P_gas": "HNHT.CondensingBoilerSystem.P_gas",
+            # "HNHT.localState.fLowerTemperature": "HNHT.localState.fLowerTemperature",
+            # "HNHT.localState.fUpperTemperature": "HNHT.localState.fUpperTemperature",
         },
         "PI_days": {
             1: [
