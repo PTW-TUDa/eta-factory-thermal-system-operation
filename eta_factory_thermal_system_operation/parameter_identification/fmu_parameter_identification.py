@@ -34,8 +34,8 @@ class FMUParameterIdentification:
         self.series_name = series_name
 
         # Ensure the output directory exists
-        if not self.path_results.exists():
-            self.path_results.mkdir(parents=True)
+        if not (self.path_results / self.series_name).exists():
+            (self.path_results / self.series_name).mkdir(parents=True, exist_ok=True)
 
     def fmu_parameter_identification(  # noqa: PLR0913
         self,
@@ -56,33 +56,29 @@ class FMUParameterIdentification:
         csv_scaling_factors=None,
     ):
         """
-        Parameter Identification an einer FMU welche Custom Inputs pro Zeitschritt übergeben bekommt
+        Performs parameter identification for a given FMU using scenario data.
 
-        #TODO: Beschreibung aktualisieren
         Args:
-            initial_guess: initial guess for the parameters
-            diff_step: how much the parameters should vary per time step (0.1 = 10% variation per step)
-            plot: True, if a plot should be generated
-            path_to_fmu: path to fmu file
-            path_to_scenario_csv: path to csv which contains the scenario data for fmu input
-            model_parameters: initial parameters for the fmu
-            variances: Parameter, die in der PI variiert werden sollen
-            step_size: Größe der Zeitschritte in Sekunden
-            episode_duration: Dauer der Episode in Sekunden (=Simulationszeit)
-            scenario_to_fmu_inputs: Inputs, die zu jedem Zeitschritt in die FMU gegeben werden sollen
-            fmu_output_to_csv_target: FMU-Outputs (entspricht der variierten Parameter)
-            days_per_experiment: Tage innerhalb eines Experiments
-            path_to_results_csv: optional, seperate csv for results to fit data
-            start_csv_index: Startindex, ab welchem die CSV ausgelesen soll
+            model_parameters (dict): fixed parameters of the FMU (at t = 0, e.g. buffer start temperature).
+            initial_guess (list[float]): Initial guess for the parameters for the identification algorithm.
+            variances (dict): Parameters and their allowed variances during identification.
+            diff_step (float): Relative step size for parameter perturbation per iteration (e.g., 0.1 = 10% variation).
+            step_size (float): Simulation step size in seconds.
+            episode_duration (float): Duration of a single simulation episode in seconds.
+            scenario_to_fmu_inputs (dict): Mapping of scenario CSV columns to FMU input variables.
+            fmu_output_to_scenario_target (dict): Mapping of FMU output variables to scenario
+                    target columns for fitting.
+            start_csv_index (int, optional): Starting index in the scenario CSV (default: 0).
+            plot_results (bool, optional): If True, generate plots of the results (default: True).
+            run_name (str, optional): Name of the current experiment/run (default: "experiment_1").
+            overwrite_column (bool, optional): If True, overwrite the specified CSV column (default: False).
+            column_to_overwrite (str, optional): Name of the CSV column to overwrite, if applicable.
+            column_to_cumulate (str, optional): Name of the CSV column to cumulate
+                (e.g., for energy consumption fitting)
+            csv_scaling_factors (dict, optional): Scaling factors for CSV columns, if applicable.
 
-            # Make the following more precise!
-
-            overwrite_column: wenn True, wird die Spalte column_to_overwrite ueberschrieben (Standard:False)
-            column_to_overwrite: Spalte in der input-csv, die überschrieben werden soll
-                                (Usecase: Kumulierung eines Wertes soll erst ab start_csv_index starten)
-            column_to_cumulate: Spalte, welche kumuliert werden soll (z.B. Energieverbrauch)
         Returns:
-            keine Richtige Rückgabe, Ergebnisse werden geprintet
+            dict: Dictionary containing the identified parameters and their covariance.
         """
         self.initial_guess = initial_guess
         self.diff_step = diff_step
@@ -169,20 +165,17 @@ class FMUParameterIdentification:
         # Creating the list of tuples again with the updated dictionary
         bounds = [tuple(values[i] for values in variances.values()) for i in range(len(next(iter(variances.values()))))]
 
-        if self.path_to_results_csv is not None:
-            csv_results = pd.read_csv(self.path_to_results_csv, decimal=",", sep=";")
-            csv_results = csv_results.drop(index=csv_results.index[0:start_csv_index])
-            self.ydata = (
-                csv_results[self.target_scenario_outputs]
-                .iloc[0 : int(self.episode_duration / self.step_size)]
-                .to_numpy()
-                .T.flatten()  # shape ydata: [y1_t0, y1_t1, ..., y2_t0, y2_t1, ...]
-            )
-        else:
-            # TODO: adjust else function according to ydata shape  # noqa: TD002, TD003
-            self.ydata = self.csv_inputs[self.target_scenario_outputs].iloc[
-                0 : int(self.episode_duration / self.step_size)
-            ]
+        if self.path_to_results_csv is None:
+            self.path_to_results_csv = self.path_to_scenario_csv  # use scenario csv if no results csv is provided
+
+        csv_results = pd.read_csv(self.path_to_results_csv, decimal=",", sep=";")
+        csv_results = csv_results.drop(index=csv_results.index[0:start_csv_index])
+        self.ydata = (
+            csv_results[self.target_scenario_outputs]
+            .iloc[0 : int(self.episode_duration / self.step_size)]
+            .to_numpy()
+            .T.flatten()  # shape ydata: [y1_t0, y1_t1, ..., y2_t0, y2_t1, ...]
+        )
 
         logging.info("Performing parameter identification, please wait...")
         # perform curve_fit as many times as needed
@@ -196,38 +189,40 @@ class FMUParameterIdentification:
         )
 
         # create output dict
-        self.output_dict = {
-            # "target_values" : {fmu_output},  # noqa: ERA001
-            "identified_values": {sensitive_parameters[i]: self.popt[i] for i in range(len(sensitive_parameters))},
-            "approximate_covariance": {str(self.target_fmu_outputs[0]): str(self.pcov)},
-        }
+        identified_values_dict = {sensitive_parameters[i]: self.popt[i] for i in range(len(sensitive_parameters))}
+        pcov_dict = {str(self.target_fmu_outputs[0]): str(self.pcov)}
 
-        # function to store results
-        file_path_json = self.path_results / self.series_name / f"{run_name}.json"
-        if not file_path_json.parent.exists():
-            file_path_json.parent.mkdir(parents=True, exist_ok=True)
-        with Path.open(file_path_json, "w") as json_file:
-            json.dump(self.output_dict, json_file, indent=4)
+        # path to store results
+        file_path_identified_values = self.path_results / self.series_name / f"fmu_params_identified_{run_name}.json"
+        file_path_pcov = self.path_results / self.series_name / f"fpcov_{run_name}.json"
+
+        with Path.open(file_path_identified_values, "w") as json_file:
+            json.dump(identified_values_dict, json_file, indent=4)
+
+        with Path.open(file_path_pcov, "w") as json_file:
+            json.dump(pcov_dict, json_file, indent=4)
 
         if plot_results:
             save_name = f"{run_name}.png"
             self._plot_results(save_name)
 
-        return self.output_dict
+        return identified_values_dict
 
     def _get_system_response(  # noqa: PLR0912
         self, xdata, *args, fmu_outputs, fmu_params_inputs, fmu_temp_dir
     ) -> np.array:
         """
-        FMU Simulation mit Custom Inputs und Multiprocessing
+        Simulate the FMU over a single episode and collect selected outputs for parameter identification.
 
-        #TODO: Beschreibung anpassen
+        This function runs an FMU simulation for the duration of `self.episode_duration`,
+        setting both fixed model_parameters and time-varying inputs, and collects the specified outputs.
+
         Args:
-            args: Übergebene Zufallswerte für die Varianzparameter für die aktuelle Instanz
-            outputs:Outputs der FMU
-            fmu_params_inputs: Liste für die Values die übergeben werden
-            inputOrder: Reihenfolge in der die csv_inputs in die FMU gegeben sollen
-            (gleicher Name wie die Cols in der CSV)
+            xdata (array-like): Independent variable values corresponding to the measurement data.
+            *args: Parameter values for the current simulation instance (typically from the optimizer).
+            fmu_outputs (list[str]): Names of the FMU output variables to collect.
+            fmu_params_inputs (list): List of FMU variables that are either parameters or input signals.
+            fmu_temp_dir (str or Path): Temporary directory for FMU instantiation and extraction.
 
         Returns:
             numpy.ndarray: Flattened FMU outputs with shape (n_timesteps * n_outputs).
@@ -358,6 +353,12 @@ class FMUParameterIdentification:
         if number_of_plots == 1:
             axes = [axes]
 
+        # Create ticks every 2 hours
+        tick_positions, tick_labels = [], []
+        max_time = max(xdata1d)
+        tick_positions = list(range(0, int(max_time) + 1, 2 * SECONDS_PER_HOUR))
+        tick_labels = [str(int(tp / SECONDS_PER_HOUR)) for tp in tick_positions]
+
         for i, output_name in enumerate(self.target_fmu_outputs):
             # Extract data for this specific output
             y_real = self.ydata[i * n_timesteps : (i + 1) * n_timesteps]
@@ -370,8 +371,8 @@ class FMUParameterIdentification:
             axes[i].plot(xdata1d, y_identified, label="identified", color="green", linestyle="-.", linewidth=3.0)
 
             # Convert x-axis ticks to hours
-            current_ticks = axes[i].get_xticks()
-            axes[i].set_xticklabels([f"{tick / SECONDS_PER_HOUR:.1f}" for tick in current_ticks])
+            axes[i].set_xticks(tick_positions)
+            axes[i].set_xticklabels(tick_labels)
 
             # Set labels and title for this subplot
             axes[i].set_xlabel("Time in hours")

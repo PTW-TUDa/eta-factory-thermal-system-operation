@@ -197,7 +197,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.state["s_price_electricity_00h"] = 0.1  # dummy variable
         self.state["bHeatingModeActivated"] = self.bheatingmodeactivated
 
-        # calculate mass flow in kg/s
+        # calculate mass flow in m^3/h
         self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"] = min(
             (
                 self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"]
@@ -418,6 +418,16 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             self.episode_df, heat_flow_names_to_filer, lower_threshold=-10000, upper_threshold=10000
         )
         self.episode_df = replace_nan(self.episode_df, heat_flow_names_to_filer)
+
+        # apply threshold since sensor cannot measure negative volume flows and gives faulty values during startup
+        volume_flow_names_to_filter = [
+            "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate",
+            "HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate",
+        ]
+        self.episode_df = apply_threshold_to_column(
+            self.episode_df, volume_flow_names_to_filter, lower_threshold=0, upper_threshold=10
+        )
+        self.episode_df = replace_nan(self.episode_df, volume_flow_names_to_filter)
 
         self.episode_df.to_csv(
             path_or_buf=Path(self.path_results) / file_name_episode_df,

@@ -15,35 +15,30 @@ SECONDS_PER_HOUR = 60 * 60
 SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
 
 
-# spceify path
+# common paths
 path_results = Path("eta_factory_thermal_system_operation") / "eta_hnht_only" / "results"
 path_to_fmu = Path("eta_factory_thermal_system_operation") / "eta_hnht_only" / "environment" / "eta_hnht_only.fmu"
-path_to_scenario_csv = path_results / "eta_hnht_only_live_20250731" / "experiment_1_000-01_episode_real2sim.csv"
-path_to_results_csv = path_results / "eta_hnht_only_live_20250731" / "experiment_1_000-01_episode.csv"
 
-# init identificator
-parameter_identificator = FMUParameterIdentification(
-    path_results=path_results,
-    path_to_fmu=path_to_fmu,
-    path_to_scenario_csv=path_to_scenario_csv,
-    path_to_results_csv=path_to_results_csv,
-)
+# specific paths for scenario
+path_to_scenario_csv = path_results / "eta_hnht_only_live_20250905" / "experiment_1_000-01_episode_real2sim.csv"
+path_to_results_csv = path_results / "eta_hnht_only_live_20250905" / "experiment_1_000-01_episode.csv"
+series_name = "parameter_identification_20250905"
+
 
 # setting variance limits for all variance parameters
 all_variances = {
-    "CHP1System_P_el_nominal": [6000 * 0.8, 6000 * 1.2],
-    "CHP1System_P_gas_nominal": [22200 * 0.8, 22200 * 1.2],
+    "CHP1System_P_el_nominal": [6000 * 0.6, 6000 * 1.4],
+    "CHP1System_P_gas_nominal": [22200 * 0.6, 22200 * 1.4],
     "CHP1System_dp_nominal": [5000 * 0.5, 5000 * 2],
-    "CHP2System_P_el_nominal": [8500 * 0.8, 8500 * 1.2],
-    "CHP2System_P_gas_nominal": [30100 * 0.8, 30100 * 1.2],
+    "CHP2System_P_el_nominal": [8500 * 0.6, 8500 * 1.4],
+    "CHP2System_P_gas_nominal": [30100 * 0.6, 30100 * 1.4],
     "CHP2System_dp_nominal": [5000 * 0.5, 5000 * 2],
-    "CondensingBoilerSystem_P_gas_nominal": [26000 * 0.8, 26000 * 1.2],
-    "CondensingBoilerSystem_dp_nominal": [1, 1e5],
-    "VSIStorageSystem_dp_nominal": [1, 1e5],
+    "CondensingBoilerSystem_P_gas_nominal": [26000 * 0.6, 26000 * 1.4],
+    "CondensingBoilerSystem_dp_nominal": [1, 2e5],
+    "VSIStorageSystem_dp_nominal": [1, 2e5],
 }
 
 initial_guess_dict = find_mean_init_values(all_variances)
-
 
 # mapping csv columns to init values: "name_in_fmu":{"name_in_csv"}
 model_parameters = {
@@ -70,12 +65,10 @@ experiment_list = [
     {
         "fmu_output_to_scenario_target": {
             "HNHT.CHP1System.P_gas": "HNHT.CHP1System.P_gas",
-            # "HNHT.CHP1System.P_el": "HNHT.CHP1System.P_el",
+            "HNHT.CHP1System.P_el": "HNHT.CHP1System.P_el",
             "HNHT.CHP2System.P_gas": "HNHT.CHP2System.P_gas",
-            # "HNHT.CHP2System.P_el": "HNHT.CHP2System.P_el",
+            "HNHT.CHP2System.P_el": "HNHT.CHP2System.P_el",
             "HNHT.CondensingBoilerSystem.P_gas": "HNHT.CondensingBoilerSystem.P_gas",
-            # "HNHT.localState.fLowerTemperature": "HNHT.localState.fLowerTemperature",
-            # "HNHT.localState.fUpperTemperature": "HNHT.localState.fUpperTemperature",
         },
         "PI_days": {
             1: [
@@ -92,6 +85,16 @@ experiment_list = [
         },
     },
 ]
+
+
+# init identificator
+parameter_identificator = FMUParameterIdentification(
+    path_results=path_results,
+    path_to_fmu=path_to_fmu,
+    path_to_scenario_csv=path_to_scenario_csv,
+    path_to_results_csv=path_to_results_csv,
+    series_name=series_name,
+)
 
 for idx, experiment in enumerate(experiment_list):
     fmu_output_to_scenario_target = experiment["fmu_output_to_scenario_target"]
@@ -110,7 +113,7 @@ for idx, experiment in enumerate(experiment_list):
         logging.info("Initial guess: %s", initial_guess)
 
         # define run name
-        run_name = "experiment_1"
+        run_name = "experiment_2"
 
         # perform PI
         parameter_identificator.fmu_parameter_identification(
@@ -119,7 +122,7 @@ for idx, experiment in enumerate(experiment_list):
             variances=selected_variances,
             diff_step=0.1,
             step_size=30,
-            episode_duration=SECONDS_PER_HOUR * 6,
+            episode_duration=SECONDS_PER_HOUR * 12,
             scenario_to_fmu_inputs=csv_to_fmu_inputs,
             fmu_output_to_scenario_target=fmu_output_to_scenario_target,
             run_name=run_name,
