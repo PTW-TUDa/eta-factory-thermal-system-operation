@@ -18,11 +18,11 @@ def main() -> None:
     root_path = pathlib.Path(__file__).parent
 
     config_overwrite = get_experiment_config_from_live_experiment(
-        root_path=root_path, result_folder="eta_hnht_only_live_20250731"
+        root_path=root_path, result_folder="eta_hnht_only_live_20250903"
     )
 
     config_overwrite["environment_specific"]["fmu_parameters_path"] = (
-        "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_testing.json"
+        "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_baseline.json"
     )
 
     experiment_1 = ETAx(
@@ -32,7 +32,7 @@ def main() -> None:
         relpath_config="config/",
     )
 
-    experiment_1.play("eta_hnht_only_live_20250731_sim", "experiment_1")
+    experiment_1.play("eta_hnht_only_live_20250903_sim", "experiment_1")
 
 
 if __name__ == "__main__":

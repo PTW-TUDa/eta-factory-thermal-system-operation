@@ -100,8 +100,7 @@ class FMUParameterIdentification:
         sensitive_parameters = list(variances.keys())
 
         self.target_csv_output = list(self.fmu_output_to_scenario_target.values())
-        fmu_output = list(self.fmu_output_to_scenario_target.keys())
-        self.fmu_output = fmu_output
+        self.fmu_output = list(self.fmu_output_to_scenario_target.keys())
 
         # x create list of time steps
         self.xdata = list(range(0, self.episode_duration, self.step_size))
@@ -125,8 +124,7 @@ class FMUParameterIdentification:
                 raise ValueError("overwrite_column is True, but column_to_overwrite is not specified!")
 
         # get temporary directory of unzipped fmu
-        fmu_temp_dir = extract(self.path_to_fmu)
-        self.fmu_temp_dir = fmu_temp_dir
+        self.fmu_temp_dir = extract(self.path_to_fmu)
 
         # Custom Inputs/Outputs/Varianzparameter werden aus der FMU ausgelesen
         fmu_inputs = [v for v in self.model_description.modelVariables if v.causality == "input"]
@@ -138,8 +136,7 @@ class FMUParameterIdentification:
         fmu_variance_parameters = [parameters_dict[name] for name in sensitive_parameters if name in parameters_dict]
 
         # Create list of all variance parameters and inputs for the FMU
-        fmu_params_inputs = fmu_variance_parameters + fmu_inputs
-        self.fmu_params_inputs = fmu_params_inputs
+        self.fmu_params_inputs = fmu_variance_parameters + fmu_inputs
 
         # Extract the column names for usecols in pd.read_csv()
         column_names = [details["name"] for details in model_parameters.values()]
@@ -161,9 +158,9 @@ class FMUParameterIdentification:
 
         self.model_function = partial(
             self._get_system_response,
-            fmu_output=fmu_output,
-            fmu_params_inputs=fmu_params_inputs,
-            fmu_temp_dir=fmu_temp_dir,
+            fmu_output=self.fmu_output,
+            fmu_params_inputs=self.fmu_params_inputs,
+            fmu_temp_dir=self.fmu_temp_dir,
         )
 
         # Creating the list of tuples again with the updated dictionary
@@ -173,9 +170,13 @@ class FMUParameterIdentification:
             csv_results = pd.read_csv(self.path_to_results_csv, decimal=",", sep=";")
             csv_results = csv_results.drop(index=csv_results.index[0:start_csv_index])
             self.ydata = (
-                csv_results[self.target_csv_output].iloc[0 : int(self.episode_duration / self.step_size)].to_numpy().reshape(-1)
+                csv_results[self.target_csv_output]
+                .iloc[0 : int(self.episode_duration / self.step_size)]
+                .to_numpy()
+                .reshape(-1)
             )
         else:
+            # TODO: adjust else function according to ydata shape  # noqa: TD002, TD003
             self.ydata = self.csv_inputs[self.target_csv_output].iloc[0 : int(self.episode_duration / self.step_size)]
 
         logging.info("Performing parameter identification, please wait...")
@@ -193,7 +194,7 @@ class FMUParameterIdentification:
         self.output_dict = {
             # "target_values" : {fmu_output},  # noqa: ERA001
             "identified_values": {sensitive_parameters[i]: self.popt[i] for i in range(len(sensitive_parameters))},
-            "approximate_covariance": {str(fmu_output[0]): str(self.pcov)},
+            "approximate_covariance": {str(self.fmu_output[0]): str(self.pcov)},
         }
 
         # function to store results

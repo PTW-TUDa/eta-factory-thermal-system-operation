@@ -68,8 +68,10 @@ csv_to_fmu_inputs = get_scenario_id_to_ext_id_mappings(
 
 experiment_list = [
     {
-        "fmu_output_to_scenario_target": {"HNHT.CHP2System.P_gas": "HNHT.CHP2System.P_gas",
-                                          "HNHT.CHP2System.P_el": "HNHT.CHP2System.P_el",},
+        "fmu_output_to_scenario_target": {
+            "HNHT.CHP2System.P_gas": "HNHT.CHP2System.P_gas",
+            "HNHT.CHP2System.P_el": "HNHT.CHP2System.P_el",
+        },
         "PI_days": {
             1: [
                 "CHP1System_P_el_nominal",
