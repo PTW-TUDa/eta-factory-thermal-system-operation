@@ -13,8 +13,9 @@ from fmpy.fmi1 import FMICallException
 from fmpy.fmi2 import FMU2Slave
 from scipy.optimize import curve_fit
 
-current_file_path = Path(__file__)
 logging.basicConfig(format="%(message)s", level=logging.INFO)
+
+SECONDS_PER_HOUR = 60 * 60
 
 
 class FMUParameterIdentification:
@@ -99,11 +100,12 @@ class FMUParameterIdentification:
         # read sensitive parameters from variance info
         sensitive_parameters = list(variances.keys())
 
-        self.target_csv_output = list(self.fmu_output_to_scenario_target.values())
-        self.fmu_output = list(self.fmu_output_to_scenario_target.keys())
+        self.target_scenario_outputs = list(self.fmu_output_to_scenario_target.values())  # name of outputs in csv file
+        self.target_fmu_outputs = list(self.fmu_output_to_scenario_target.keys())  # name of outputs in fmu file
 
         # x create list of time steps
-        self.xdata = list(range(0, self.episode_duration, self.step_size))
+        xdata1d = list(range(0, self.episode_duration, self.step_size))
+        self.xdata = np.tile(xdata1d, len(self.target_fmu_outputs))  # dummy xdata, but with length of ydata
 
         # read fmu and csv
         self.model_description = read_model_description(self.path_to_fmu)
@@ -156,9 +158,10 @@ class FMUParameterIdentification:
             for col in init_values.index
         }
 
+        # define model function without xdata
         self.model_function = partial(
             self._get_system_response,
-            fmu_output=self.fmu_output,
+            fmu_outputs=self.target_fmu_outputs,
             fmu_params_inputs=self.fmu_params_inputs,
             fmu_temp_dir=self.fmu_temp_dir,
         )
@@ -170,14 +173,16 @@ class FMUParameterIdentification:
             csv_results = pd.read_csv(self.path_to_results_csv, decimal=",", sep=";")
             csv_results = csv_results.drop(index=csv_results.index[0:start_csv_index])
             self.ydata = (
-                csv_results[self.target_csv_output]
+                csv_results[self.target_scenario_outputs]
                 .iloc[0 : int(self.episode_duration / self.step_size)]
                 .to_numpy()
-                .reshape(-1)
+                .T.flatten()  # shape ydata: [y1_t0, y1_t1, ..., y2_t0, y2_t1, ...]
             )
         else:
             # TODO: adjust else function according to ydata shape  # noqa: TD002, TD003
-            self.ydata = self.csv_inputs[self.target_csv_output].iloc[0 : int(self.episode_duration / self.step_size)]
+            self.ydata = self.csv_inputs[self.target_scenario_outputs].iloc[
+                0 : int(self.episode_duration / self.step_size)
+            ]
 
         logging.info("Performing parameter identification, please wait...")
         # perform curve_fit as many times as needed
@@ -194,7 +199,7 @@ class FMUParameterIdentification:
         self.output_dict = {
             # "target_values" : {fmu_output},  # noqa: ERA001
             "identified_values": {sensitive_parameters[i]: self.popt[i] for i in range(len(sensitive_parameters))},
-            "approximate_covariance": {str(self.fmu_output[0]): str(self.pcov)},
+            "approximate_covariance": {str(self.target_fmu_outputs[0]): str(self.pcov)},
         }
 
         # function to store results
@@ -211,8 +216,8 @@ class FMUParameterIdentification:
         return self.output_dict
 
     def _get_system_response(  # noqa: PLR0912
-        self, xdata, *args, fmu_output, fmu_params_inputs, fmu_temp_dir
-    ):
+        self, xdata, *args, fmu_outputs, fmu_params_inputs, fmu_temp_dir
+    ) -> np.array:
         """
         FMU Simulation mit Custom Inputs und Multiprocessing
 
@@ -225,7 +230,8 @@ class FMUParameterIdentification:
             (gleicher Name wie die Cols in der CSV)
 
         Returns:
-            iterationvalue: Liste mit den Varianzen der Outputs
+            numpy.ndarray: Flattened FMU outputs with shape (n_timesteps * n_outputs).
+            Outputs are stacked as [y1_all_times, y2_all_times, ...] for fitting with curve_fit.
         """
 
         # transform parameter touple from curve_fit into list
@@ -271,7 +277,7 @@ class FMUParameterIdentification:
 
         refs = []
         vars_ = []
-        for var in fmu_output:
+        for var in fmu_outputs:
             try:
                 refs.append(_model_vars[var]["ref"])
                 vars_.append(var)
@@ -309,7 +315,7 @@ class FMUParameterIdentification:
             try:
                 fmu.doStep(currentCommunicationPoint=current_time, communicationStepSize=self.step_size)
             except FMICallException:
-                return np.full(len(xdata) * len(fmu_output), 1e10)  # penalize invalid parameter guess
+                return [1e10] * len(xdata)  # penalize invalid parameter guess
             current_time += self.step_size
             current_csv_index += 1
 
@@ -317,16 +323,20 @@ class FMUParameterIdentification:
         fmu.terminate()
         fmu.freeInstance()
 
+        fmu_output_array = np.array(fmu_episode_outputs)
+
         # return list of chosen fmu output
-        arr = np.array(fmu_episode_outputs)
-        return arr.reshape(-1)
+        return fmu_output_array.T.flatten()
 
     def _plot_results(self, save_name: str):
-        # TODO: Plotter anpassen  # noqa: TD002, TD003
         compare_parameters = {
             "base": self.initial_guess,
             "identified": self.popt,
         }
+        xdata1d = list(range(0, self.episode_duration, self.step_size))
+        number_of_plots = len(self.target_fmu_outputs)
+        n_timesteps = len(xdata1d)
+
         # fill plot dict
         plot_dict = {}
         for i in range(len(compare_parameters)):
@@ -338,23 +348,41 @@ class FMUParameterIdentification:
             plot_dict[list(compare_parameters.keys())[i]] = self.model_function(
                 self.xdata,
                 *args,
-                fmu_output=self.fmu_output,
+                fmu_outputs=self.target_fmu_outputs,
                 fmu_params_inputs=self.fmu_params_inputs,
                 fmu_temp_dir=self.fmu_temp_dir,
             )
 
-        plt.figure(figsize=(10, 5))  # Optional: Sets the figure size
+        _, axes = plt.subplots(number_of_plots, 1, figsize=(10, 4 * number_of_plots))
 
-        # Plotting both lists
-        plt.plot(self.xdata, self.ydata, label="real", color="black")
-        plt.plot(self.xdata, plot_dict["base"], label="initial guess", color="blue", linestyle="-")
-        plt.plot(self.xdata, plot_dict["identified"], label="identified", color="green", linestyle="-.", linewidth=3.0)
+        if number_of_plots == 1:
+            axes = [axes]
 
-        # Adding labels and title
-        plt.xlabel("Index")
-        plt.ylabel("Values")
-        plt.title("Parameteridentification of " + str(self.fmu_output[0]))
-        plt.legend()  # This adds a legend using the labels provided in the plot calls
+        for i, output_name in enumerate(self.target_fmu_outputs):
+            # Extract data for this specific output
+            y_real = self.ydata[i * n_timesteps : (i + 1) * n_timesteps]
+            y_base = plot_dict["base"][i * n_timesteps : (i + 1) * n_timesteps]
+            y_identified = plot_dict["identified"][i * n_timesteps : (i + 1) * n_timesteps]
+
+            # Plot on the corresponding subplot
+            axes[i].plot(xdata1d, y_real, label="real", color="black")
+            axes[i].plot(xdata1d, y_base, label="initial guess", color="blue", linestyle="-")
+            axes[i].plot(xdata1d, y_identified, label="identified", color="green", linestyle="-.", linewidth=3.0)
+
+            # Convert x-axis ticks to hours
+            current_ticks = axes[i].get_xticks()
+            axes[i].set_xticklabels([f"{tick / SECONDS_PER_HOUR:.1f}" for tick in current_ticks])
+
+            # Set labels and title for this subplot
+            axes[i].set_xlabel("Time in hours")
+            axes[i].set_ylabel("Values")
+            axes[i].set_title(f"Parameter Identification of {output_name}")
+            axes[i].legend()
+            axes[i].grid(True, alpha=0.3)
+
+            # Adjust layout to prevent overlap
+        plt.tight_layout()
 
         # Save the plot
-        plt.savefig(Path(self.path_results) / save_name)
+        plt.savefig(Path(self.path_results) / self.series_name / save_name, dpi=300, bbox_inches="tight")
+        plt.close()
