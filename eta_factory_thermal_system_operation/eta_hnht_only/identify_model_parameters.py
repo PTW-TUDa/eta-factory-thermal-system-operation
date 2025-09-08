@@ -20,9 +20,12 @@ path_results = Path("eta_factory_thermal_system_operation") / "eta_hnht_only" / 
 path_to_fmu = Path("eta_factory_thermal_system_operation") / "eta_hnht_only" / "environment" / "eta_hnht_only.fmu"
 
 # specific paths for scenario
-path_to_scenario_csv = path_results / "eta_hnht_only_live_20250905" / "experiment_1_000-01_episode_real2sim.csv"
-path_to_results_csv = path_results / "eta_hnht_only_live_20250905" / "experiment_1_000-01_episode.csv"
-series_name = "parameter_identification_20250905"
+path_to_scenario_csv = path_results / "eta_hnht_only_live_20250731" / "experiment_1_000-01_episode_real2sim.csv"
+path_to_results_csv = path_results / "eta_hnht_only_live_20250731" / "experiment_1_000-01_episode.csv"
+series_name = "parameter_identification_20250731"
+run_name = "experiment_1"
+episode_duration = SECONDS_PER_HOUR * 6
+step_size=30
 
 
 # setting variance limits for all variance parameters
@@ -112,17 +115,14 @@ for idx, experiment in enumerate(experiment_list):
         initial_guess = [initial_guess_dict[key] for key in selected_variances]
         logging.info("Initial guess: %s", initial_guess)
 
-        # define run name
-        run_name = "experiment_2"
-
         # perform PI
         parameter_identificator.fmu_parameter_identification(
             model_parameters=model_parameters,
             initial_guess=initial_guess,
             variances=selected_variances,
             diff_step=0.1,
-            step_size=30,
-            episode_duration=SECONDS_PER_HOUR * 12,
+            step_size=step_size,
+            episode_duration=episode_duration,
             scenario_to_fmu_inputs=csv_to_fmu_inputs,
             fmu_output_to_scenario_target=fmu_output_to_scenario_target,
             run_name=run_name,
