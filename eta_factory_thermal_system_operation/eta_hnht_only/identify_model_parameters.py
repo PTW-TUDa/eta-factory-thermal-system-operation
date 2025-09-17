@@ -20,26 +20,32 @@ path_results = Path("eta_factory_thermal_system_operation") / "eta_hnht_only" / 
 path_to_fmu = Path("eta_factory_thermal_system_operation") / "eta_hnht_only" / "environment" / "eta_hnht_only.fmu"
 
 # specific paths for scenario
-path_to_scenario_csv = path_results / "eta_hnht_only_live_20250829" / "experiment_1_000-01_episode_real2sim.csv"
-path_to_results_csv = path_results / "eta_hnht_only_live_20250829" / "experiment_1_000-01_episode.csv"
-series_name = "parameter_identification_20250829"
-episode_duration = SECONDS_PER_HOUR * 24
+path_to_scenario_csv = path_results / "eta_hnht_only_live_20250916" / "experiment_1_000-01_episode_real2sim.csv"
+path_to_results_csv = path_results / "eta_hnht_only_live_20250916" / "experiment_1_000-01_episode.csv"
+series_name = "parameter_identification_20250916"
+episode_duration = SECONDS_PER_HOUR * 6
 run_name = "experiment_1"
 
 # setting variance limits for all variance parameters
 all_variances = {
     "CHP1System_P_el_nominal": [6000 * 0.8, 6000 * 1.2],
     "CHP1System_P_gas_nominal": [22200 * 0.8, 22200 * 1.2],
+    "CHP1System_P_gas_calibration_factor": [1 * 0.8, 1 * 1.2],
     "CHP1System_dp_nominal": [5000 * 0.5, 5000 * 2],
     "CHP2System_P_el_nominal": [8500 * 0.8, 8500 * 1.2],
     "CHP2System_P_gas_nominal": [30100 * 0.8, 30100 * 1.2],
+    "CHP2System_P_gas_calibration_factor": [1 * 0.8, 1 * 1.2],
     "CHP2System_dp_nominal": [5000 * 0.5, 5000 * 2],
     "CondensingBoilerSystem_P_gas_nominal": [26000 * 0.8, 26000 * 1.2],
+    "CondensingBoilerSystem_P_gas_calibration_factor": [1 * 0.8, 1 * 1.2],
     "CondensingBoilerSystem_dp_nominal": [1, 2e5],
     "VSIStorageSystem_dp_nominal": [1, 2e5],
 }
 
 initial_guess_dict = find_mean_init_values(all_variances)
+
+initial_guess_dict["CondensingBoilerSystem_dp_nominal"] = 1
+initial_guess_dict["VSIStorageSystem_dp_nominal"] = 1
 
 # mapping csv columns to init values: "name_in_fmu":{"name_in_csv"}
 model_parameters = {
@@ -75,11 +81,14 @@ experiment_list = [
             1: [
                 "CHP1System_P_el_nominal",
                 "CHP1System_P_gas_nominal",
+                "CHP1System_P_gas_calibration_factor",
                 "CHP1System_dp_nominal",
                 "CHP2System_P_el_nominal",
                 "CHP2System_P_gas_nominal",
+                "CHP2System_P_gas_calibration_factor",
                 "CHP2System_dp_nominal",
                 "CondensingBoilerSystem_P_gas_nominal",
+                "CondensingBoilerSystem_P_gas_calibration_factor",
                 "CondensingBoilerSystem_dp_nominal",
                 "VSIStorageSystem_dp_nominal",
             ]
