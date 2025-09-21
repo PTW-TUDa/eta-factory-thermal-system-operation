@@ -38,14 +38,11 @@ all_variances = {
     "CHP2System_dp_nominal": [5000 * 0.5, 5000 * 2],
     "CondensingBoilerSystem_P_gas_nominal": [26000 * 0.8, 26000 * 1.2],
     "CondensingBoilerSystem_P_gas_calibration_factor": [1 * 0.8, 1 * 1.2],
-    "CondensingBoilerSystem_dp_nominal": [1, 2e5],
-    "VSIStorageSystem_dp_nominal": [1, 2e5],
+    "CondensingBoilerSystem_dp_nominal": [1, 1e5],
+    "VSIStorageSystem_dp_nominal": [1, 1e5],
 }
 
 initial_guess_dict = find_mean_init_values(all_variances)
-
-initial_guess_dict["CondensingBoilerSystem_dp_nominal"] = 1
-initial_guess_dict["VSIStorageSystem_dp_nominal"] = 1
 
 # mapping csv columns to init values: "name_in_fmu":{"name_in_csv"}
 model_parameters = {
