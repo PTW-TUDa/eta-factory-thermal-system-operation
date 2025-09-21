@@ -9,9 +9,11 @@ HNHT.CHP1System.CHP.cHP_Physical.bStatusOn;;;HNHT.CHP1System.CHP.cHP_Physical.bS
 HNHT.StaticHeatingSystem.port_a.m_flow;;;HNHT.StaticHeatingSystem.port_a.m_flow;;True;;;;;;;
 HNHT.StaticHeatingSystem.port_a.p;;;HNHT.StaticHeatingSystem.port_a.p;;True;;;;;;;
 HNHT.CentralMachineHeatingSystem.m_flow_in;;;HNHT.CentralMachineHeatingSystem.m_flow_in;;True;;;;;;;
-HNHT.CentralMachineHeatingSystem.idealConsumer_DefinedMassFlow.switch1.y;;;HNHT.CentralMachineHeatingSystem.idealConsumer_DefinedMassFlow.switch1.y;;True;;;;;;;
 HNHT.CentralMachineHeatingSystem.idealConsumer_DefinedMassFlow.volume.medium.T;;;HNHT.CentralMachineHeatingSystem.idealConsumer_DefinedMassFlow.volume.medium.T;;True;;;;;;;
 HNHT.HeatExchanger1System.idealConsumer_DefinedMassFlow.volume.medium.T;;;HNHT.HeatExchanger1System.idealConsumer_DefinedMassFlow.volume.medium.T;;True;;;;;;;
-HNHT.HeatExchanger1System.idealConsumer_DefinedMassFlow.switch1.y;;;HNHT.HeatExchanger1System.idealConsumer_DefinedMassFlow.switch1.y;;True;;;;;;;
 HNHT.HeatExchanger1System.idealConsumer_DefinedMassFlow.firstOrder.y;;;HNHT.HeatExchanger1System.idealConsumer_DefinedMassFlow.firstOrder.y;;True;;;;;;;
 HNHT.HeatExchanger1System.m_flow_in;;;HNHT.HeatExchanger1System.m_flow_in;;True;;;;;;;
+HNHT.VSIStorageSystem.systemFlowControl.bSetStatusOn_Components[1];;;HNHT.VSIStorageSystem.systemFlowControl.bSetStatusOn_Components[1];;True;;;;;;;
+HNHT.VSIStorageSystem.systemFlowControl.bSetStatusOn_Components[2];;;HNHT.VSIStorageSystem.systemFlowControl.bSetStatusOn_Components[2];;True;;;;;;;
+HNHT.VSIStorageSystem.systemFlowControl.bStatusOn_Components[1];;;HNHT.VSIStorageSystem.systemFlowControl.bStatusOn_Components[1];;True;;;;;;;
+HNHT.VSIStorageSystem.systemFlowControl.bStatusOn_Components[2];;;HNHT.VSIStorageSystem.systemFlowControl.bStatusOn_Components[2];;True;;;;;;;
