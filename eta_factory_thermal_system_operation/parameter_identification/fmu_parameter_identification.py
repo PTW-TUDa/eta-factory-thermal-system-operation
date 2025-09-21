@@ -37,7 +37,7 @@ class FMUParameterIdentification:
         if not (self.path_results / self.series_name).exists():
             (self.path_results / self.series_name).mkdir(parents=True, exist_ok=True)
 
-    def fmu_parameter_identification(  # noqa: PLR0913
+    def fmu_parameter_identification(  # noqa: PLR0913, PLR0915
         self,
         model_parameters: dict,
         initial_guess: list[float],
@@ -189,13 +189,32 @@ class FMUParameterIdentification:
         )
 
         # create output dict
+        output_dict = {
+            "name": run_name,
+            "fmu_parameters": {sensitive_parameters[i]: self.popt[i] for i in range(len(sensitive_parameters))},
+            "identification_source": {
+                "fmu": self.path_to_fmu,
+                "scenario_csv": self.path_to_scenario_csv,
+                "results_csv": self.path_to_results_csv,
+                "step_size": self.step_size,
+                "episode_duration": self.episode_duration,
+                "pcov": {str(self.target_fmu_outputs[0]): str(self.pcov)},
+            },
+        }
         identified_values_dict = {sensitive_parameters[i]: self.popt[i] for i in range(len(sensitive_parameters))}
         pcov_dict = {str(self.target_fmu_outputs[0]): str(self.pcov)}
 
         # path to store results
-        file_path_identified_values = self.path_results / self.series_name / f"fmu_params_identified_{run_name}.json"
-        file_path_pcov = self.path_results / self.series_name / f"fpcov_{run_name}.json"
+        file_path_output_dict = self.path_results / self.series_name / f"results_{run_name}.json"
+        file_path_identified_values = (
+            self.path_results / self.series_name / f"fmu_params_identified_{run_name}_backup.json"
+        )
+        file_path_pcov = self.path_results / self.series_name / f"fpcov_{run_name}_backup.json"
 
+        with Path.open(file_path_output_dict, "w") as json_file:
+            json.dump(output_dict, json_file, indent=4)
+
+        # to be deleted
         with Path.open(file_path_identified_values, "w") as json_file:
             json.dump(identified_values_dict, json_file, indent=4)
 
