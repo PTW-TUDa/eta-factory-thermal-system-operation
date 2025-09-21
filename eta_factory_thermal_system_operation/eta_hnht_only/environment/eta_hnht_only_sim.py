@@ -102,7 +102,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         self.reward_settings = reward_settings
 
         with Path.open(fmu_parameters_path, "r") as f:  # read json file for fmu params
-            self.fmu_parameters = json.load(f)
+            self.fmu_parameters = json.load(f)["fmu_parameters"]  # only access fmu_parameters
 
         # get current time
         self.startTime = datetime.now(timezone.utc)
