@@ -64,6 +64,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         rel_path_live_connect_config: Path | str,
         live_connect_config_names: list[str],
         bheatingmodeactivated: bool = True,
+        vol_flow_corr_factor: float = 1.0,
         reward_settings,
         **extra_args: Any,
     ):
@@ -86,6 +87,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
 
         # use as user input, because this datapoint is not available on building automation
         self.bheatingmodeactivated = bheatingmodeactivated
+        self.vol_flow_corr_factor = vol_flow_corr_factor
         self.reward_settings = reward_settings
 
         self.config_path = Path(self.path_results) / f"{self.config_run.name}_info.json"
@@ -213,7 +215,8 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
                     )
                 )
             )
-            * KG_PER_S_TO_CUBIC_METERS_PER_HOUR,
+            * KG_PER_S_TO_CUBIC_METERS_PER_HOUR
+            * self.vol_flow_corr_factor,
             self.state["HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate"],
         )
 
