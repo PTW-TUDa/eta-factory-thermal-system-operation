@@ -1,11 +1,24 @@
 {
-    "CHP1System_P_el_nominal": 6000.0,
-    "CHP1System_P_gas_nominal": 22200.0,
-    "CHP1System_dp_nominal": 2629.903811012122,
-    "CHP2System_P_el_nominal": 9557.067662757105,
-    "CHP2System_P_gas_nominal": 34881.985167029845,
-    "CHP2System_dp_nominal": 3731.8552007641206,
-    "CondensingBoilerSystem_P_gas_nominal": 21265.996787718555,
-    "CondensingBoilerSystem_dp_nominal": 1.3262960713687686,
-    "VSIStorageSystem_dp_nominal": 99991.62727854578
+    "name": "identified",
+    "fmu_parameters": {
+        "CHP1System_P_el_nominal": 5405.849522104501,
+        "CHP1System_P_gas_nominal": 19339.24065168799,
+        "CHP1System_P_gas_calibration_factor": 1.1999999999999735,
+        "CHP1System_dp_nominal": 2728.794899889341,
+        "CHP2System_P_el_nominal": 7226.828532247557,
+        "CHP2System_P_gas_nominal": 24126.93637422135,
+        "CHP2System_P_gas_calibration_factor": 1.181574445107368,
+        "CHP2System_dp_nominal": 3668.0836329423237,
+        "CondensingBoilerSystem_P_gas_nominal": 26223.83108599897,
+        "CondensingBoilerSystem_P_gas_calibration_factor": 1.0289694310024735,
+        "CondensingBoilerSystem_dp_nominal": 37781.85935919401,
+        "VSIStorageSystem_dp_nominal": 23049.052158739865
+    },
+    "identification_source": {
+        "fmu": "eta_hnht_only.fmu",
+        "scenario_csv": "eta_hnht_only_live_20250916\\experiment_1_000-01_episode_real2sim.csv",
+        "results_csv": "eta_hnht_only_live_20250916\\experiment_1_000-01_episode.csv",
+        "step_size": 30,
+        "episode_duration": 14400
+    }
 }

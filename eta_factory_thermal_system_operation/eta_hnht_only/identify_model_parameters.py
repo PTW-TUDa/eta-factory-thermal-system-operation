@@ -22,8 +22,8 @@ path_to_fmu = Path("eta_factory_thermal_system_operation") / "eta_hnht_only" / "
 # specific paths for scenario
 path_to_scenario_csv = path_results / "eta_hnht_only_live_20250916" / "experiment_1_000-01_episode_real2sim.csv"
 path_to_results_csv = path_results / "eta_hnht_only_live_20250916" / "experiment_1_000-01_episode.csv"
-series_name = "parameter_identification_20250916"
-episode_duration = SECONDS_PER_HOUR * 6
+series_name = "parameter_identification_20250916_new_fmu"
+episode_duration = SECONDS_PER_HOUR * 4
 run_name = "experiment_1"
 
 # setting variance limits for all variance parameters
@@ -39,7 +39,7 @@ all_variances = {
     "CondensingBoilerSystem_P_gas_nominal": [26000 * 0.8, 26000 * 1.2],
     "CondensingBoilerSystem_P_gas_calibration_factor": [1 * 0.8, 1 * 1.2],
     "CondensingBoilerSystem_dp_nominal": [1, 1e5],
-    "VSIStorageSystem_dp_nominal": [1, 1e5],
+    "VSIStorageSystem_dp_nominal": [1, 4e4],
 }
 
 initial_guess_dict = find_mean_init_values(all_variances)

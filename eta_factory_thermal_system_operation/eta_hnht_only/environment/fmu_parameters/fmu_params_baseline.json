@@ -11,6 +11,6 @@
     "CondensingBoilerSystem_P_gas_nominal":26000,
     "CondensingBoilerSystem_P_gas_calibration_factor":1,
     "CondensingBoilerSystem_dp_nominal":50000,
-    "VSIStorageSystem_dp_nominal":50000},
+    "VSIStorageSystem_dp_nominal":20000},
 "identification_source":{}
 }
