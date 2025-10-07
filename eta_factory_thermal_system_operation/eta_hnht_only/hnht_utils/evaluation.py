@@ -84,9 +84,9 @@ class EpisodeEvaluator:
             self.sampling_time,
         )
 
-        maintanance_costs_sum = chp1_operational_costs + chp2_operational_costs  # [€]
+        maintenance_costs_sum = chp1_operational_costs + chp2_operational_costs  # [€]
 
-        total_costs = energy_costs_sum + maintanance_costs_sum
+        total_costs = energy_costs_sum + maintenance_costs_sum
 
         ### cost efficiency ###
 
@@ -138,7 +138,7 @@ class EpisodeEvaluator:
             costs=total_costs, thermal_load=thermal_load_total, thermal_energy_stored=stored_energy_total
         )
 
-        # calulate energy production in relation to consumption
+        # calculate energy production in relation to consumption
         if energy_consumption_sum == 0:
             energy_efficiency = -1
         else:
@@ -146,7 +146,7 @@ class EpisodeEvaluator:
 
         ### Temperature Requirements ###
 
-        # the target temperatur in the HNHT is 55°C for building mode and 70 for production mode
+        # the target temperature in the HNHT is 55°C for building mode and 70 for production mode
         target_temperature_series = np.where(self.episode_df["bProductionModeActivated"], 70, 55)
         rmse = metrics.rmse_heating_network(
             self.episode_df["HNHT.localState.fUpperTemperature"], target_temperature=target_temperature_series
@@ -198,7 +198,7 @@ class EpisodeEvaluator:
             "costs": {
                 "costs_energy_electrical": {"value": round(energy_costs_electrical_sum, 2), "unit": "Euro"},
                 "costs_energy_gas": {"value": round(energy_costs_gas_sum, 2), "unit": "Euro"},
-                "costs_maintanance": {"value": round(maintanance_costs_sum, 2), "unit": "Euro"},
+                "costs_maintenance": {"value": round(maintenance_costs_sum, 2), "unit": "Euro"},
                 "costs_total": {"value": round(total_costs, 2), "unit": "Euro"},
                 "costs_of_thermal_energy": {"value": round(cote, 4), "unit": "Euro/kWh"},
             },

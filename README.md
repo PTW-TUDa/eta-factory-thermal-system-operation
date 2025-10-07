@@ -1,6 +1,6 @@
 # ETA Factory Thermal System Operation
 
-This project includes real use cases within the ETA reserach factory. For now, we only implemented the Heating Network High Temperature (HNHT only) use case. More information can be found in the README of this use case.
+This project includes real use cases within the ETA research factory. For now, we only implemented the Heating Network High Temperature (HNHT only) use case. More information can be found in the README of this use case.
 
 ## Development
 

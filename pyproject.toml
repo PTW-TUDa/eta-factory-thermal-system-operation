@@ -83,6 +83,10 @@ force-wrap-aliases = true
 max-args = 10
 max-statements = 60
 
+[tool.codespell]
+skip = "*.lock, */Manifest.toml, ./docs/_build"
+quiet-level = 3
+
 [build-system]
 requires = ["poetry-core>=2.0.1"]
 build-backend = "poetry.core.masonry.api"

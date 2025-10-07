@@ -235,7 +235,7 @@ class FMUParameterIdentification:
             Outputs are stacked as [y1_all_times, y2_all_times, ...] for fitting with curve_fit.
         """
 
-        # transform parameter touple from curve_fit into list
+        # transform parameter tuple from curve_fit into list
         args = list(args)
         logger.info("Trying parameters: %s", args)
 

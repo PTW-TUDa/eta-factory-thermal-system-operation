@@ -32,8 +32,8 @@
             "chp2_switching_costs": 0.4,
             "CondensingBoiler_switching_costs":0.1,
             "vsi_storage_switching_costs":0.1,
-            "chp1_maintanance_costs": 0.41,
-            "chp2_maintanance_costs": 0.41,
+            "chp1_maintenance_costs": 0.41,
+            "chp2_maintenance_costs": 0.41,
             "termination_costs": 0,
             "temperature_costs":0.01
         }

@@ -15,7 +15,6 @@ KG_PER_S_TO_CUBIC_METERS_PER_HOUR = 3.6
 
 
 def get_working_hours_flag(timestamp):
-    # Prüfen, ob der Tag Montag bis Freitag ist und ob die Uhrzeit zwischen 06:00 und 16:00 liegt
     if timestamp.weekday() < 5 and 8 <= timestamp.hour < 18:
         return 1
     return 0
