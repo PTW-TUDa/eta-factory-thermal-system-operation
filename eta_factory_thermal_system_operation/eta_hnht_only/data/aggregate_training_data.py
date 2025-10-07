@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from eta_factory_thermal_system_operation.eta_hnht_only.common.eneffco_connector import get_eneffco_data
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.eneffco_connector import get_eneffco_data
 
 # Construct the full path by combining the working directory with the relative path to the CSV
 save_path = (

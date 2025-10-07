@@ -3,7 +3,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from common import metrics
+
+from eta_factory_thermal_system_operation.common import metrics
 
 
 def np_encoder(obj):

@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from eta_factory_thermal_system_operation.eta_hnht_only.common.data_processing import (
+from eta_factory_thermal_system_operation.common.data_processing import (
     apply_threshold_to_column,
     replace_nan,
 )

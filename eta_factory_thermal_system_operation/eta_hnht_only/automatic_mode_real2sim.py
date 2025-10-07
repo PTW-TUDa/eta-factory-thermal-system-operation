@@ -5,7 +5,7 @@ import pathlib
 from eta_utility import get_logger
 from eta_utility.eta_x import ETAx
 
-from eta_factory_thermal_system_operation.eta_hnht_only.common.config_extractor_real2sim import (
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.config_extractor_real2sim import (
     get_experiment_config_from_live_experiment,
 )
 
