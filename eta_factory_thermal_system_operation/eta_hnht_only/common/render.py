@@ -511,12 +511,12 @@ class Plotter:
     ):
         # --- Setup Figure and Subplots ---
         fig, axes = plt.subplots(
-            13,
+            14,
             1,
-            figsize=(14, 30),
+            figsize=(14, 35),
             dpi=200,
             sharex=True,
-            gridspec_kw={"height_ratios": [0.5, 0.5, 0.5, 0.5, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.2, 0.5, 0.5]},
+            gridspec_kw={"height_ratios": [0.5, 0.5, 0.2, 0.5, 0.5, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.2, 0.5, 0.5]},
         )
         plt.tight_layout()
         fig.subplots_adjust(left=0.1, bottom=0.05, right=0.85, top=0.95, wspace=0.2, hspace=0.05)
@@ -609,9 +609,23 @@ class Plotter:
         custom_lines = [Line2D([0], [0], color=color_y_0, lw=3), Line2D([0], [0], color=color_y_1, lw=3)]
         ax.legend(custom_lines, ["False Real", "True Real"], bbox_to_anchor=(1.0, 0.5), loc="center left", ncol=1)
 
-        # --- Volume Flows Producer ---
+        # --- Strategy Information ---
 
         ax = axes[2]
+        ax.plot(x, y2["Strategy.hnhtControl.bAlgorithmPermission"], color="black", label="Algorithm Permission")
+        ax.plot(x, y2["bHeatingModeActivated"], color="darkgray", linestyle="dotted", label="bHeatingModeActivated")
+        ax.plot(x, y2["bProductionModeActivated"], color="grey", linestyle="--", label="bProductionModeActivated")
+        ax.set_ylabel("True/False")
+        ax.set_xticks(tick_positions)
+        ax.set_ylim(-0.1, 1.1)  # Y-Achse auf den Bereich 0-1 beschränken
+        ax.set_yticks([0, 1])  # Nur die Ticks 0 und 1 anzeigen
+        ax.set_xticklabels(tick_labels, rotation=45)
+        ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
+        ax.grid(alpha=0.1)
+
+        # --- Volume Flows Producer ---
+
+        ax = axes[3]
         ax.plot(x, y1["HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate"], color="red", label="CHP1 sim")
         ax.plot(
             x,
@@ -646,7 +660,7 @@ class Plotter:
 
         # --- Volume Flows Storage ---
 
-        ax = axes[3]
+        ax = axes[4]
         ax.plot(x, y1["HNHT.BufferStorage.WMZx01.sensorState.fVolumeFlowRate"], color="black", label="Buffer sim")
         ax.plot(
             x,
@@ -673,7 +687,7 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         # --- Volume Flows Consumers ---
-        ax = axes[4]
+        ax = axes[5]
         ax.plot(
             x, y1["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"], color="gray", label="CMH sim"
         )
@@ -708,7 +722,7 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         # --- HNHT Buffer Temperatures ---
-        ax = axes[5]
+        ax = axes[6]
         hnht_colors = [
             (192 / 255, 0 / 255, 0 / 255),  # Dark red
             (211 / 255, 80 / 255, 25 / 255),  # Medium red-orange
@@ -744,7 +758,7 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         # --- VSI Temperatures ---
-        ax = axes[6]
+        ax = axes[7]
         ax.plot(
             x,
             y1["HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature"],
@@ -790,7 +804,7 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         # --- WMZ Producer ---
-        ax = axes[7]
+        ax = axes[8]
         ax.plot(x, y1["HNHT.CHP1System.WMZ32x.sensorState.fHeatFlowRate"], color="red", label="CHP1 sim")
         ax.plot(
             x,
@@ -831,7 +845,7 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         # --- WMZ Consumer ---
-        ax = axes[8]
+        ax = axes[9]
         ax.plot(
             x, y1["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate"], color="red", label="CMH sim"
         )
@@ -867,7 +881,14 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         # --- Energy Consumption ---
-        ax = axes[9]
+        ax = axes[10]
+        ax.plot(
+            x,
+            y2["eta_without_hnht_electric_power"],
+            color="darkgray",
+            linestyle="dotted",
+            label="ETA-Factory Electricity Consumption",
+        )
         ax.plot(
             x, y1["hnht_electricity_consumption"], color=(1, 153 / 255, 51 / 255), label="Electricity Consumption sim"
         )
@@ -886,22 +907,12 @@ class Plotter:
             linestyle="dotted",
             label="Gas Consumption real",
         )
-        ax.plot(
-            x, y1["eta_without_hnht_electric_power"], color="darkgray", label="ETA-Factory Electricity Consumption sim"
-        )
-        ax.plot(
-            x,
-            y2["eta_without_hnht_electric_power"],
-            color="darkgray",
-            linestyle="dotted",
-            label="ETA-Factory Electricity Consumption real",
-        )
         ax.set_ylabel("Power in kW")
         ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize="x-small")
         ax.grid(alpha=0.1)
 
         # --- Energy Price ---
-        ax = axes[10]
+        ax = axes[11]
         ax.plot(x, y2["s_price_electricity_00h"], color="black", label="El. Price")
         ax.set_ylabel("Price in €/kWh")
         ax.set_xticks(tick_positions)
@@ -910,7 +921,7 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         # --- Reward sim---
-        ax = axes[11]
+        ax = axes[12]
         ax.plot(x, y1["electric_costs"].cumsum(), color="orange", linestyle="--", label="Electricity Costs sim")
         ax.plot(x, y1["gas_costs"].cumsum(), color="brown", linestyle="--", label="Gas Costs sim")
         ax.plot(x, y1["temperature_costs"].cumsum(), color="red", linestyle="--", label="Temperature Costs sim")
@@ -924,7 +935,7 @@ class Plotter:
         ax.grid(alpha=0.1)
 
         # --- Reward real---
-        ax = axes[12]
+        ax = axes[13]
         ax.plot(x, y2["electric_costs"].cumsum(), color="orange", linestyle="dotted", label="Electricity Costs real")
         ax.plot(x, y2["gas_costs"].cumsum(), color="brown", linestyle="dotted", label="Gas Costs real")
         ax.plot(x, y2["temperature_costs"].cumsum(), color="red", linestyle="dotted", label="Temperature Costs real")

@@ -26,6 +26,7 @@
         "scenario_time_begin": "2025-02-19 15:38",
         "scenario_time_end": "2025-02-19 15:40",
         "bheatingmodeactivated":true,
+        "vol_flow_corr_factor":1.453,
         "reward_settings":{
             "chp1_switching_costs": 0.4,
             "chp2_switching_costs": 0.4,

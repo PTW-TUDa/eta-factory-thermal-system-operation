@@ -64,6 +64,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         rel_path_live_connect_config: Path | str,
         live_connect_config_names: list[str],
         bheatingmodeactivated: bool = True,
+        vol_flow_corr_factor: float = 1.0,
         reward_settings,
         **extra_args: Any,
     ):
@@ -86,6 +87,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
 
         # use as user input, because this datapoint is not available on building automation
         self.bheatingmodeactivated = bheatingmodeactivated
+        self.vol_flow_corr_factor = vol_flow_corr_factor
         self.reward_settings = reward_settings
 
         self.config_path = Path(self.path_results) / f"{self.config_run.name}_info.json"
@@ -168,11 +170,14 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
 
         self.state["time"] = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%d %H:%M:%S")
 
+        self.state["HNHT.CHP1System.P_el"] = -self.state["HNHT.CHP1System.P_el"]  # convert to negative values
+        self.state["HNHT.CHP2System.P_el"] = -self.state["HNHT.CHP2System.P_el"]  # convert to negative values
+
         # Consumption is positive, production is negative
         self.state["hnht_electricity_consumption"] = (
-            -self.state["HNHT.CHP1System.P_el"] * 1000  # output is in kW
+            self.state["HNHT.CHP1System.P_el"] * 1000  # output is in kW
             + self.state["HNHT.CHP1System.PU32x.P_el"]
-            - self.state["HNHT.CHP2System.P_el"] * 1000  # output is in kW
+            + self.state["HNHT.CHP2System.P_el"] * 1000  # output is in kW
             + self.state["HNHT.CHP2System.PU32x.P_el"]
             + self.state["HNHT.VSIStorageSystem.PU305.P_el"]
             + self.state["HNHT.VSIStorageSystem.PU306.P_el"]
@@ -197,7 +202,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.state["s_price_electricity_00h"] = 0.1  # dummy variable
         self.state["bHeatingModeActivated"] = self.bheatingmodeactivated
 
-        # calculate mass flow in kg/s
+        # calculate mass flow in m^3/h
         self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"] = min(
             (
                 self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"]
@@ -210,7 +215,8 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
                     )
                 )
             )
-            * KG_PER_S_TO_CUBIC_METERS_PER_HOUR,
+            * KG_PER_S_TO_CUBIC_METERS_PER_HOUR
+            * self.vol_flow_corr_factor,
             self.state["HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate"],
         )
 
@@ -418,6 +424,16 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             self.episode_df, heat_flow_names_to_filer, lower_threshold=-10000, upper_threshold=10000
         )
         self.episode_df = replace_nan(self.episode_df, heat_flow_names_to_filer)
+
+        # apply threshold since sensor cannot measure negative volume flows and gives faulty values during startup
+        volume_flow_names_to_filter = [
+            "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate",
+            "HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate",
+        ]
+        self.episode_df = apply_threshold_to_column(
+            self.episode_df, volume_flow_names_to_filter, lower_threshold=0, upper_threshold=10
+        )
+        self.episode_df = replace_nan(self.episode_df, volume_flow_names_to_filter)
 
         self.episode_df.to_csv(
             path_or_buf=Path(self.path_results) / file_name_episode_df,
