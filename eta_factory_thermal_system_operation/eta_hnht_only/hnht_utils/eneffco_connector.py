@@ -8,6 +8,8 @@ from pathlib import Path
 import pandas as pd
 from eta_utility.connectors.eneffco import EnEffCoConnection
 
+logger = logging.getLogger(__name__)
+
 
 def get_eneffco_data(
     datapoints: list[str],
@@ -43,7 +45,7 @@ def get_eneffco_data(
         raise ValueError("from_time must be before to_time")
 
     # Prompt for username and password
-    logging.log("EnEffCo Login required. Please enter your credentials:")
+    logger.log("EnEffCo Login required. Please enter your credentials:")
     username = input("Enter your username: ")
     password = getpass("Enter your password: ")
 

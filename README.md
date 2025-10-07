@@ -2,14 +2,11 @@
 
 This project includes real use cases within the ETA reserach factory. For now, we only implemented the Heating Network High Temperature (HNHT only) use case. More information can be found in the README of this use case.
 
-
 ## Development
 
-If you want to perform experiments or development work, you have to install Poetry. Alos see the [eta-utility docs](https://eta-utility.readthedocs.io/en/main/guide/development.html) for more information.
+If you want to perform experiments or development work, you have to install Poetry. See the [ETA Ctrl docs](https://eta-ctrl.readthedocs.io/en/latest/guide/development.html) for more information.
 
 ### Install required packages
-
-Install and use poetry verion *v2.1.1*.
 
 To install the project along with its development dependencies, navigate to the project folder and execute the following command:
 

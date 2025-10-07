@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -23,6 +23,7 @@ import eta_factory_thermal_system_operation.common.metrics as metrcis
 from eta_factory_thermal_system_operation.common.state_var_processing import get_state_vars
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
+logger = logging.getLogger(__name__)
 
 SECONDS_PER_HOUR = 3600
 ACTION_SPACE_CLASSES = {
@@ -160,7 +161,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         else:
             self.state = self.state_backup  # set state to state backup to allow reward and additional state calculation
             self.state["terminate_step"] = True
-            logging.info("Simulation step was not successfull. Reset current state...")
+            logger.info("Simulation step was not successfull. Reset current state...")
 
         # check if episode is over or not
         done = self._done() if not self.state["terminate_step"] else True
@@ -173,7 +174,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         total_steps = self.episode_duration / self.sampling_time
 
         if self.log_remaining_time:
-            logging.info(
+            logger.info(
                 "Episode: %s | Progress: %s of %s time steps - Estimated remaining time: %s",
                 self.n_episodes,
                 self.n_steps,

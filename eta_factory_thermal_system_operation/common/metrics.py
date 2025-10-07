@@ -2,6 +2,8 @@ import logging
 
 import numpy as np
 
+logger = logging.getLogger(__name__)
+
 SECONDS_PER_HOUR = 3600
 FROM_JOULE_TO_KWH = 1 / 3.6e6
 
@@ -131,7 +133,7 @@ def costs_of_thermal_energy(costs: float, thermal_load: float, thermal_energy_st
 
     """
     if thermal_load + thermal_energy_stored == 0:
-        logging.warning("No thermal energy provided or stored. Metric calculation not possible.")
+        logger.warning("No thermal energy provided or stored. Metric calculation not possible.")
         return float("inf")
 
     return costs / (thermal_load + thermal_energy_stored)

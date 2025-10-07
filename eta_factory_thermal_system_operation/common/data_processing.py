@@ -5,6 +5,8 @@ import logging
 import numpy as np
 import pandas as pd
 
+logger = logging.getLogger(__name__)
+
 
 def apply_threshold_to_column(
     df: pd.DataFrame, column_names: list[str] | str, lower_threshold=None, upper_threshold=None
@@ -27,7 +29,7 @@ def apply_threshold_to_column(
 
     for column_name in column_names:
         if column_name not in df.columns:
-            logging.warning("Column '%s' not found in DataFrame. Skipping.", column_name)
+            logger.warning("Column '%s' not found in DataFrame. Skipping.", column_name)
             continue
 
         lower_outliers = (
@@ -45,7 +47,7 @@ def apply_threshold_to_column(
 
         # Summary
         percentage = (num_outliers / len(df) * 100) if len(df) > 0 else 0
-        logging.info("Column '%s': %d outliers (%.2f%%)", column_name, num_outliers, percentage)
+        logger.info("Column '%s': %d outliers (%.2f%%)", column_name, num_outliers, percentage)
 
     return df
 
@@ -84,6 +86,6 @@ def replace_nan(df: pd.DataFrame, column_name: str | list[str], method="ffill"):
             raise ValueError(f"Unsupported method '{method}' specified. Supported methods: 'ffill', 'bfill', 'zero'.")
 
         # summary
-        logging.info("In %s, replaced %d NaN values (%.2f%%).", col, total_nan, percentage_nan)
+        logger.info("In %s, replaced %d NaN values (%.2f%%).", col, total_nan, percentage_nan)
 
     return df

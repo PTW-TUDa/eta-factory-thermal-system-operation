@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import ast
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -251,7 +251,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
                 self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"],
             ) = hnht_temperature_limits
         else:
-            logging.warning("Temperature limits can not be converted from string to float. Using backup state.")
+            logger.warning("Temperature limits can not be converted from string to float. Using backup state.")
             self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"] = self.state_backup[
                 "Strategy.localState.aTemperatureLimits_HNHT_lower"
             ]
