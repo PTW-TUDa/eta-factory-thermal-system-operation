@@ -14,6 +14,7 @@ from fmpy.fmi2 import FMU2Slave
 from scipy.optimize import curve_fit
 
 logging.basicConfig(format="%(message)s", level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 SECONDS_PER_HOUR = 60 * 60
 
@@ -110,7 +111,7 @@ class FMUParameterIdentification:
         if csv_scaling_factors is not None:
             for column_name, factor in csv_scaling_factors.items():
                 if column_name in self.csv_inputs.columns:
-                    logging.info("[INFO] Scaling column '%s' by factor %s", column_name, factor)
+                    logger.info("[INFO] Scaling column '%s' by factor %s", column_name, factor)
                     self.csv_inputs[column_name] *= factor
 
         self.csv_inputs = self.csv_inputs.drop(index=self.csv_inputs.index[0:start_csv_index])
@@ -177,7 +178,7 @@ class FMUParameterIdentification:
             .T.flatten()  # shape ydata: [y1_t0, y1_t1, ..., y2_t0, y2_t1, ...]
         )
 
-        logging.info("Performing parameter identification, please wait...")
+        logger.info("Performing parameter identification, please wait...")
         # perform curve_fit as many times as needed
         self.popt, self.pcov = curve_fit(
             f=self.model_function,
@@ -234,9 +235,9 @@ class FMUParameterIdentification:
             Outputs are stacked as [y1_all_times, y2_all_times, ...] for fitting with curve_fit.
         """
 
-        # transform parameter touple from curve_fit into list
+        # transform parameter tuple from curve_fit into list
         args = list(args)
-        logging.info("Trying parameters: %s", args)
+        logger.info("Trying parameters: %s", args)
 
         # setup fmu
         fmu = FMU2Slave(
@@ -255,15 +256,15 @@ class FMUParameterIdentification:
         for value_name, value_ in self.model_parameters_init_values.items():
             tempvalue = [v for v in self.model_description.modelVariables if v.name == value_name]
             if tempvalue:  # Check if the variable was found
-                logging.debug("Setting %s to %s.", value_name, value_)
+                logger.debug("Setting %s to %s.", value_name, value_)
                 fmu.setReal([tempvalue[0].valueReference], [value_])
             else:
-                logging.warning("Initialization variable %s not found in FMU.", value_name)
+                logger.warning("Initialization variable %s not found in FMU.", value_name)
 
         fmu.enterInitializationMode()
         fmu.exitInitializationMode()
 
-        logging.debug("Initial values for simulation: %s", self.model_parameters_init_values)
+        logger.debug("Initial values for simulation: %s", self.model_parameters_init_values)
 
         fmu_episode_outputs = []  # prepare list to collect step outputs from the episode
         current_csv_index = self.start_csv_index  # set current index to start index

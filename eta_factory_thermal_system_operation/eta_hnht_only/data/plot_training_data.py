@@ -32,7 +32,7 @@ try:
 except TypeError:
     axes = [axes]
 
-for ax, column in zip(axes, dataframe.columns):
+for ax, column in zip(axes, dataframe.columns, strict=False):
     ax.plot(dataframe.index, dataframe[column], linewidth=0.5)
     ax.set_ylabel(column, fontsize=12)
     ax.set_title(column, fontsize=14)
@@ -56,7 +56,7 @@ try:
 except TypeError:
     axes = [axes]
 
-for ax, column in zip(axes, one_week_df.columns):
+for ax, column in zip(axes, one_week_df.columns, strict=False):
     ax.plot(one_week_df.index, one_week_df[column], linewidth=0.5)
     ax.set_ylabel(column, fontsize=12)
     ax.set_title(column + " (Last Week)", fontsize=14)

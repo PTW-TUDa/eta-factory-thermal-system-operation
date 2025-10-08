@@ -10,6 +10,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
+logger = logging.getLogger(__name__)
 
 
 class FleximPlotter:
@@ -126,7 +127,7 @@ class FleximPlotter:
         )
 
         # Shade each invalid region
-        for start, end in zip(invalid_start_indices, invalid_end_indices):
+        for start, end in zip(invalid_start_indices, invalid_end_indices, strict=False):
             ax.axvspan(
                 x[start],
                 x[end - 1],
@@ -147,7 +148,7 @@ class FleximPlotter:
         ax.plot(x, -flexim["Q_FLOW"], color="green", label="FLEXIM HEX1")
 
         # Shade each invalid region
-        for start, end in zip(invalid_start_indices, invalid_end_indices):
+        for start, end in zip(invalid_start_indices, invalid_end_indices, strict=False):
             ax.axvspan(
                 x[start],
                 x[end - 1],
@@ -225,14 +226,14 @@ if __name__ == "__main__":
     calculated = calculated[mask_no_nan]
 
     rmse = np.sqrt(np.mean((measured - calculated) ** 2))
-    logging.info("RMSE before correction: %.4f m³/h", rmse)
+    logger.info("RMSE before correction: %.4f m³/h", rmse)
 
     # find correction factor for min RMSE
     vol_flow_corr_factor = np.sum(measured * calculated) / np.sum(calculated**2)
 
     rmse_min = np.sqrt(np.mean((measured - calculated * vol_flow_corr_factor) ** 2))
-    logging.info("Correction factor: %.3f", vol_flow_corr_factor)
-    logging.info("RMSE with correction: %.4f m³/h", rmse_min)
+    logger.info("Correction factor: %.3f", vol_flow_corr_factor)
+    logger.info("RMSE with correction: %.4f m³/h", rmse_min)
 
     # plot results
     plotter = FleximPlotter(

@@ -10,6 +10,7 @@ from eta_factory_thermal_system_operation.parameter_identification.fmu_parameter
 )
 
 logging.basicConfig(format="%(message)s", level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 SECONDS_PER_HOUR = 60 * 60
 SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
@@ -107,17 +108,17 @@ for idx, experiment in enumerate(experiment_list):
     fmu_output_to_scenario_target = experiment["fmu_output_to_scenario_target"]
     PI_days = experiment["PI_days"]
     if PI_days:
-        logging.info("Experiment %d: %s", idx + 1, fmu_output_to_scenario_target)
-        logging.info("Days: %s", list(PI_days.keys()))
+        logger.info("Experiment %d: %s", idx + 1, fmu_output_to_scenario_target)
+        logger.info("Days: %s", list(PI_days.keys()))
 
     for _, day in enumerate(PI_days.keys()):
         # choose most sensitive parameters and extract subset dict
         selected_keys = PI_days[day]
         selected_variances = {key: all_variances[key] for key in selected_keys}
-        logging.info("Selected keys: %s", selected_keys)
+        logger.info("Selected keys: %s", selected_keys)
 
         initial_guess = [initial_guess_dict[key] for key in selected_variances]
-        logging.info("Initial guess: %s", initial_guess)
+        logger.info("Initial guess: %s", initial_guess)
 
         # perform PI
         parameter_identificator.fmu_parameter_identification(

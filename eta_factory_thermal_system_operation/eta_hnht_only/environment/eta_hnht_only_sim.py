@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -23,6 +23,7 @@ import eta_factory_thermal_system_operation.common.metrics as metrcis
 from eta_factory_thermal_system_operation.common.state_var_processing import get_state_vars
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
+logger = logging.getLogger(__name__)
 
 SECONDS_PER_HOUR = 3600
 ACTION_SPACE_CLASSES = {
@@ -40,7 +41,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
     # set info
     version = "v0"
-    description = "Heating Network High Temperatur Live Environment"
+    description = "Heating Network High Temperature Live Environment"
     fmu_name = "eta_hnht_only"
 
     def __init__(  # noqa: PLR0913
@@ -149,7 +150,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         mapped_action = self.action_space_instance.map_action(action)
         self.state["step_success"], _ = self._update_state(mapped_action)
 
-        # check if sim step was successfull
+        # check if sim step was successful
         if self.state["step_success"]:
             # check if state is in valid boundaries
             self.state["terminate_step"] = not StateConfig.within_abort_conditions(self.state_config, self.state)
@@ -160,7 +161,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         else:
             self.state = self.state_backup  # set state to state backup to allow reward and additional state calculation
             self.state["terminate_step"] = True
-            logging.info("Simulation step was not successfull. Reset current state...")
+            logger.info("Simulation step was not successful. Reset current state...")
 
         # check if episode is over or not
         done = self._done() if not self.state["terminate_step"] else True
@@ -173,7 +174,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         total_steps = self.episode_duration / self.sampling_time
 
         if self.log_remaining_time:
-            logging.info(
+            logger.info(
                 "Episode: %s | Progress: %s of %s time steps - Estimated remaining time: %s",
                 self.n_episodes,
                 self.n_steps,
@@ -261,17 +262,17 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
         self.state["gas_costs"] = gas_price * self.state["hnht_gas_consumption"] * self.sampling_time / SECONDS_PER_HOUR
 
-        self.state["maintanance_costs"] = (
-            self.reward_settings["chp1_maintanance_costs"]
+        self.state["maintenance_costs"] = (
+            self.reward_settings["chp1_maintenance_costs"]
             * self.state["HNHT.CHP1System.CHP.bStatusOn"]
             * self.sampling_time
             / SECONDS_PER_HOUR
         ) + (
-            self.reward_settings["chp2_maintanance_costs"]
+            self.reward_settings["chp2_maintenance_costs"]
             * self.state["HNHT.CHP2System.CHP.bStatusOn"]
             * self.sampling_time
             / SECONDS_PER_HOUR
-        )  # maintanance costs are in euro per hour
+        )  # maintenance costs are in euro per hour
 
         # temperature costs
         self.state["temperature_costs"] = -(
@@ -319,7 +320,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         self.state["reward_total"] = (
             self.state["electric_costs"]
             + self.state["gas_costs"]
-            + self.state["maintanance_costs"]
+            + self.state["maintenance_costs"]
             + self.state["temperature_costs"]
             + self.state["switching_costs"]
             + self.state["termination_costs"]

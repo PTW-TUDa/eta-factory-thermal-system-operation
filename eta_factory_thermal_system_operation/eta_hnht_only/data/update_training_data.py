@@ -9,11 +9,12 @@ from eta_factory_thermal_system_operation.common.data_processing import (
     replace_nan,
 )
 
+logger = logging.getLogger(__name__)
+
 KG_PER_S_TO_CUBIC_METERS_PER_HOUR = 3.6
 
 
 def get_working_hours_flag(timestamp):
-    # Prüfen, ob der Tag Montag bis Freitag ist und ob die Uhrzeit zwischen 06:00 und 16:00 liegt
     if timestamp.weekday() < 5 and 8 <= timestamp.hour < 18:
         return 1
     return 0
@@ -42,9 +43,9 @@ for col in dataframe.columns:
     total_nans = dataframe[col].isna().sum()  # Count NaNs in the column
     first_valid_index = dataframe[col].first_valid_index()  # Get first non-NaN datetime
 
-    logging.info("Column: %s", col)
-    logging.info("  Total NaNs: %s", total_nans)
-    logging.info("  First datetime where value is not NaN: %s", first_valid_index)
+    logger.info("Column: %s", col)
+    logger.info("  Total NaNs: %s", total_nans)
+    logger.info("  First datetime where value is not NaN: %s", first_valid_index)
 
 
 # ---- clean data ----

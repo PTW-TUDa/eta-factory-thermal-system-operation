@@ -2,6 +2,8 @@ import logging
 
 import numpy as np
 
+logger = logging.getLogger(__name__)
+
 SECONDS_PER_HOUR = 3600
 FROM_JOULE_TO_KWH = 1 / 3.6e6
 
@@ -131,7 +133,7 @@ def costs_of_thermal_energy(costs: float, thermal_load: float, thermal_energy_st
 
     """
     if thermal_load + thermal_energy_stored == 0:
-        logging.warning("No thermal energy provided or stored. Metric calculation not possible.")
+        logger.warning("No thermal energy provided or stored. Metric calculation not possible.")
         return float("inf")
 
     return costs / (thermal_load + thermal_energy_stored)
@@ -178,13 +180,13 @@ def calcuate_energy_costs(energy_balance: np.array, energy_tariff: np.array, sam
     return (energy_balance * sampling_time_in_hours * energy_tariff).sum()
 
 
-def calculate_operational_costs(bstatuson: np.array, maintanance_price_per_hour: float, sampling_time: float) -> float:
+def calculate_operational_costs(bstatuson: np.array, maintenance_price_per_hour: float, sampling_time: float) -> float:
     """
     Calculates the operational costs for the episode.
 
     Parameters:
         bstatuson (np.array): Boolean array of the control signal 1/0.
-        maintanance_price_per_hour (float): Maintanance costs in €/hour.
+        maintenance_price_per_hour (float): Maintenance costs in €/hour.
         sampling_time (float): Sampling time in seconds.
 
     Returns:
@@ -194,7 +196,7 @@ def calculate_operational_costs(bstatuson: np.array, maintanance_price_per_hour:
         raise ValueError("bStatusOn must be a boolean array of 1 and 0.")
 
     sampling_time_in_hours = sampling_time / SECONDS_PER_HOUR
-    return (bstatuson * maintanance_price_per_hour * sampling_time_in_hours).sum()
+    return (bstatuson * maintenance_price_per_hour * sampling_time_in_hours).sum()
 
 
 def abs_temperature_error_heating_network(temperature: float, target_temperature: float) -> float:

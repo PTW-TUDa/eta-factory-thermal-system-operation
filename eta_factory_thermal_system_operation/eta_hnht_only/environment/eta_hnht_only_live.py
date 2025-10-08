@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import ast
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -43,7 +43,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
 
     # set info
     version = "v0"
-    description = "Heating Network High Temperatur Live Environment"
+    description = "Heating Network High Temperature Live Environment"
     config_name = "eta_hnht_only_live"
 
     def __init__(  # noqa: PLR0913
@@ -154,7 +154,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         if self.n_steps > 0:
             self.episode_df = pd.DataFrame(self.state_log)
 
-            # Since in the first reset, not all values are avaialbale in the state_log we drop the first row
+            # Since in the first reset, not all values are available in the state_log we drop the first row
             self.episode_df = self.episode_df.iloc[1:].reset_index(drop=True)
 
         if self.n_steps > 0:
@@ -251,7 +251,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
                 self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"],
             ) = hnht_temperature_limits
         else:
-            logging.warning("Temperature limits can not be converted from string to float. Using backup state.")
+            logger.warning("Temperature limits can not be converted from string to float. Using backup state.")
             self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"] = self.state_backup[
                 "Strategy.localState.aTemperatureLimits_HNHT_lower"
             ]
@@ -297,17 +297,17 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
 
         self.state["gas_costs"] = gas_price * self.state["hnht_gas_consumption"] * self.sampling_time / SECONDS_PER_HOUR
 
-        self.state["maintanance_costs"] = (
-            self.reward_settings["chp1_maintanance_costs"]
+        self.state["maintenance_costs"] = (
+            self.reward_settings["chp1_maintenance_costs"]
             * self.state["HNHT.CHP1System.CHP.bStatusOn"]
             * self.sampling_time
             / SECONDS_PER_HOUR
         ) + (
-            self.reward_settings["chp2_maintanance_costs"]
+            self.reward_settings["chp2_maintenance_costs"]
             * self.state["HNHT.CHP2System.CHP.bStatusOn"]
             * self.sampling_time
             / SECONDS_PER_HOUR
-        )  # maintanance costs are in euro per hour
+        )  # maintenance costs are in euro per hour
 
         # temperature costs
         self.state["temperature_costs"] = -(
@@ -355,7 +355,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.state["reward_total"] = (
             self.state["electric_costs"]
             + self.state["gas_costs"]
-            + self.state["maintanance_costs"]
+            + self.state["maintenance_costs"]
             + self.state["temperature_costs"]
             + self.state["switching_costs"]
             + self.state["termination_costs"]

@@ -2,7 +2,7 @@
 
 The HNHT_only use case is used to develop optimized operating strategies for the thermal supply system of the ETA Research Factory.
 
-For accelerated development and benchmarking in simulation models and the real system, only the Heating Network Hight Temperature (HNHT) is considered in the HNHT_only use case.
+For accelerated development and benchmarking in simulation models and the real system, only the Heating Network High Temperature (HNHT) is considered in the HNHT_only use case.
 
 
 ## System Overview
@@ -26,7 +26,7 @@ $$
 \text{energy efficiency} = \frac{E_{\text{th, load}} + \Delta E_{\text{th, storage}}}{E_{\text{gas}} + E_{\text{el}}} \cdot 100 \%
 $$
 
-The gas power ist calculated with a constant calorific value of 11.2 $kWh/m^3$.
+The gas power is calculated with a constant calorific value of 11.2 $kWh/m^3$.
 
 **2. Costs**
 
@@ -115,7 +115,7 @@ For every scenario a state variable set is defined as *StateVar_scenario.csv*.
 |:----------|:----------|
 | *StateVar_AutomaticMode.csv*          | This set operates all energy convertes in automatic mode, which is realized in the simulation model. No actions from other controllers are set. This configuration allows benachmarking with the automatic mode.   |
 | *StateVar_RuleBasedController.csv*    | This set can be used when actions are defined within a controller.   |
-| *StateVar_Debugging.csv*    | This set allow to add more state variable for debugging, without changing the actual state var condiguration. It can be passed additionally when defining the experiment.   |
+| *StateVar_Debugging.csv*    | This set allow to add more state variable for debugging, without changing the actual state var configuration. It can be passed additionally when defining the experiment.   |
 | *StateVar_DRL.csv*    | This set is used for a DRL agent, whereby 5 actions are defined to control all hnht only systems on a system level.  |
 
 ### Data
