@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import datetime
-import getpass
 import logging
+from getpass import getpass
 from pathlib import Path
 
 import pandas as pd
@@ -45,7 +45,7 @@ def get_eneffco_data(
         raise ValueError("from_time must be before to_time")
 
     # Prompt for username and password
-    logger.log("EnEffCo Login required. Please enter your credentials:")
+    logger.log(logging.INFO, msg="EnEffCo Login required. Please enter your credentials:")
     username = input("Enter your username: ")
     password = getpass("Enter your password: ")
 

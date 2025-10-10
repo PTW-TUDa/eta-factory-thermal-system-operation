@@ -43,7 +43,7 @@ datapoints_other = [
 raw_df = get_eneffco_data(
     datapoints=datapoints_hex1 + datapoints_central_machine_heating + datapoints_static_heating + datapoints_other,
     from_time="2024-08-10 00:00:00",
-    to_time="2025-04-01 00:00:00",
+    to_time="2025-10-01 00:00:00",
 )
 
 raw_df.to_csv(path_or_buf=save_path, sep=";", decimal=",")

@@ -53,17 +53,13 @@ for col in dataframe.columns:
 column_names = dataframe.columns.tolist()
 dataframe = replace_nan(dataframe, column_names)  # replace all nans
 
-# cut df, because some data points are only available from 2024-08-06
-
-cutoff_datetime = pd.Timestamp("2024-08-01 00:00:00+01:00")  # Define the cutoff datetime
-dataframe = dataframe.loc[dataframe.index >= cutoff_datetime]  # Filter the DataFrame starting from the cutoff date
-
 # ---- rename columns ----
 
 dataframe = dataframe.rename(columns={"WT_WW-P-50.215.Zust_B": "hex1_on_off"})
 dataframe = dataframe.rename(columns={"WT_WW-P-50.215.ThHy_P.WMZ215": "hex1_thermal_load"})
 
 ### calculate mass flow hex 1 HNHT side
+vol_flow_corr_factor = 1.453
 # calculate mass flow in kg/s
 dataframe["hex1_mass_flow_hnht"] = (
     dataframe["hex1_thermal_load"]
@@ -71,9 +67,9 @@ dataframe["hex1_mass_flow_hnht"] = (
     / (4183 * (dataframe["ThSp_VC-100E.395.ThHy_T_ob"] - dataframe["WT_WW-P-50.215.ThHy_ext.PU315"]))
 )
 # convert from kg/s to m^3/h
-dataframe["hex1_mass_flow_hnht"] = dataframe["hex1_mass_flow_hnht"] * KG_PER_S_TO_CUBIC_METERS_PER_HOUR
-# clip mass flow to measures mass flow of pump
-dataframe["hex1_mass_flow_hnht"] = dataframe["hex1_mass_flow_hnht"].clip(upper=dataframe["WT_WW-P-50.215.ThHy_Q.PU315"])
+dataframe["hex1_mass_flow_hnht"] = (
+    dataframe["hex1_mass_flow_hnht"] * KG_PER_S_TO_CUBIC_METERS_PER_HOUR * vol_flow_corr_factor
+)
 
 dataframe = dataframe.rename(columns={"HKK_HWV.300.ThHy_P.WMZ300": "central_machine_heating_thermal_load"})
 dataframe = dataframe.rename(columns={"HKK_HWV.300.ThHy_Q.WMZ300": "central_machine_heating_mass_flow"})
@@ -176,6 +172,15 @@ dataframe["central_machine_heating_thermal_load"] = dataframe["central_machine_h
 )
 
 dataframe = dataframe.drop(columns=["WT_WW-P-50.215.ThHy_Q.PU315"])
+
+# ---- clean faulty sensor values ----
+
+# Define the cutoff datetime for the central machine heating because of faulty sensor
+cutoff_datetime_cmh = pd.Timestamp("2024-11-01 00:00:00+01:00")
+dataframe.loc[
+    dataframe.index >= cutoff_datetime_cmh,
+    ["central_machine_heating_on_off", "central_machine_heating_thermal_load", "central_machine_heating_mass_flow"],
+] = 0
 
 # ---- get price data ----
 
