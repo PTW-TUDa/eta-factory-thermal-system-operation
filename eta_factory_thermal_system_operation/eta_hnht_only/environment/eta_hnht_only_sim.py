@@ -9,7 +9,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from eta_utility import timeseries
 from eta_utility.eta_x import ConfigOptRun
 from eta_utility.eta_x.envs import BaseEnvSim, StateConfig
 from eta_utility.type_hints import StepResult, TimeStep
@@ -21,6 +20,7 @@ from scipy.special import expit
 
 import eta_factory_thermal_system_operation.common.metrics as metrcis
 from eta_factory_thermal_system_operation.common.state_var_processing import get_state_vars
+from eta_utility import timeseries
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
@@ -466,6 +466,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         render_name_sim2real_metrics = Path(f"{file_name_prefix}_episode{name_suffix}_sim2real_evaluation.pdf")
         plot_name_ep = Path(f"{file_name_prefix}_episode{name_suffix}.png")
         plot_name_sim2real = Path(f"{file_name_prefix}_episode{name_suffix}_real2sim.png")
+        plot_name_sim2real_min = Path(f"{file_name_prefix}_episode{name_suffix}_real2sim_min.png")
 
         episode_evaluator = EpisodeEvaluator(
             path_results=self.path_results,
@@ -491,6 +492,9 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
 
         if self.real_scenario_path is not None:
             plotter.render_hnht_only_real2sim(save_name=plot_name_sim2real, real_scenario_path=self.real_scenario_path)
+            plotter.render_minimal_hnht_only_real2sim(
+                save_name=plot_name_sim2real_min, real_scenario_path=self.real_scenario_path
+            )
 
             episode_sim2real_gap_dict = episode_evaluator.evaluate_hnht_only_sim2real_gap(
                 save_name=file_name_sim2real_metrics, real_scenario_path=self.real_scenario_path
