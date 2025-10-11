@@ -10,7 +10,6 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-from eta_utility import timeseries
 from eta_utility.eta_x import ConfigOptRun
 from eta_utility.eta_x.envs import BaseEnvLive, StateConfig
 from eta_utility.type_hints import StepResult, TimeStep
@@ -22,6 +21,7 @@ from scipy.special import expit
 import eta_factory_thermal_system_operation.common.metrics as metrcis
 from eta_factory_thermal_system_operation.common.data_processing import apply_threshold_to_column, replace_nan
 from eta_factory_thermal_system_operation.common.state_var_processing import get_state_vars
+from eta_utility import timeseries
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
@@ -203,7 +203,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.state["bHeatingModeActivated"] = self.bheatingmodeactivated
 
         # calculate mass flow in m^3/h
-        self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"] = min(
+        self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"] = (
             (
                 self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"]
                 * 1000
@@ -216,8 +216,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
                 )
             )
             * KG_PER_S_TO_CUBIC_METERS_PER_HOUR
-            * self.vol_flow_corr_factor,
-            self.state["HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate"],
+            * self.vol_flow_corr_factor
         )
 
         self.state["HNHT.BufferStorage.WMZx01.sensorState.fVolumeFlowRate"] = (
