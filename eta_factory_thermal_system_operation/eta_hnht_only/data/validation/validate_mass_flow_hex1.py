@@ -244,4 +244,4 @@ if __name__ == "__main__":
         episode_datetime_begin=datetime(2025, 10, 2, 17, 44, 44, 279755, tzinfo=ZoneInfo(key="Europe/Berlin")),
     )
 
-    plotter.render_flexim_comparison(flexim_data=df_flexim, save_name="Flexim_Validation_Hex1.png")
+    plotter.render_flexim_comparison(flexim_data=df_flexim, save_name="validation_volume_flow_hex1.png")

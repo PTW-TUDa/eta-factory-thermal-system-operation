@@ -202,7 +202,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.state["s_price_electricity_00h"] = 0.1  # dummy variable
         self.state["bHeatingModeActivated"] = self.bheatingmodeactivated
 
-        # calculate mass flow in m^3/h
+        # calculate volume flow in m^3/h
         self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"] = (
             (
                 self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"]
@@ -453,13 +453,15 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
                 "hex1_thermal_load": -self.episode_df[
                     "HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"
                 ],
-                "central_machine_heating_mass_flow": self.episode_df[
+                "central_machine_heating_volume_flow": self.episode_df[
                     "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"
                 ],
-                "static_heating_mass_flow": self.episode_df[
+                "static_heating_volume_flow": self.episode_df[
                     "HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate"
                 ],
-                "hex1_mass_flow_hnht": self.episode_df["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"],
+                "hex1_volume_flow_hnht": self.episode_df[
+                    "HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"
+                ],
                 "bproductionmodeactivated": self.episode_df["bProductionModeActivated"].astype(float),
                 "bheatingmodeactivated": self.episode_df["bHeatingModeActivated"].astype(float),
                 "t_amb": self.episode_df["T_ambient"],

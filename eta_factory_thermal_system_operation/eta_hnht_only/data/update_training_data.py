@@ -58,25 +58,25 @@ dataframe = replace_nan(dataframe, column_names)  # replace all nans
 dataframe = dataframe.rename(columns={"WT_WW-P-50.215.Zust_B": "hex1_on_off"})
 dataframe = dataframe.rename(columns={"WT_WW-P-50.215.ThHy_P.WMZ215": "hex1_thermal_load"})
 
-### calculate mass flow hex 1 HNHT side
+### calculate volume flow hex 1 HNHT side
 vol_flow_corr_factor = 1.453
 # calculate mass flow in kg/s
-dataframe["hex1_mass_flow_hnht"] = (
+dataframe["hex1_volume_flow_hnht"] = (
     dataframe["hex1_thermal_load"]
     * 1000
     / (4183 * (dataframe["ThSp_VC-100E.395.ThHy_T_ob"] - dataframe["WT_WW-P-50.215.ThHy_ext.PU315"]))
 )
-# convert from kg/s to m^3/h
-dataframe["hex1_mass_flow_hnht"] = (
-    dataframe["hex1_mass_flow_hnht"] * KG_PER_S_TO_CUBIC_METERS_PER_HOUR * vol_flow_corr_factor
+# convert from kg/s to m^3/h and correct
+dataframe["hex1_volume_flow_hnht"] = (
+    dataframe["hex1_volume_flow_hnht"] * KG_PER_S_TO_CUBIC_METERS_PER_HOUR * vol_flow_corr_factor
 )
 
 dataframe = dataframe.rename(columns={"HKK_HWV.300.ThHy_P.WMZ300": "central_machine_heating_thermal_load"})
-dataframe = dataframe.rename(columns={"HKK_HWV.300.ThHy_Q.WMZ300": "central_machine_heating_mass_flow"})
+dataframe = dataframe.rename(columns={"HKK_HWV.300.ThHy_Q.WMZ300": "central_machine_heating_volume_flow"})
 dataframe = dataframe.rename(columns={"HKK_HWV.300.Zust_B": "central_machine_heating_on_off"})
 
 dataframe = dataframe.rename(columns={"HKK_StH.350.ThHy_P.WMZ350": "static_heating_thermal_load"})
-dataframe = dataframe.rename(columns={"HKK_StH.350.ThHy_Q.WMZ350": "static_heating_mass_flow"})
+dataframe = dataframe.rename(columns={"HKK_StH.350.ThHy_Q.WMZ350": "static_heating_volume_flow"})
 dataframe = dataframe.rename(columns={"HKK_StH.350.Zust_B.PU350": "static_heating_on_off"})
 
 dataframe = dataframe.rename(columns={"Sonst_WSta.Atmo_T_Luft": "t_amb"})
@@ -90,42 +90,39 @@ dataframe = dataframe.rename(columns={"Sonst_GA.Zust_B.bProdMode": "bproductionm
 
 # unit conversion:
 
-dataframe["central_machine_heating_mass_flow"] = dataframe["central_machine_heating_mass_flow"]  # unit is m^3/h
-dataframe["static_heating_mass_flow"] = dataframe["static_heating_mass_flow"]  # unit is m^3/h
+dataframe["central_machine_heating_volume_flow"] = dataframe["central_machine_heating_volume_flow"]  # unit is m^3/h
+dataframe["static_heating_volume_flow"] = dataframe["static_heating_volume_flow"]  # unit is m^3/h
 
 # filter out bProductionModeActivated if necessary
 dataframe["eta_without_hnht_electric_power"] = (
     dataframe["eta_total_electric_power"] + dataframe["chp1_electric_power"] + dataframe["chp2_electric_power"]
 )  # unit kW
 
-# ---- set mass flow to 0 system is off ----
-# ---- set mass flow >= 0 ----
-# ---- set heat flow to 0 of mass flow is 0 ----
 
-dataframe["hex1_mass_flow_hnht"] = dataframe["hex1_mass_flow_hnht"].apply(lambda x: x if x >= 0 else 0)
-dataframe["hex1_mass_flow_hnht"] = dataframe.apply(
-    lambda row: 0 if row["hex1_on_off"] == 0 else row["hex1_mass_flow_hnht"], axis=1
+dataframe["hex1_volume_flow_hnht"] = dataframe["hex1_volume_flow_hnht"].apply(lambda x: x if x >= 0 else 0)
+dataframe["hex1_volume_flow_hnht"] = dataframe.apply(
+    lambda row: 0 if row["hex1_on_off"] == 0 else row["hex1_volume_flow_hnht"], axis=1
 )
 dataframe["hex1_thermal_load"] = dataframe.apply(
-    lambda row: 0 if row["hex1_mass_flow_hnht"] == 0 else row["hex1_thermal_load"], axis=1
+    lambda row: 0 if row["hex1_volume_flow_hnht"] == 0 else row["hex1_thermal_load"], axis=1
 )
 
-dataframe["static_heating_mass_flow"] = dataframe["static_heating_mass_flow"].apply(lambda x: x if x >= 0 else 0)
-dataframe["static_heating_mass_flow"] = dataframe.apply(
-    lambda row: 0 if row["static_heating_on_off"] == 0 else row["static_heating_mass_flow"], axis=1
+dataframe["static_heating_volume_flow"] = dataframe["static_heating_volume_flow"].apply(lambda x: x if x >= 0 else 0)
+dataframe["static_heating_volume_flow"] = dataframe.apply(
+    lambda row: 0 if row["static_heating_on_off"] == 0 else row["static_heating_volume_flow"], axis=1
 )
 dataframe["static_heating_thermal_load"] = dataframe.apply(
-    lambda row: 0 if row["static_heating_mass_flow"] == 0 else row["static_heating_thermal_load"], axis=1
+    lambda row: 0 if row["static_heating_volume_flow"] == 0 else row["static_heating_thermal_load"], axis=1
 )
 
-dataframe["central_machine_heating_mass_flow"] = dataframe["central_machine_heating_mass_flow"].apply(
+dataframe["central_machine_heating_volume_flow"] = dataframe["central_machine_heating_volume_flow"].apply(
     lambda x: x if x >= 0 else 0
 )
-dataframe["central_machine_heating_mass_flow"] = dataframe.apply(
-    lambda row: 0 if row["central_machine_heating_on_off"] == 0 else row["central_machine_heating_mass_flow"], axis=1
+dataframe["central_machine_heating_volume_flow"] = dataframe.apply(
+    lambda row: 0 if row["central_machine_heating_on_off"] == 0 else row["central_machine_heating_volume_flow"], axis=1
 )
 dataframe["central_machine_heating_thermal_load"] = dataframe.apply(
-    lambda row: 0 if row["central_machine_heating_mass_flow"] == 0 else row["central_machine_heating_thermal_load"],
+    lambda row: 0 if row["central_machine_heating_volume_flow"] == 0 else row["central_machine_heating_thermal_load"],
     axis=1,
 )
 
@@ -133,20 +130,20 @@ dataframe["central_machine_heating_thermal_load"] = dataframe.apply(
 
 dataframe = apply_threshold_to_column(dataframe, "hex1_thermal_load", lower_threshold=-100, upper_threshold=100)
 dataframe = replace_nan(dataframe, "hex1_thermal_load")
-dataframe = replace_nan(dataframe, "hex1_mass_flow_hnht")
+dataframe = replace_nan(dataframe, "hex1_volume_flow_hnht")
 
 dataframe = apply_threshold_to_column(
     dataframe, "static_heating_thermal_load", lower_threshold=-100, upper_threshold=100
 )
 dataframe = replace_nan(dataframe, "static_heating_thermal_load")
-dataframe = apply_threshold_to_column(dataframe, "static_heating_mass_flow", lower_threshold=0, upper_threshold=1)
-dataframe = replace_nan(dataframe, "static_heating_mass_flow")
+dataframe = apply_threshold_to_column(dataframe, "static_heating_volume_flow", lower_threshold=0, upper_threshold=1)
+dataframe = replace_nan(dataframe, "static_heating_volume_flow")
 
 dataframe = apply_threshold_to_column(
     dataframe, "central_machine_heating_thermal_load", lower_threshold=-100, upper_threshold=100
 )
 dataframe = replace_nan(dataframe, "central_machine_heating_thermal_load")
-dataframe = replace_nan(dataframe, "central_machine_heating_mass_flow")
+dataframe = replace_nan(dataframe, "central_machine_heating_volume_flow")
 
 # ---- change column type from float to int----
 
@@ -179,7 +176,7 @@ dataframe = dataframe.drop(columns=["WT_WW-P-50.215.ThHy_Q.PU315"])
 cutoff_datetime_cmh = pd.Timestamp("2024-11-01 00:00:00+01:00")
 dataframe.loc[
     dataframe.index >= cutoff_datetime_cmh,
-    ["central_machine_heating_on_off", "central_machine_heating_thermal_load", "central_machine_heating_mass_flow"],
+    ["central_machine_heating_on_off", "central_machine_heating_thermal_load", "central_machine_heating_volume_flow"],
 ] = 0
 
 # ---- get price data ----
