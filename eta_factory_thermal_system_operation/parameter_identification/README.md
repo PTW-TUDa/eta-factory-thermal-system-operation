@@ -12,4 +12,5 @@ The PI implementation presented here is based on the work of Ranzau [1] and util
 ## References
 
 [1] Ranzau H. Anwendung von Deep Reinforcement Learning zur Betriebsoptimierung industrieller Energieversorgungssysteme. Darmstadt; 2025.
+
 [2] Virtanen P, Gommers R, Oliphant T, Haberland M, Reddy T, Cournapeau D et al. SciPy 1.0: fundamental algorithms for scientific computing in Python. Nature methods 2020;17(3):261–72.
