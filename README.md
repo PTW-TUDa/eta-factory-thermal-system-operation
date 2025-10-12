@@ -35,11 +35,6 @@ To adhere to the code style, it is recommended that you use the VS Code *Ruff* e
 
 The *Edit CSV* extension is also useful for specifying a state variable configuration.
 
-### Adding dependencies
-Adding dependencies to the project can be done via
-
-    poetry add <package-name>@latest
-
 ## Getting Started
 
 This section briefly describes the process to run a first experiment.
@@ -62,6 +57,6 @@ Run `eta_factory_thermal_system_operation/eta_hnht_only/automatic_mode_live.py` 
 
 ## Simulation
 
-The simulation model HNHT_Producers_Only is available in the folder `eta_factory_thermal_system_operation/simulation`. To open the model in Dymola, install the [ThermalSystemsControlLib](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/thermalsystemscontrollib/) and adjust the file `Dymola_setup.mos` according to your local system paths.
+The simulation model HNHT_Producers_Only is available in the folder `eta_factory_thermal_system_operation/simulation`. To open the model in Dymola, clone the [ThermalSystemsControlLib](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/thermalsystemscontrollib/) and adjust the file `Dymola_setup.mos` according to your local system paths.
 
-The model to export as a FMU file is the following: `ETAFactoryThemalSupplySystems.ETAFactory_HeatingSystems_HNHT_Producers_Only`. Additional information can be found in the model documentation.
+The model to export as a FMU is the following: `ETAFactoryThemalSupplySystems.ETAFactory_HeatingSystems_HNHT_Producers_Only`. Additional information can be found in the model documentation.
