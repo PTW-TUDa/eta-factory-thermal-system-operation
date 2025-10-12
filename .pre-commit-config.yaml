@@ -2,34 +2,41 @@ default_language_version:
   python: python3
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.9.6
+    rev: v0.13.3
     hooks:
       # Run the linter.
-      - id: ruff
+      - id: ruff-check
+        args: [ --fix ]
         exclude: ^(docs/|test/|examples/) # only check package_name
       # Run the formatter.
       - id: ruff-format
-        args: ["--check"]
         exclude: ^(docs/|test/|examples/) # only check package_name
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.3.0
+    hooks:
+    - id: codespell
+      additional_dependencies:
+      - tomli
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.5.0
+    rev: v6.0.0
     hooks:
       - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
       - id: end-of-file-fixer
       - id: check-yaml
         args: ["--unsafe"]
       - id: check-added-large-files
-        args: [ "--maxkb=1000" ]
+        args: [ "--maxkb=100000" ]
       - id: mixed-line-ending
         args: ["--fix=auto"]
       - id: fix-byte-order-marker
-      - id: fix-encoding-pragma
-        args: ["--remove"]
       - id: detect-private-key
       - id: check-case-conflict
       - id: check-toml
+      - id: check-yaml
+        args: ["--unsafe"]
   - repo: https://github.com/python-poetry/poetry
-    rev: 2.1.1
+    rev: 2.2.1
     hooks:
       -   id: poetry-check
       -   id: poetry-lock

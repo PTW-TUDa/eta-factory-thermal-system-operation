@@ -1,6 +1,9 @@
 # Data directories
-*data/
 *results/
+
+# Ignore large scenario data files
+/eta_factory_thermal_system_operation/eta_hnht_only/data/*.csv
+/eta_factory_thermal_system_operation/eta_hnht_only/data/*.pdf
 
 # Development environment
 .idea/
@@ -62,8 +65,9 @@ coverage.xml
 cover/
 
 # Translations
-*.mo
 *.pot
+dsfinal.txt
+eventlog.txt
 
 # Django stuff:
 *.log

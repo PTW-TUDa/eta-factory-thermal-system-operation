@@ -37,7 +37,7 @@ default:
     - python
     - docker
   interruptible: true
-  image: python:3.10
+  image: python:3.11
   before_script:
     - rm -rf dist doc package_name.egg-info build
     - python -V  # Print out python version for debugging

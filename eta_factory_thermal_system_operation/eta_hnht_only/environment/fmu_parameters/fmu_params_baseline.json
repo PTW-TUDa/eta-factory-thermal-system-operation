@@ -1,0 +1,16 @@
+{"name": "baseline",
+"fmu_parameters":{
+    "CHP1System_P_el_nominal":6000,
+    "CHP1System_P_gas_nominal":22200,
+    "CHP1System_P_gas_calibration_factor":1,
+    "CHP1System_dp_nominal":5000,
+    "CHP2System_P_el_nominal":8500,
+    "CHP2System_P_gas_nominal":30100,
+    "CHP2System_P_gas_calibration_factor":1,
+    "CHP2System_dp_nominal":5000,
+    "CondensingBoilerSystem_P_gas_nominal":26000,
+    "CondensingBoilerSystem_P_gas_calibration_factor":1,
+    "CondensingBoilerSystem_dp_nominal":50000,
+    "VSIStorageSystem_dp_nominal":20000},
+"identification_source":{}
+}
