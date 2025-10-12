@@ -48,20 +48,20 @@ This section briefly describes the process to run a first experiment.
 
 Aggregate the scenario data, currently available from 10 August 2024–1 October 2025 in a 60-second resolution from *TUDataLib*.
 
-Place the file *ETAFactory_HNHT_ScenarioData.csv* inside the directory *eta_factory_thermal_system_operation/eta_hnht_only/data*.
+Place the file `ETAFactory_HNHT_ScenarioData.csv` inside the directory `eta_factory_thermal_system_operation/eta_hnht_only/data`.
 
 ### Include Your Own Control Algorithm
 
-The first experiment can be performed once the required packages have been installed and the data has been aggregated as described above. To simulate the model with historic scenario data, run  *eta_factory_thermal_system_operation/eta_hnht_only/automatic_mode_sim.py*. In this configuration, no actions are overwritten and the HNHT runs in automatic mode.
+The first experiment can be performed once the required packages have been installed and the data has been aggregated as described above. To simulate the model with historic scenario data, run  `eta_factory_thermal_system_operation/eta_hnht_only/automatic_mode_sim.py`. In this configuration, no actions are overwritten and the HNHT runs in automatic mode.
 
-Create a state variable file in *eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables* to define your own action space and observation space for rule-based controllers, deep reinforcement learning algorithms or model predictive control.
+Create a state variable file in `eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables` to define your own action space and observation space for rule-based controllers, deep reinforcement learning algorithms or model predictive control.
 
 ### Perform live experiment
 
-Run *eta_factory_thermal_system_operation/eta_hnht_only/automatic_mode_live.py* to run a live experiment in automatic mode, without any actions set in the real system.
+Run `eta_factory_thermal_system_operation/eta_hnht_only/automatic_mode_live.py` to run a live experiment in automatic mode, without any actions set in the real system.
 
 ## Simulation
 
-The simulation model HNHT_Producers_Only is available in the folder *eta_factory_thermal_system_operation/simulation*. To open the model in Dymola, install the `ThermalSystemsControlLib <https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/thermalsystemscontrollib/>`_ and adjust the file *Dymola_setup.mos* according to your local system paths.
+The simulation model HNHT_Producers_Only is available in the folder `eta_factory_thermal_system_operation/simulation`. To open the model in Dymola, install the [ThermalSystemsControlLib](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/thermalsystemscontrollib/) and adjust the file `Dymola_setup.mos` according to your local system paths.
 
-The model to export as a FMU file is the following: *ETAFactoryThemalSupplySystems.ETAFactory_HeatingSystems_HNHT_Producers_Only*. Additional information can be found in the model documentation.
+The model to export as a FMU file is the following: `ETAFactoryThemalSupplySystems.ETAFactory_HeatingSystems_HNHT_Producers_Only`. Additional information can be found in the model documentation.
