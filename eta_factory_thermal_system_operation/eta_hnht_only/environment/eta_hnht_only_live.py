@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
+from eta_utility import timeseries
 from eta_utility.eta_x import ConfigOptRun
 from eta_utility.eta_x.envs import BaseEnvLive, StateConfig
 from eta_utility.type_hints import StepResult, TimeStep
@@ -21,7 +22,6 @@ from scipy.special import expit
 import eta_factory_thermal_system_operation.common.metrics as metrcis
 from eta_factory_thermal_system_operation.common.data_processing import apply_threshold_to_column, replace_nan
 from eta_factory_thermal_system_operation.common.state_var_processing import get_state_vars
-from eta_utility import timeseries
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
