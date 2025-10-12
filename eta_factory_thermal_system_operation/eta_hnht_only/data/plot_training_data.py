@@ -8,7 +8,7 @@ import pandas as pd
 base_dir = Path.cwd()
 
 # Paths
-file_path = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_TrainingData_2024.csv"
+file_path = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_HNHT_ScenarioData.csv"
 save_path = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/plots/training_data.pdf"
 save_path_3days = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/plots/training_data_3days.pdf"
 

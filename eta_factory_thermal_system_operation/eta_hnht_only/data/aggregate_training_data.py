@@ -8,7 +8,7 @@ save_path = (
     / "eta_factory_thermal_system_operation"
     / "eta_hnht_only"
     / "data"
-    / "ETAFactory_TrainingData_2024_raw.csv"
+    / "ETAFactory_HNHT_ScenarioData_raw.csv"
 ).resolve()
 
 datapoints_hex1 = [

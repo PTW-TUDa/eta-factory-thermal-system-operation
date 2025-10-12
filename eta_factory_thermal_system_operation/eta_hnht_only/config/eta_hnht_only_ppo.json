@@ -50,7 +50,7 @@
         },
         "scenario_files":
             [{
-                "path": "ETAFactory_TrainingData_2024.csv",
+                "path": "ETAFactory_HNHT_ScenarioData.csv",
                 "interpolation_method": "ffill",
                 "resample_method": "asfreq",
                 "time_conversion_str": "%Y-%m-%d %H:%M:%S",

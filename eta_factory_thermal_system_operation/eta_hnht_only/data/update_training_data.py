@@ -23,8 +23,8 @@ def get_working_hours_flag(timestamp):
 # Construct the full path by combining the working directory with the relative path to the CSV
 base_dir = Path.cwd()
 
-file_path = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_TrainingData_2024_raw.csv"
-save_path = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_TrainingData_2024.csv"
+file_path = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_HNHT_ScenarioData_raw.csv"
+save_path = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_HNHT_ScenarioData.csv"
 
 # Load the CSV file using the constructed file path
 dataframe = pd.read_csv(
