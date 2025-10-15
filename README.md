@@ -41,7 +41,7 @@ This section briefly describes the process to run a first experiment.
 
 ### Get Historical Scenario Data
 
-Aggregate the scenario data, currently available from 10 August 2024–1 October 2025 in a 60-second resolution from *TUDataLib*.
+Aggregate the scenario data, currently available from 10 August 2024–1 October 2025 in a 60-second resolution from [TUDataLib](https://doi.org/10.48328/tudatalib-1969).
 
 Place the file `ETAFactory_HNHT_ScenarioData.csv` inside the directory `eta_factory_thermal_system_operation/eta_hnht_only/data`.
 
