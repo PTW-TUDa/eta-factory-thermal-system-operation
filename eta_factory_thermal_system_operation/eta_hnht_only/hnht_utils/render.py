@@ -1030,7 +1030,7 @@ class Plotter:
             ncol=1,
             prop={"family": font_name, "size": font_size_small},
         )
-        ax.set_title("Actions Simulation", fontsize=font_size, fontname=font_name)
+        ax.set_title("Operating States Simulation", fontsize=font_size, fontname=font_name)
         ax.tick_params(axis="x", pad=-10)  # Negative padding pulls elements closer
 
         ax = axes[1]
@@ -1057,7 +1057,7 @@ class Plotter:
             fontname=font_name,
         )
         ax.grid(which="minor", color="w", linestyle="-", linewidth=1)
-        ax.set_title("Actions Real System", fontsize=font_size, fontname=font_name)
+        ax.set_title("Operating States Real System", fontsize=font_size, fontname=font_name)
 
         # get the rgb colors for the legend
         ax.legend(
