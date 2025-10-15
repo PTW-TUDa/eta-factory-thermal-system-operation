@@ -466,7 +466,7 @@ class HeatingNetworkHighTemperature(BaseEnvSim):
         render_name_sim2real_metrics = Path(f"{file_name_prefix}_episode{name_suffix}_sim2real_evaluation.pdf")
         plot_name_ep = Path(f"{file_name_prefix}_episode{name_suffix}.png")
         plot_name_sim2real = Path(f"{file_name_prefix}_episode{name_suffix}_real2sim.png")
-        plot_name_sim2real_min = Path(f"{file_name_prefix}_episode{name_suffix}_real2sim_min.png")
+        plot_name_sim2real_min = Path(f"{file_name_prefix}_episode{name_suffix}_real2sim_min.svg")
 
         episode_evaluator = EpisodeEvaluator(
             path_results=self.path_results,

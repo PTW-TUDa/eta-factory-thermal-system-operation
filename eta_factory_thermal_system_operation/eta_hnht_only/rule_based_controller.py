@@ -24,9 +24,9 @@ def main() -> None:
         "environment_specific": {
             "action_space_class": "RuleBasedActionSpace",
             "statevar_scenario": [
-                "eta_factory_thermal_system_operation/eta_hnht_only/environment/StateVar_RuleBasedController.csv"
+                "eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables/StateVar_RuleBasedController.csv"
             ],
-            "scenario_time_begin": "2024-11-12 01:00",  # start from 2024-08-07 01:00
+            "scenario_time_begin": "2024-11-12 01:00",
             "scenario_time_end": "2024-12-25 00:00",
             "random_sampling": False,
         },
@@ -39,7 +39,7 @@ def main() -> None:
         relpath_config="config/",
     )
 
-    experiment_1.play("rule_based_controller", "experiment_1")
+    experiment_1.play("eta_hnht_only_sim_rule_based", "experiment_1")
 
 
 if __name__ == "__main__":

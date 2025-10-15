@@ -9,6 +9,8 @@ from matplotlib import gridspec
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.lines import Line2D
 
+SECONDS_PER_HOUR = 3600
+
 
 class MetricRender:
     def __init__(self, path_results: Path) -> None:
@@ -953,7 +955,7 @@ class Plotter:
         plt.savefig(Path(self.path_results) / save_name)
         plt.close(fig)
 
-    def render_minimal_hnht_only_real2sim(  # noqa: PLR0915
+    def render_minimal_hnht_only_real2sim(
         self,
         save_name: Path,
         real_scenario_path: Path,
@@ -961,41 +963,27 @@ class Plotter:
         # --- Setup Figure and Subplots ---
         cm = 1 / 2.54
         fig, axes = plt.subplots(
-            4, 1, figsize=(18.4 * cm, 12 * cm), dpi=200, sharex=True, gridspec_kw={"height_ratios": [1, 1, 1, 1]}
+            3, 1, figsize=(18.4 * cm, 10 * cm), dpi=200, sharex=True, gridspec_kw={"height_ratios": [1, 1, 1]}
         )
         plt.tight_layout()
         fig.subplots_adjust(left=0.08, bottom=0.01, right=0.9, top=0.99, wspace=0.2, hspace=0)
 
         # --- Plot Settings ---
         font_name = "Calibri"
-        font_size = 10
-        font_size_small = 9
+        font_size = 11
+        font_size_small = 10
 
         # --- Prepare Data ---
         df_real = pd.read_csv(real_scenario_path, sep=";", decimal=",")
         x = self.episode_df.index.to_numpy()
         y1 = self.episode_df
         y2 = df_real
-        episode_datetime_begin = pd.to_datetime(df_real["time"][0])
-        dt_begin = episode_datetime_begin.replace(microsecond=0, second=0, minute=0)
 
         # --- Helper: Configure Time Ticks ---
-        episode_duration = len(df_real) * self.sampling_time
-        time_range = np.arange(
-            (1 - episode_datetime_begin.minute / 60) * 3600 / self.sampling_time,
-            episode_duration / self.sampling_time,
-            3600 / self.sampling_time,
-        )
-
-        tick_positions, tick_labels = [], []
-        for i in time_range:
-            tick_date = dt_begin + timedelta(seconds=i * self.sampling_time)
-            if tick_date.hour in [6, 12, 18]:
-                tick_positions.append(i)
-                tick_labels.append(tick_date.strftime("%H"))
-            elif tick_date.hour == 0:
-                tick_positions.append(i)
-                tick_labels.append(tick_date.strftime("%d.%m.'%y"))
+        episode_duration = len(df_real)
+        tick_interval = 6 * SECONDS_PER_HOUR / self.sampling_time
+        tick_positions = np.arange(0, episode_duration, tick_interval)
+        tick_labels = [str(int(pos * self.sampling_time / SECONDS_PER_HOUR)) for pos in tick_positions]
 
         # --- Actions Heatmap ---
         ax = axes[0]
@@ -1018,7 +1006,7 @@ class Plotter:
         ax.imshow(actions, cmap="binary", vmin=vmin, vmax=vmax, aspect="auto", interpolation="none")
         ax.set_yticks(np.arange(len(actions)))
         ax.set_yticklabels(
-            ["CHP1", "CHP2", "CB", "VSI On/Off", "VSI Load"],
+            ["CHP1", "CHP2", "CB", "VSI On", "VSI Load"],
             rotation=0,
             ha="right",
             fontsize=font_size,
@@ -1036,13 +1024,13 @@ class Plotter:
 
         ax.legend(
             custom_lines,
-            ["False Sim", "True Sim"],
+            ["False", "True"],
             bbox_to_anchor=(1.0, 0.5),
             loc="center left",
             ncol=1,
             prop={"family": font_name, "size": font_size_small},
         )
-        ax.set_title("Actions Simulation and Real System", fontsize=font_size, fontname=font_name)
+        ax.set_title("Actions Simulation", fontsize=font_size, fontname=font_name)
         ax.tick_params(axis="x", pad=-10)  # Negative padding pulls elements closer
 
         ax = axes[1]
@@ -1062,18 +1050,19 @@ class Plotter:
         ax.imshow(actions, cmap="binary", vmin=vmin, vmax=vmax, aspect="auto", interpolation="none")
         ax.set_yticks(np.arange(len(actions)))
         ax.set_yticklabels(
-            ["CHP1", "CHP2", "CB", "VSI On/Off", "VSI Load"],
+            ["CHP1", "CHP2", "CB", "VSI On", "VSI Load"],
             rotation=0,
             ha="right",
             fontsize=font_size,
             fontname=font_name,
         )
         ax.grid(which="minor", color="w", linestyle="-", linewidth=1)
+        ax.set_title("Actions Real System", fontsize=font_size, fontname=font_name)
 
         # get the rgb colors for the legend
         ax.legend(
             custom_lines,
-            ["False Real", "True Real"],
+            ["False", "True"],
             bbox_to_anchor=(1.0, 0.5),
             loc="center left",
             ncol=1,
@@ -1132,46 +1121,12 @@ class Plotter:
 
         ax.set_ylabel("T in °C", fontsize=font_size, fontname=font_name)
         ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), prop={"family": font_name, "size": font_size_small})
-        ax.grid(alpha=0.1)
+        ax.grid(alpha=0.3)
         ax.set_title("Storage Temperatures", fontsize=font_size, fontname=font_name)
 
-        # --- WMZ Consumer ---
-        ax = axes[3]
-        ax.plot(
-            x, y1["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"], color="black", label="HEX1 sim."
-        )
-        ax.plot(
-            x,
-            y2["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"],
-            color="black",
-            linestyle="dotted",
-            label="HEX1 real",
-        )
-        ax.plot(
-            x, y1["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate"], color="gray", label="CMH sim."
-        )
-        ax.plot(
-            x,
-            y2["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate"],
-            color="gray",
-            linestyle="dotted",
-            label="CMH real",
-        )
-        ax.plot(x, y1["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"], color="silver", label="SH sim.")
-        ax.plot(
-            x,
-            y2["HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"],
-            color="silver",
-            linestyle="dotted",
-            label="SH real",
-        )
-        ax.set_ylabel("Heat Flow\n in kW", fontsize=font_size, fontname=font_name)
         ax.set_xticks(tick_positions)
-        ax.set_xticklabels(tick_labels, rotation=45, fontsize=font_size, fontname=font_name)
-        ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), prop={"family": font_name, "size": font_size_small})
-        ax.grid(alpha=0.1)
-        ax.set_title("Consumer Systems Thermal Loads", fontsize=font_size, fontname=font_name)
-        ax.set_xlabel("Time in hours", fontsize=font_size, fontname=font_name, labelpad=0.5)
+        ax.set_xticklabels(tick_labels, rotation=0, fontsize=font_size, fontname=font_name)
+        ax.set_xlabel("Time in hours", fontsize=font_size, fontname=font_name, labelpad=2)
 
         # --- Save Figure ---
         plt.tight_layout()
