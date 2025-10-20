@@ -18,7 +18,7 @@ def main() -> None:
     root_path = pathlib.Path(__file__).parent
 
     config_overwrite = get_experiment_config_from_live_experiment(
-        root_path=root_path, result_folder="eta_hnht_only_live_20250916"
+        root_path=root_path, result_folder="eta_hnht_only_live_20250929"
     )
 
     config_overwrite["environment_specific"]["fmu_parameters_path"] = (
@@ -32,7 +32,7 @@ def main() -> None:
         relpath_config="config/",
     )
 
-    experiment_1.play("eta_hnht_only_sim_20250916", "experiment_1")
+    experiment_1.play("eta_hnht_only_sim_20250929_identified", "experiment_1")
 
 
 if __name__ == "__main__":
