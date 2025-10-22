@@ -90,34 +90,14 @@ class EpisodeEvaluator:
 
         ### cost efficiency ###
 
-        stored_energy_buffer_storage = metrics.calc_stored_thermal_energy(
-            storage_volume=950,
-            start_temperatures=[
-                self.episode_df["HNHT.localState.fLowerTemperature"].iloc[0],
-                self.episode_df["HNHT.localState.fMidTemperature"].iloc[0],
-                self.episode_df["HNHT.localState.fUpperTemperature"].iloc[0],
-            ],
-            end_temperatures=[
-                self.episode_df["HNHT.localState.fLowerTemperature"].iloc[-1],
-                self.episode_df["HNHT.localState.fMidTemperature"].iloc[-1],
-                self.episode_df["HNHT.localState.fUpperTemperature"].iloc[-1],
-            ],
+        # thermal energy production
+        thermal_energy_production_total = (
+            (self.episode_df["HNHT.CHP1System.WMZ32x.sensorState.fHeatFlowRate"] * sampling_time_in_hours).sum()
+            + (self.episode_df["HNHT.CHP2System.WMZ32x.sensorState.fHeatFlowRate"] * sampling_time_in_hours).sum()
+            + (
+                self.episode_df["HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate"] * sampling_time_in_hours
+            ).sum()
         )
-        stored_energy_vsi_storage = metrics.calc_stored_thermal_energy(
-            storage_volume=7000,
-            start_temperatures=[
-                self.episode_df["HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature"].iloc[0],
-                self.episode_df["HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature"].iloc[0],
-                self.episode_df["HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature"].iloc[0],
-            ],
-            end_temperatures=[
-                self.episode_df["HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature"].iloc[-1],
-                self.episode_df["HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature"].iloc[-1],
-                self.episode_df["HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature"].iloc[-1],
-            ],
-        )
-
-        stored_energy_total = stored_energy_buffer_storage + stored_energy_vsi_storage
 
         # thermal energy provided to production and building
         thermal_load_total = (
@@ -134,15 +114,17 @@ class EpisodeEvaluator:
             ).sum()
         )
 
+        stored_energy_total = thermal_energy_production_total - thermal_load_total
+
         cote = metrics.costs_of_thermal_energy(
-            costs=total_costs, thermal_load=thermal_load_total, thermal_energy_stored=stored_energy_total
+            costs=total_costs, thermal_load=thermal_energy_production_total, thermal_energy_stored=0
         )
 
         # calculate energy production in relation to consumption
         if energy_consumption_sum == 0:
             energy_efficiency = -1
         else:
-            energy_efficiency = (thermal_load_total + stored_energy_total) / (energy_consumption_sum) * 100
+            energy_efficiency = (thermal_energy_production_total) / (energy_consumption_sum) * 100
 
         ### Temperature Requirements ###
 
@@ -191,6 +173,7 @@ class EpisodeEvaluator:
                 "energy_consumption_electrical": {"value": round(energy_consumption_electrical_sum, 2), "unit": "kWh"},
                 "energy_consumption_gas": {"value": round(energy_consumption_gas_sum, 2), "unit": "kWh"},
                 "energy_consumption_total": {"value": round(energy_consumption_sum, 2), "unit": "kWh"},
+                "energy_thermal_produced": {"value": round(thermal_energy_production_total, 2), "unit": "kWh"},
                 "energy_thermal_load": {"value": round(thermal_load_total, 2), "unit": "kWh"},
                 "energy_thermal_stored": {"value": round(stored_energy_total, 2), "unit": "kWh"},
                 "energy_efficiency": {"value": round(energy_efficiency, 2), "unit": "%"},
