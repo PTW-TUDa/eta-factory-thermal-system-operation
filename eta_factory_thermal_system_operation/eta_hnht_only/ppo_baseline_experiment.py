@@ -20,29 +20,62 @@ def main() -> None:
     #                #
     ##################
 
-    config_experiment_1_learn = {
+    config = {
         "settings": {
             "n_environments": 16,
             "n_episodes_learn": 1000,
             "n_episodes_play": 1,
             "episode_duration": SECONDS_PER_DAY * 7,  # 7 days,
-            "sampling_time": 60 * 5,  # 5 min
+            "sampling_time": 60 * 3,  # 5 min
             "plot_interval": 100,
+        },
+        "environment_specific":{
+            "scenario_time_begin": "2024-08-10 01:00",
+            "scenario_time_end": "2025-08-20 00:00",
         },
         "agent_specific": {
             "learning_rate": LinearSchedule(0.0002, 0.00002).value,
             "device": "cuda",  # "cuda" on systems with cuda installed
         },
     }
-
     experiment_1 = ETAx(
         root_path=root_path,
         config_name="eta_hnht_only_ppo",
-        config_overwrite=config_experiment_1_learn,
+        config_overwrite=config,
         relpath_config="config/",
     )
+    experiment_1.learn("EISKIG_agent_Baseline", "experiment_1")
 
-    experiment_1.learn("PPO_baseline_experiment", "experiment_1")
+    config_overwrite = config
+    config_overwrite["agent_specific"]["gamma"] = 0.995
+    experiment_1 = ETAx(
+        root_path=root_path,
+        config_name="eta_hnht_only_ppo",
+        config_overwrite=config_overwrite,
+        relpath_config="config/",
+    )
+    experiment_1.learn("EISKIG_agent_gamma_0_995", "experiment_1")
+
+    config_overwrite = config
+    config_overwrite["agent_specific"]["policy_kwargs"]["net_arch"] = [32, 32]
+    experiment_1 = ETAx(
+        root_path=root_path,
+        config_name="eta_hnht_only_ppo",
+        config_overwrite=config_overwrite,
+        relpath_config="config/",
+    )
+    experiment_1.learn("EISKIG_agent_netarch_32_32", "experiment_1")
+
+    config_overwrite = config
+    config_overwrite["agent_specific"]["gamma"] = 0.995
+    config_overwrite["agent_specific"]["policy_kwargs"]["net_arch"] = [32, 32]
+    experiment_1 = ETAx(
+        root_path=root_path,
+        config_name="eta_hnht_only_ppo",
+        config_overwrite=config_overwrite,
+        relpath_config="config/",
+    )
+    experiment_1.learn("EISKIG_agent_gamma_0_995_netarch_32_32", "experiment_1")
 
     ##################
     #                #
@@ -50,7 +83,9 @@ def main() -> None:
     #                #
     ##################
 
-    # experiment_1.play("PPO_baseline_experiment", "experiment_1")  # noqa: ERA001
+    #for evaluation, use full month September 2025
+
+    # experiment_1.play("EISKIG_Agent_Baseline", "experiment_1")  # noqa: ERA001
 
 
 if __name__ == "__main__":
