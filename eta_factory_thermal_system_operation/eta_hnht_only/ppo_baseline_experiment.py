@@ -29,7 +29,7 @@ def main() -> None:
             "sampling_time": 60 * 3,  # 5 min
             "plot_interval": 100,
         },
-        "environment_specific":{
+        "environment_specific": {
             "scenario_time_begin": "2024-08-10 01:00",
             "scenario_time_end": "2025-08-20 00:00",
         },
@@ -83,7 +83,7 @@ def main() -> None:
     #                #
     ##################
 
-    #for evaluation, use full month September 2025
+    # for evaluation, use full month September 2025
 
     # experiment_1.play("EISKIG_Agent_Baseline", "experiment_1")  # noqa: ERA001
 

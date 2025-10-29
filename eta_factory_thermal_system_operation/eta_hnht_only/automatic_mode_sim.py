@@ -17,16 +17,16 @@ def main() -> None:
         "settings": {
             "n_environments": 1,
             "n_episodes_play": 1,
-            "episode_duration": SECONDS_PER_DAY * 3,
-            "sampling_time": 60,  # 1 min
+            "episode_duration": SECONDS_PER_DAY * 28,
+            "sampling_time": 60 * 3,  # 3 min
             "plot_interval": 1,
         },
         "environment_specific": {
             "statevar_scenario": [
                 "eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables/StateVar_AutomaticMode.csv"
             ],
-            "scenario_time_begin": "2024-11-12 01:00",
-            "scenario_time_end": "2024-12-25 00:00",
+            "scenario_time_begin": "2024-09-01 00:00",
+            "scenario_time_end": "2025-09-30 23:00",
             "random_sampling": False,
         },
     }
@@ -38,7 +38,7 @@ def main() -> None:
         relpath_config="config/",
     )
 
-    experiment_1.play("eta_hnht_only_sim_automatic_mode", "experiment_1")
+    experiment_1.play("EISKIG_sim_automatic_mode_benchmark", "experiment_1")
 
 
 if __name__ == "__main__":
