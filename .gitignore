@@ -3,7 +3,7 @@
 
 # Ignore large scenario data files
 /eta_factory_thermal_system_operation/eta_hnht_only/data/*.csv
-/eta_factory_thermal_system_operation/eta_hnht_only/data/*.pdf
+/eta_factory_thermal_system_operation/eta_hnht_only/data/plots/*.pdf
 
 # Development environment
 .idea/
