@@ -25,7 +25,7 @@ def main() -> None:
             "statevar_scenario": [
                 "eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables/StateVar_AutomaticMode.csv"
             ],
-            "scenario_time_begin": "2024-09-01 00:00",
+            "scenario_time_begin": "2025-09-01 00:00",
             "scenario_time_end": "2025-09-30 23:00",
             "random_sampling": False,
         },
