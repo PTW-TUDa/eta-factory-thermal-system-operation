@@ -14,6 +14,12 @@ results_to_compare = {
     "ppo_gamma_0995": Path(
         "eta_factory_thermal_system_operation/eta_hnht_only/results/EISKIG_agent_gamma_0_995/experiment_1_play_000-01_episode_evaluation.json"
     ),
+    "ppo_high_switch_costs": Path(
+        "eta_factory_thermal_system_operation/eta_hnht_only/results/EISKIG_agent_higher_chp_switching_costs/experiment_1_play_000-01_episode_evaluation.json"
+    ),
+    "ppo_netarch_32_32": Path(
+        "eta_factory_thermal_system_operation/eta_hnht_only/results/EISKIG_agent_netarch_32_32/experiment_1_play_000-01_episode_evaluation.json"
+    ),
 }
 
 metric_to_compare = {
