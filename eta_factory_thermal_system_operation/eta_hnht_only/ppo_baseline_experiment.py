@@ -39,7 +39,7 @@ def main() -> None:
             "policy_kwargs": {"net_arch": [32, 32]},
         },
     }
-    experiment_3 = ETAx(
+    experiment_3 = ETAx(  # noqa: F841
         root_path=root_path,
         config_name="eta_hnht_only_ppo",
         config_overwrite=config,
@@ -48,7 +48,7 @@ def main() -> None:
 
     # experiment_1.learn("EISKIG_agent_Baseline", "experiment_1")  # noqa: ERA001
     # experiment_2.learn("EISKIG_agent_gamma_0_995", "experiment_1")  # noqa: ERA001
-    experiment_3.learn("EISKIG_agent_netarch_32_32", "experiment_1")
+    # experiment_3.learn("EISKIG_agent_netarch_32_32", "experiment_1")  # noqa: ERA001
     # experiment_4.learn("EISKIG_agent_gamma_0_995_netarch_32_32", "experiment_1")  # noqa: ERA001
     # experiment_5.learn("EISKIG_agent_higher_chp_switching_costs", "experiment_1")  # noqa: ERA001
 
@@ -66,7 +66,7 @@ def main() -> None:
             "n_episodes_learn": 1,
             "n_episodes_play": 1,
             "episode_duration": SECONDS_PER_DAY * 28,
-            "sampling_time": 60 * 3,  # 5 min
+            "sampling_time": 60 * 3,  # 3 min
             "plot_interval": 1,
         },
         "environment_specific": {
@@ -76,17 +76,17 @@ def main() -> None:
         },
         "agent_specific": {
             "learning_rate": LinearSchedule(0.0002, 0.00002).value,
-            "device": "cuda",  # "cuda" on systems with cuda installed
+            "policy_kwargs": {"net_arch": [32, 32]},
         },
     }
-    experiment_1 = ETAx(  # noqa: F841
+    experiment_1 = ETAx(
         root_path=root_path,
         config_name="eta_hnht_only_ppo",
         config_overwrite=evaluation_config,
         relpath_config="config/",
     )
 
-    # experiment_1.play("EISKIG_agent_baseline", "experiment_1_play")  # noqa: ERA001
+    experiment_1.play("EISKIG_agent_netarch_32_32", "experiment_1_play")
 
 
 if __name__ == "__main__":
