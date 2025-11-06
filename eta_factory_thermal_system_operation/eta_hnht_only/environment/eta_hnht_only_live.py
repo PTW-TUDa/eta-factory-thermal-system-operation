@@ -151,6 +151,12 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             space.
         """
 
+        if self.n_steps == 0:
+            self.additional_state = {}
+            self.additional_state.update(
+                {"eta_without_hnht_electric_power": 0, "s_price_electricity_00h": 0.1}
+            )  # dummy variable
+
         if self.n_steps > 0:
             self.episode_df = pd.DataFrame(self.state_log)
 
