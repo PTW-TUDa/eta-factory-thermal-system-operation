@@ -77,4 +77,4 @@ class DRLAgentActionSpace:
         else:
             raise ValueError(f"Invalid VSI action: {vsi}")
 
-        return [chp1, chp2, boiler, bsetstatuson, bloading]
+        return np.array([chp1, chp2, boiler, bsetstatuson, bloading])

@@ -130,7 +130,29 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self._actions_valid(action)
         mapped_action = self.action_space_instance.map_action(action)
 
-        observations, _reward, done, truncated, info = super().step(mapped_action)
+        # implement own step, as the self.step() from BaseEnvLive will fail for action space check due to mapping
+        self.n_steps += 1
+        self._create_new_state(self.additional_state)
+
+        # Preparation for the setting of the actions, store actions
+        node_in = {}
+        # Set actions in the opc ua server and read out the observations
+        for idx, name in enumerate(self.state_config.actions):
+            self.state[name] = mapped_action[idx]
+            node_in.update({str(self.state_config.map_ext_ids[name]): mapped_action[idx]})
+
+        # Update scenario data, do one time step in the live connector and store the results.
+        self.state.update(self.get_scenario_state())
+
+        results = self.live_connector.step(node_in)
+
+        self.state = {name: results[str(self.state_config.map_ext_ids[name])] for name in self.state_config.ext_outputs}
+        self.state.update(self.get_scenario_state())
+        self.state_log.append(self.state)
+
+        # Render the environment at each step
+        if self.render_mode is not None:
+            self.render()
 
         self.state["terminate_step"] = not StateConfig.within_abort_conditions(self.state_config, self.state)
 
@@ -139,10 +161,7 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.calc_additional_state_variables()
         reward = self.calc_reward()
 
-        # check if episode is over or not
-        done = done if not self.state["terminate_step"] else True
-
-        return observations, reward, done, truncated, info
+        return self._observations(), reward, self._done(), False, {}
 
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> np.ndarray:
         """Resets the state of the environment and returns an initial observation.
