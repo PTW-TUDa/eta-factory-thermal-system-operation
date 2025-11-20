@@ -20,12 +20,16 @@ results_to_compare = {
     "ppo_netarch_32_32": Path(
         "eta_factory_thermal_system_operation/eta_hnht_only/results/EISKIG_agent_netarch_32_32/experiment_1_play_000-01_episode_evaluation.json"
     ),
+    "ppo_extended_obs": Path(
+        "eta_factory_thermal_system_operation/eta_hnht_only/results/EISKIG_agent_extended_obs/experiment_1_play_000-01_episode_evaluation.json"
+    ),
 }
 
 metric_to_compare = {
     "energy_efficiency": "max",
     "costs_of_thermal_energy": "min",
     "rmse": "min",
+    "exceeded_temperature_limits_relative": "min",
     "chp_mean_runtime": "max",
 }
 
