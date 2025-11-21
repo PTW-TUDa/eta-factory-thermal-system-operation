@@ -13,7 +13,8 @@ model VSIStorageSystem
   ThermalSystemsControlLib.Components.LayeredStorage.LayeredHeatingStorage
                                                                   VSIStorage(
     V=7,
-    n_Seg=n_Seg,
+    n_Seg_per_Valve=n_Seg_per_Valve,
+    n_Valve=n_Valve,
     T_start_mid=T_start_mid,
     T_start_lower=T_start_lower,
     T_start_upper=T_start_upper)
@@ -85,6 +86,8 @@ model VSIStorageSystem
         extent={{-10,-10},{10,10}},
         rotation=180,
         origin={32,304})));
+  parameter Integer n_Valve=7 "Number of feeding valves";
+  parameter Integer n_Seg_per_Valve=3 "Number of volume segments per feeding valve";
 equation
   connect(PU305.port_a, port_a2) annotation (Line(points={{100,-100},{100,-100}}, color={0,127,255}));
   connect(port_a1,PU306. port_a) annotation (Line(points={{60,100},{80,100}}, color={0,127,255}));

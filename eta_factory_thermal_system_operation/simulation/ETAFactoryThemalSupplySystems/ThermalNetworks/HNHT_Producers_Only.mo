@@ -18,7 +18,7 @@ model HNHT_Producers_Only
                                                                               "Start value of active storage mid temperature" annotation (Dialog(group="Temperatures"));
   parameter Modelica.Units.SI.Temperature VSIStorageSystem_T_start_upper=VSIStorageSystem_T_start_upper
                                                                                 "Start value of active storage upper temperature" annotation (Dialog(group="Temperatures"));
-  parameter Integer VSIStorageSystem_n_Seg=7 "Number of volume segments VSI Storage" annotation (Dialog(group="Parameter Identification"));
+  parameter Integer VSIStorageSystem_n_Seg_per_Valve=3 "Number of volume segments VSI Storage" annotation (Dialog(group="Parameter Identification"));
   parameter Integer BufferStorage_n_Seg=11 "Number of volume segments Buffer Storage" annotation (Dialog(group="Parameter Identification"));
   parameter Modelica.Units.SI.Power CHP1System_P_el_nominal=6e3 "Nominal electrical power CHP1" annotation (Dialog(group="Parameter Identification"));
   parameter Modelica.Units.SI.Power CHP1System_P_gas_nominal=22.2e3 "Nominal gas consumption CHP1" annotation (Dialog(group="Parameter Identification"));
@@ -70,7 +70,8 @@ model HNHT_Producers_Only
     T_start_lower=VSIStorageSystem_T_start_lower,
     T_start_mid=VSIStorageSystem_T_start_mid,
     T_start_upper=VSIStorageSystem_T_start_upper,
-    n_Seg=VSIStorageSystem_n_Seg)                                        annotation (Placement(transformation(extent={{20,74},{40,54}})));
+    n_Valve=7,
+    n_Seg_per_Valve=VSIStorageSystem_n_Seg_per_Valve)                    annotation (Placement(transformation(extent={{20,74},{40,54}})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe(
     use_HeatLoss=false,
     length=7.95,
