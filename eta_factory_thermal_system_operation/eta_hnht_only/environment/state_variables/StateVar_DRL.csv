@@ -36,8 +36,11 @@ HNHT.CondensingBoilerSystem.controlState.bStatusOn;;True;HNHT.CondensingBoilerSy
 HNHT.VSIStorageSystem.controlState.bStatusOn;;True;HNHT.VSIStorageSystem.controlState.bStatusOn;;True;;;;;;;
 HNHT.VSIStorageSystem.localState.bLoading;;True;HNHT.VSIStorageSystem.selectLocalControlModeBoolean.bLoading;;True;;;;;;;
 HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate;;;HNHT.CHP1System.WMZ32x.sensorState.fVolumeFlowRate;;True;;;;;;;
+HNHT.CHP1System.WMZ32x.sensorState.fHeatFlowRate;;;HNHT.CHP1System.WMZ32x.sensorState.fHeatFlowRate;;True;;;;;;;
 HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate;;;HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate;;True;;;;;;;
+HNHT.CHP2System.WMZ32x.sensorState.fHeatFlowRate;;;HNHT.CHP2System.WMZ32x.sensorState.fHeatFlowRate;;True;;;;;;;
 HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate;;;HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate;;True;;;;;;;
+HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate;;;HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate;;True;;;;;;;
 HNHT.BufferStorage.WMZx01.sensorState.fVolumeFlowRate;;;HNHT.BufferStorage.WMZx01.sensorState.fVolumeFlowRate;;True;;;;;;;
 HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate;;;HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate;;True;;;;;;;
 HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate;;;HNHT.CentralMachineHeatingSystem.WMZxxx.sensorState.fVolumeFlowRate;;True;;;;;;;

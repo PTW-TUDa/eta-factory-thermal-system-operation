@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -1131,4 +1132,109 @@ class Plotter:
         # --- Save Figure ---
         plt.tight_layout()
         plt.savefig(Path(self.path_results) / save_name, bbox_inches="tight", pad_inches=0.02)
+        plt.close(fig)
+
+
+class ComparisonPlotter:
+    def __init__(self, path_results: Path):
+        self.path_results = path_results
+
+    def render_bar_plot(self, results_to_compare: dict, metric_to_compare: dict, save_name: Path):
+        """
+        results_to_compare: dict with names as keys and paths to the results json as values
+        metric_to_compare: dict with metric names as keys and "min" or "max" as values
+        """
+
+        # Load all results
+        all_results = {}
+        for name, path in results_to_compare.items():
+            with Path.open(path, "r") as f:
+                all_results[name] = json.load(f)
+
+        # Create color mapping for each result
+        colors = plt.cm.tab10(np.linspace(0, 1, len(all_results)))
+        color_map = {name: colors[i] for i, name in enumerate(all_results.keys())}
+
+        # Determine number of subplots
+        n_metrics = len(metric_to_compare)
+        n_cols = min(2, n_metrics)
+        n_rows = int(np.ceil(n_metrics / n_cols))
+
+        # Create figure
+        fig, axes = plt.subplots(n_rows, n_cols, figsize=(7 * n_cols, 5 * n_rows))
+        if n_metrics == 1:
+            axes = np.array([axes])
+        axes = axes.flatten()
+
+        # Iterate through all metrics
+        for idx, (metric_key, target) in enumerate(metric_to_compare.items()):
+            ax = axes[idx]
+
+            # Collect values for this metric from all results
+            values = {}
+            unit = None
+
+            # Find the metric in the nested structure
+            for name, result_data in all_results.items():
+                found = False
+                for _, metrics in result_data.items():
+                    if metric_key in metrics:
+                        values[name] = metrics[metric_key]["value"]
+                        if unit is None:
+                            unit = metrics[metric_key]["unit"]
+                        found = True
+                        break
+                if not found:
+                    values[name] = None
+
+            # Filter None values for determining the best value
+            valid_values = {k: v for k, v in values.items() if v is not None}
+
+            if not valid_values:
+                ax.text(0.5, 0.5, f"No data for {metric_key}", ha="center", va="center", transform=ax.transAxes)
+                continue
+
+            # Determine best value
+            best_value = min(valid_values.values()) if target.lower() == "min" else max(valid_values.values())
+
+            conventional_value = values.get("conventional")
+
+            # Mark best value with dashed line
+            ax.axhline(
+                y=best_value,
+                color="green",
+                linestyle="--",
+                linewidth=1,
+            )
+            ax.axhline(y=conventional_value, color="gray", linestyle="--", linewidth=1)
+
+            # Create bar plot
+            names = list(values.keys())
+            vals = [values[name] if values[name] is not None else 0 for name in names]
+            bar_colors = [color_map[name] for name in names]
+
+            x_pos = np.arange(len(names))
+            bars = ax.bar(x_pos, vals, color=bar_colors, alpha=0.8, edgecolor="black", linewidth=1.5)
+
+            # Formatting
+            ax.set_ylabel(unit, fontsize=11)
+            ax.set_title(f"{metric_key}", fontsize=12, fontweight="bold", pad=10)
+            ax.set_xticks(x_pos)
+            ax.set_xticklabels(names, rotation=45, ha="right")
+            ax.grid(axis="y", alpha=0.3, linestyle="--")
+
+            # Add values above bars
+            for i, (bar, val) in enumerate(zip(bars, vals, strict=True)):
+                if values[names[i]] is not None:
+                    height = bar.get_height()
+                    ax.text(
+                        bar.get_x() + bar.get_width() / 2.0, height, f"{val:.2f}", ha="center", va="bottom", fontsize=9
+                    )
+
+        # Remove unused subplots
+        for idx in range(n_metrics, len(axes)):
+            fig.delaxes(axes[idx])
+
+        plt.tight_layout()
+        plt.savefig(Path(self.path_results) / save_name, dpi=300, bbox_inches="tight")
         plt.close(fig)

@@ -1,0 +1,63 @@
+{
+    "setup": {
+        "environment_import": "environment.eta_hnht_only_live.HeatingNetworkHighTemperatureLive",
+        "agent_import": "stable_baselines3.ppo.ppo.PPO",
+        "vectorizer_import": "stable_baselines3.common.vec_env.SubprocVecEnv",
+        "policy_import": "stable_baselines3.ppo.MlpPolicy",
+        "tensorboard_log": true,
+        "monitor_wrapper": true,
+        "norm_wrapper_obs": true,
+        "norm_wrapper_reward": true
+    },
+    "paths": {
+        "relpath_results": "results/"
+    },
+    "settings": {
+        "sampling_time": 180,
+        "save_model_every_x_episodes": 1,
+        "episode_duration": 300,
+        "n_episodes_learn": 10000,
+        "n_episodes_play": 1,
+        "n_environments": 1,
+        "plot_interval": 1,
+        "verbose": 2,
+        "seed": 123
+    },
+    "environment_specific": {
+        "action_space_class":"DRLAgentActionSpace",
+        "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables/LiveStateVar_DRL.csv"],
+        "rel_path_live_connect_config":"live_config/",
+        "live_connect_config_names": ["glt_hnht_only_drl.json"],
+        "scenario_files":[],
+        "scenario_time_begin": "2025-02-19 15:38",
+        "scenario_time_end": "2025-02-19 15:40",
+        "bheatingmodeactivated":true,
+        "vol_flow_corr_factor":1.453,
+        "reward_settings":{
+            "chp1_switching_costs": 0.4,
+            "chp2_switching_costs": 0.4,
+            "CondensingBoiler_switching_costs":0.1,
+            "vsi_storage_switching_costs":0.1,
+            "chp1_maintenance_costs": 0.41,
+            "chp2_maintenance_costs": 0.41,
+            "termination_costs": 0,
+            "temperature_costs":0.01
+        }
+    },
+    "agent_specific": {
+        "gamma": 0.99,
+        "n_steps": 256,
+        "ent_coef": 0.01,
+        "learning_rate": 0.00020,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "gae_lambda": 0.95,
+        "batch_size": 256,
+        "n_epochs": 4,
+        "clip_range": 0.2,
+        "verbose": 1,
+        "policy_kwargs": {
+            "net_arch": [500, 400, 300]
+        }
+    }
+}
