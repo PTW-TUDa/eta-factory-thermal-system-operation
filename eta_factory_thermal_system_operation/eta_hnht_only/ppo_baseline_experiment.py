@@ -32,11 +32,14 @@ def main() -> None:
         "environment_specific": {
             "scenario_time_begin": "2024-08-10 01:00",
             "scenario_time_end": "2025-08-20 00:00",
+            "statevar_scenario": [
+                "eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables/StateVar_DRL_extended.csv"
+            ],
             "reward_settings": {
-                "chp1_switching_costs": 2,
-                "chp2_switching_costs": 2,
-                "CondensingBoiler_switching_costs": 0,
-                "vsi_storage_switching_costs": 0,
+                "chp1_switching_costs": 1.2,
+                "chp2_switching_costs": 1.2,
+                "CondensingBoiler_switching_costs": 0.1,
+                "vsi_storage_switching_costs": 0.1,
                 "chp1_maintenance_costs": 0.41,
                 "chp2_maintenance_costs": 0.41,
                 "termination_costs": 200,
@@ -48,7 +51,7 @@ def main() -> None:
             "device": "cuda",  # "cuda" on systems with cuda installed
         },
     }
-    experiment_6 = ETAx(
+    experiment_7 = ETAx(
         root_path=root_path,
         config_name="eta_hnht_only_ppo",
         config_overwrite=config,
@@ -61,7 +64,8 @@ def main() -> None:
     # experiment_4.learn("EISKIG_agent_gamma_0_995_netarch_32_32", "experiment_1")  # noqa: ERA001
     # experiment_5.learn("EISKIG_agent_higher_chp_switching_costs", "experiment_1")  # noqa: ERA001
     # experiment_5.learn("EISKIG_agent_extended_obs", "experiment_1")  # noqa: ERA001
-    experiment_6.learn("EISKIG_agent_only_chp_switching_costs", "experiment_1")
+    # experiment_6.learn("EISKIG_agent_only_chp_switching_costs", "experiment_1")  # noqa: ERA001
+    experiment_7.learn("EISKIG_agent_higher_chp_switching_costs_witch_extended_obs", "experiment_1")
 
     ##################
     #                #
@@ -95,7 +99,7 @@ def main() -> None:
         relpath_config="config/",
     )
 
-    # experiment_1.play("EISKIG_agent_testing", "experiment_1_play")  # noqa: ERA001
+    # experiment_1.play("EISKIG_agent_only_chp_switching_costs", "experiment_1_play")  # noqa: ERA001
 
 
 if __name__ == "__main__":
