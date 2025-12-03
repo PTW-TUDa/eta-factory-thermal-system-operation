@@ -10,6 +10,7 @@ model CondensingBoilerSystem
     redeclare ETAFactoryThemalSupplySystems.Records.CondensingBoiler deviceData(P_gas_nominal=CondensingBoilerSystem_P_gas_nominal, P_gas_calibration_factor=CondensingBoilerSystem_P_gas_calibration_factor))
                                                                                  annotation (Placement(transformation(extent={{60,-8},{80,12}})));
   ThermalSystemsControlLib.Components.Valves.ThreeWayValve RV331(
+    redeclare package Medium = Medium,
     k=5,
     yMin=0.5,
     redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData(dp_nominal=10000, m_flow_nominal=0.5))
@@ -29,7 +30,7 @@ model CondensingBoilerSystem
   Modelica.Blocks.Sources.IntegerExpression integerExpression1(y=0) annotation (Placement(transformation(extent={{-20,-80},{0,-60}})));
   Modelica.Fluid.Sensors.Temperature temperature1(redeclare package Medium = Medium) annotation (Placement(transformation(extent={{100,-20},{80,0}})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe2(
-    use_PressureLoss=true,
+    use_PressureLoss=use_PressureLoss,
     length=4.6,
     diameter=0.015,
     n_Bending=7) annotation (Placement(transformation(
@@ -37,7 +38,7 @@ model CondensingBoilerSystem
         rotation=180,
         origin={110,30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe1(
-    use_PressureLoss=true,
+    use_PressureLoss=use_PressureLoss,
     length=5,
     diameter=0.015,
     n_Bending=5)  annotation (Placement(transformation(
@@ -49,6 +50,7 @@ model CondensingBoilerSystem
   parameter Modelica.Units.SI.Power CondensingBoilerSystem_P_gas_nominal=26e3 "nominal gas consumption";
   parameter Real CondensingBoilerSystem_P_gas_calibration_factor=1 "calibration factor for gas consumption";
   Modelica.Blocks.MathBoolean.OnDelay onDelay(delayTime=120) annotation (Placement(transformation(extent={{52,136},{32,156}})));
+  parameter Boolean use_PressureLoss=true "= true to consider pressure loss";
 equation
   connect(CondensingBoiler.port_a, RV331.port_b) annotation (Line(points={{80,-8},{80,-20}}, color={0,127,255}));
   connect(SV331.port_a, port_a) annotation (Line(points={{80,-100},{100,-100}}, color={0,127,255}));

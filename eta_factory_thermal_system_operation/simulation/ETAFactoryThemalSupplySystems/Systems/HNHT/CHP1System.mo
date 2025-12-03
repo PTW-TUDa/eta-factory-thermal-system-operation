@@ -13,6 +13,7 @@ model CHP1System
       P_gas_calibration_factor=CHP1System_P_gas_calibration_factor,
       dp_nominal=CHP1System_dp_nominal))                             annotation (Placement(transformation(extent={{60,-8},{80,12}})));
   ThermalSystemsControlLib.Components.Valves.ThreeWayValve RV32x(
+    redeclare package Medium = Medium,
     k=5,
     yMin=0.5,
     redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData) annotation (Placement(transformation(extent={{60,-40},{80,-20}})));
@@ -33,6 +34,7 @@ model CHP1System
   Modelica.Blocks.Sources.RealExpression realExpression1(y=20) annotation (Placement(transformation(extent={{-80,-60},{-60,-40}})));
   Modelica.Blocks.Math.Add add(k2=-1) annotation (Placement(transformation(extent={{-20,-40},{0,-20}})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe2(
+    use_PressureLoss=use_PressureLoss,
     length=0.55,
     diameter=0.025,
     n_Bending=1) annotation (Placement(transformation(
@@ -40,6 +42,7 @@ model CHP1System
         rotation=180,
         origin={110,30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe1(
+    use_PressureLoss=use_PressureLoss,
     length=30,
     diameter=0.015,
     n_Bending=0) annotation (Placement(transformation(
@@ -58,6 +61,7 @@ model CHP1System
         extent={{-10,-10},{10,10}},
         rotation=180,
         origin={40,158})));
+  parameter Boolean use_PressureLoss=true "= true to consider pressure loss";
 equation
   connect(CHP.port_a, RV32x.port_b) annotation (Line(points={{80,-8},{80,-20}}, color={0,127,255}));
   connect(SV32x.port_a, port_a) annotation (Line(points={{80,-100},{100,-100}}, color={0,127,255}));

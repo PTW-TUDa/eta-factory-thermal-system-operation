@@ -22,8 +22,9 @@ model ETAFactory_HeatingSystems_HNHT_Producers_Only "Model of HNHT_only but with
     VSIStorageSystem_dp_nominal=VSIStorageSystem_dp_nominal,
     CHP1System_P_gas_calibration_factor=CHP1System_P_gas_calibration_factor,
     CHP2System_P_gas_calibration_factor=CHP2System_P_gas_calibration_factor,
-    CondensingBoilerSystem_P_gas_calibration_factor=CondensingBoilerSystem_P_gas_calibration_factor)
-                                                               annotation (Placement(transformation(extent={{-20,0},{0,20}})));
+    CondensingBoilerSystem_P_gas_calibration_factor=CondensingBoilerSystem_P_gas_calibration_factor,
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss)                         annotation (Placement(transformation(extent={{-20,0},{0,20}})));
   ETAFactoryThemalSupplySystems.ThermalNetworks.Ambient Ambient annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=270,
@@ -82,6 +83,8 @@ model ETAFactory_HeatingSystems_HNHT_Producers_Only "Model of HNHT_only but with
   parameter Real CHP1System_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
   parameter Real CHP2System_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
   parameter Real CondensingBoilerSystem_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
+  replaceable package Medium = Modelica.Media.Water.ConstantPropertyLiquidWater annotation (choicesAllMatching=true);
+  parameter Boolean use_PressureLoss=true "= true to consider pressure loss";
 equation
   connect(Ambient.ambientState, HNHT.ambientState) annotation (Line(points={{-10,-19},{-10,-1},{-10,-1}}, color={0,0,0}));
   connect(HNHT.controlAutomatic, Strategy.hnhtControl) annotation (Line(points={{-15,21},{-15,30.5},{-15,30.5},{-15,39}}, color={0,0,0}));

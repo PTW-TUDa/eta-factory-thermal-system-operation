@@ -12,6 +12,7 @@ model VSIStorageSystem
 
   ThermalSystemsControlLib.Components.LayeredStorage.LayeredHeatingStorage
                                                                   VSIStorage(
+    redeclare package Medium = Medium1,
     V=7,
     n_Seg=n_Seg,
     T_start_mid=T_start_mid,
@@ -23,14 +24,17 @@ model VSIStorageSystem
         extent={{10,-10},{-10,10}},
         rotation=180,
         origin={70,90})));
-  ThermalSystemsControlLib.Components.Valves.ThreeWayValve SV305(redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData(m_flow_nominal=3, riseTime=60))
+  ThermalSystemsControlLib.Components.Valves.ThreeWayValve SV305(redeclare package Medium = Medium1,
+                                                                 redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData(m_flow_nominal=3, riseTime=60))
                   annotation (Placement(transformation(extent={{80,-70},{100,-50}})));
   ThermalSystemsControlLib.Components.Pumps.Pump PU305(pumpType=11) annotation (Placement(transformation(extent={{80,-100},{100,-80}})));
-  ThermalSystemsControlLib.Components.Valves.ThreeWayValve SV306(redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData(
+  ThermalSystemsControlLib.Components.Valves.ThreeWayValve SV306(redeclare package Medium = Medium1,
+                                                                 redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData(
       dp_nominal(displayUnit="bar"),
       m_flow_nominal=3,
       riseTime=60))                                                                                                             annotation (Placement(transformation(extent={{80,70},{100,50}})));
   ThermalSystemsControlLib.Components.Valves.TwoWayValve SV307(
+    redeclare package Medium = Medium1,
     k=5,
     yMin=0.25,
     redeclare ETAFactoryThemalSupplySystems.Records.RV deviceData(m_flow_nominal=3, riseTime=60))                                    annotation (Placement(transformation(extent={{80,-36},{100,-16}})));
@@ -49,6 +53,8 @@ model VSIStorageSystem
         rotation=180,
         origin={30,150})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe2(
+    redeclare package Medium = Medium1,
+    use_PressureLoss=use_PressureLoss,
     length=2,
     diameter=0.05,
     n_Bending=2)  annotation (Placement(transformation(
@@ -85,6 +91,7 @@ model VSIStorageSystem
         extent={{-10,-10},{10,10}},
         rotation=180,
         origin={32,304})));
+  parameter Boolean use_PressureLoss=true "= true to consider pressure loss";
 equation
   connect(PU305.port_a, port_a2) annotation (Line(points={{100,-100},{100,-100}}, color={0,127,255}));
   connect(port_a1,PU306. port_a) annotation (Line(points={{60,100},{80,100}}, color={0,127,255}));

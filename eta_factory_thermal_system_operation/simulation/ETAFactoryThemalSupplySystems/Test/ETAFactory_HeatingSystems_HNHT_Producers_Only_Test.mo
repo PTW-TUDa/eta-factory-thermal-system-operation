@@ -23,7 +23,9 @@ model ETAFactory_HeatingSystems_HNHT_Producers_Only_Test
     CondensingBoilerSystem_dp_nominal(displayUnit="bar"),
     VSIStorageSystem_dp_nominal(displayUnit="bar") = 50000,
     VSIStorageSystem_n_Seg=14,
-    BufferStorage_n_Seg=7)                                                                    annotation (Placement(transformation(
+    BufferStorage_n_Seg=7,
+    redeclare package Medium = ThermalSystemsControlLib.BaseClasses.Media.Water,
+    use_PressureLoss=true)                                                                    annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=270,
         origin={70,8})));
