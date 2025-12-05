@@ -21,9 +21,7 @@ model ETAFactory_HeatingSystems_HNHT_Producers_Only_Test
     BufferStorage_T_start_mid=328.15,
     BufferStorage_T_start_upper=333.15,
     CondensingBoilerSystem_dp_nominal(displayUnit="bar"),
-    VSIStorageSystem_dp_nominal(displayUnit="bar") = 50000,
-    VSIStorageSystem_n_Seg_per_Valve=3,
-    BufferStorage_n_Seg=7)                                                                    annotation (Placement(transformation(
+    VSIStorageSystem_dp_nominal(displayUnit="bar") = 50000)                                   annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=270,
         origin={70,8})));

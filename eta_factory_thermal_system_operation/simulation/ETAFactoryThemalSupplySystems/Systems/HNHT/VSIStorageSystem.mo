@@ -62,7 +62,6 @@ model VSIStorageSystem
         extent={{-10,-10},{10,10}},
         rotation=180,
         origin={34,224})));
-  parameter Integer n_Seg=7 "Number of volume segments";
   Modelica.Blocks.Interfaces.RealInput fTemperatureBufferStorageSetPoint annotation (Placement(transformation(extent={{-140,-120},{-100,-80}})));
   Modelica.Blocks.Interfaces.RealInput fTemperatureBufferStorage annotation (Placement(transformation(extent={{-140,-160},{-100,-120}})));
   Modelica.Blocks.Sources.IntegerExpression ControlMode1(y=1) annotation (Placement(transformation(extent={{-66,-44},{-46,-24}})));

@@ -75,7 +75,7 @@ model ETAFactory_HeatingSystems_HNHT_Producers_Only "Model of HNHT_only but with
   parameter Modelica.Units.SI.Power CondensingBoilerSystem_P_gas_nominal=26e3 "Nominal gas consumption Condensing Boiler" annotation (Dialog(group="Parameter Identification"));
   parameter Modelica.Units.SI.PressureDifference CondensingBoilerSystem_dp_nominal=50000 "Nominal pressure drop Condensing Boiler" annotation (Dialog(group="Parameter Identification"));
   parameter Modelica.Units.SI.PressureDifference VSIStorageSystem_dp_nominal=20000 "Nominal pressure drop VSIStorage" annotation (Dialog(group="Parameter Identification"));
-  parameter Integer VSIStorageSystem_n_Seg_per_Valve=6
+  parameter Integer VSIStorageSystem_n_Seg_per_Valve=3
                                              "Number of volume segments VSI Storage" annotation (Dialog(group="Constants"));
   parameter Integer BufferStorage_n_Seg=9 "Number of volume segments Buffer Storage" annotation (Dialog(group="Constants"));
 
