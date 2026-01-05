@@ -83,7 +83,8 @@ model ETAFactory_HeatingSystems_HNHT_Producers_Only "Model of HNHT_only but with
   parameter Real CHP1System_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
   parameter Real CHP2System_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
   parameter Real CondensingBoilerSystem_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
-  replaceable package Medium = Modelica.Media.Water.ConstantPropertyLiquidWater annotation (choicesAllMatching=true);
+  replaceable package Medium = ThermalSystemsControlLib.BaseClasses.Media.Water constrainedby Modelica.Media.Water.ConstantPropertyLiquidWater
+                                                                                annotation (choicesAllMatching=true);
   parameter Boolean use_PressureLoss=true "= true to consider pressure loss";
 equation
   connect(Ambient.ambientState, HNHT.ambientState) annotation (Line(points={{-10,-19},{-10,-1},{-10,-1}}, color={0,0,0}));
