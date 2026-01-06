@@ -59,5 +59,5 @@ equation
   annotation (experiment(
       StopTime=86400,
       __Dymola_NumberOfIntervals=5000,
-      __Dymola_Algorithm="Dassl"));
+      __Dymola_Algorithm="Dassl"), __Dymola_experimentFlags(Advanced(IncludeFunctionContext=true, SetPrintEvent=true)));
 end ETAFactory_HeatingSystems_HNHT_Producers_Only_Test;
