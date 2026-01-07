@@ -9,7 +9,7 @@ model ETAFactory_HeatingSystems_HNHT_Producers_Only "Model of HNHT_only but with
     VSIStorageSystem_T_start_lower=VSIStorageSystem_T_start_lower,
     VSIStorageSystem_T_start_mid=VSIStorageSystem_T_start_mid,
     VSIStorageSystem_T_start_upper=VSIStorageSystem_T_start_upper,
-    VSIStorageSystem_n_Seg=VSIStorageSystem_n_Seg,
+    VSIStorageSystem_n_Seg_per_Valve=VSIStorageSystem_n_Seg_per_Valve,
     BufferStorage_n_Seg=BufferStorage_n_Seg,
     CHP1System_P_el_nominal=CHP1System_P_el_nominal,
     CHP1System_P_gas_nominal=CHP1System_P_gas_nominal,
@@ -75,7 +75,7 @@ model ETAFactory_HeatingSystems_HNHT_Producers_Only "Model of HNHT_only but with
   parameter Modelica.Units.SI.Power CondensingBoilerSystem_P_gas_nominal=26e3 "Nominal gas consumption Condensing Boiler" annotation (Dialog(group="Parameter Identification"));
   parameter Modelica.Units.SI.PressureDifference CondensingBoilerSystem_dp_nominal=50000 "Nominal pressure drop Condensing Boiler" annotation (Dialog(group="Parameter Identification"));
   parameter Modelica.Units.SI.PressureDifference VSIStorageSystem_dp_nominal=20000 "Nominal pressure drop VSIStorage" annotation (Dialog(group="Parameter Identification"));
-  parameter Integer VSIStorageSystem_n_Seg=14
+  parameter Integer VSIStorageSystem_n_Seg_per_Valve=3
                                              "Number of volume segments VSI Storage" annotation (Dialog(group="Constants"));
   parameter Integer BufferStorage_n_Seg=9 "Number of volume segments Buffer Storage" annotation (Dialog(group="Constants"));
 

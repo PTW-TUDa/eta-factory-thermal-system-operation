@@ -21,9 +21,7 @@ model ETAFactory_HeatingSystems_HNHT_Producers_Only_Test
     BufferStorage_T_start_mid=328.15,
     BufferStorage_T_start_upper=333.15,
     CondensingBoilerSystem_dp_nominal(displayUnit="bar"),
-    VSIStorageSystem_dp_nominal(displayUnit="bar") = 50000,
-    VSIStorageSystem_n_Seg=14,
-    BufferStorage_n_Seg=7)                                                                    annotation (Placement(transformation(
+    VSIStorageSystem_dp_nominal(displayUnit="bar") = 50000)                                   annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=270,
         origin={70,8})));
@@ -57,5 +55,6 @@ equation
   annotation (experiment(
       StopTime=86400,
       __Dymola_NumberOfIntervals=5000,
-      __Dymola_Algorithm="Dassl"));
+      Tolerance=1e-05,
+      __Dymola_Algorithm="Cvode"));
 end ETAFactory_HeatingSystems_HNHT_Producers_Only_Test;
