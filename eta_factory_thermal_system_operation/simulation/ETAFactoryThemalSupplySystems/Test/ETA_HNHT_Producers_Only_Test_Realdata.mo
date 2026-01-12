@@ -1,7 +1,7 @@
 within ETAFactoryThemalSupplySystems.Test;
-model HNHT_Producers_Only_Test_Realdata
+model ETA_HNHT_Producers_Only_Test_Realdata
   extends ThermalSystemsControlLib.BaseClasses.Icons.Test_Icon;
-  ETAFactory_HeatingSystems_HNHT_Producers_Only eTAFactory_HeatingSystems_HNHT_Producers_Only(
+  ETA_HNHT_Producers_Only eTAFactory_HeatingSystems_HNHT_Producers_Only(
     T_start=313.15,
     BufferStorage_T_start_lower=323.15,
     BufferStorage_T_start_mid=328.15,
@@ -11,7 +11,7 @@ model HNHT_Producers_Only_Test_Realdata
     VSIStorageSystem_n_Seg=14,
     BufferStorage_n_Seg=7,
     redeclare package Medium = ThermalSystemsControlLib.BaseClasses.Media.Water,
-    use_PressureLoss=true)                                                                    annotation (Placement(transformation(
+    use_PressureLoss=true) annotation (Placement(transformation(
         extent={{-25,-25},{25,25}},
         rotation=270,
         origin={55,5})));
@@ -159,4 +159,4 @@ equation
           textString="01.09.2025 00:00 -
 01.09.2025 23:59",
           horizontalAlignment=TextAlignment.Left)}));
-end HNHT_Producers_Only_Test_Realdata;
+end ETA_HNHT_Producers_Only_Test_Realdata;

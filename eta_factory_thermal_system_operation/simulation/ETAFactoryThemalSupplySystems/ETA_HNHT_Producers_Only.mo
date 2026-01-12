@@ -1,5 +1,5 @@
 within ETAFactoryThemalSupplySystems;
-model ETAFactory_HeatingSystems_HNHT_Producers_Only "Model of HNHT_only but with simplified consumer models"
+model ETA_HNHT_Producers_Only "Model of HNHT_only but with simplified consumer models"
   extends ThermalSystemsControlLib.BaseClasses.Icons.Applications_Icon;
   ThermalNetworks.HNHT_Producers_Only                     HNHT(
     T_start=T_start,
@@ -128,4 +128,4 @@ equation
 <li>Constants: Parameters can not be changed after compiling and therefore not available for parameter identification.</li>
 </ul>
 </html>"));
-end ETAFactory_HeatingSystems_HNHT_Producers_Only;
+end ETA_HNHT_Producers_Only;
