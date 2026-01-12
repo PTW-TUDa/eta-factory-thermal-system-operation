@@ -141,22 +141,20 @@ equation
       StopTime=86400,
       __Dymola_NumberOfIntervals=5000,
       __Dymola_Algorithm="Dassl"), __Dymola_experimentFlags(Advanced(IncludeFunctionContext=true, SetPrintEvent=true)),
-    Diagram(graphics={Text(
-          extent={{-224,140},{-70,48}},
-          textColor={28,108,200},
-          textString="\"bproductionmodeactivated\",
-\"bheatingmodeactivated\",
-\"t_amb\",
-\"static_heating_volume_flow\",
-\"static_heating_thermal_load\",
-\"central_machine_heating_volume_flow\",
-\"central_machine_heating_thermal_load\",
-\"hex1_volume_flow_hnht\",
-\"hex1_thermal_load\"",
-          horizontalAlignment=TextAlignment.Left), Text(
-          extent={{-222,34},{-150,6}},
-          textColor={28,108,200},
-          textString="01.09.2025 00:00 -
-01.09.2025 23:59",
-          horizontalAlignment=TextAlignment.Left)}));
+    Documentation(info="<html>
+<p>The real data stored in the TimeTable covers 24 hours and was recorded on 01.09.2025, 00:00 - 23:59.</p>
+<p>The TimeTable columns are as follows:</p>
+<ol>
+<li>Index with temporal solution of 60 s</li>
+<li>&quot;bProductionModeActivated&quot;</li>
+<li>&quot;bHeatingModeActivated&quot;</li>
+<li>&quot;T_ambient&quot;</li>
+<li>&quot;Static Heating Volume Flow&quot;</li>
+<li>&quot;Static Heating Thermal Load/Heat Flow&quot;</li>
+<li>&quot;Central Machine Heating Volume Flow&quot;</li>
+<li>&quot;Central Machine Heating Thermal Load/Heat Flow&quot;</li>
+<li>&quot;Hex1 Volume Flow HNHT&quot;</li>
+<li>&quot;Hex1 Thermal Load/Heat Flow&quot;</li>
+</ol>
+</html>"));
 end ETA_HNHT_Producers_Only_Test_Realdata;
