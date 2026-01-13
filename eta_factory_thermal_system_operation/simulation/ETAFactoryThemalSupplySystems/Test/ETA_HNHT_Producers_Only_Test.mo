@@ -1,5 +1,5 @@
 within ETAFactoryThemalSupplySystems.Test;
-model ETAFactory_HeatingSystems_HNHT_Producers_Only_Test
+model ETA_HNHT_Producers_Only_Test
   extends ThermalSystemsControlLib.BaseClasses.Icons.Test_Icon;
   Modelica.Blocks.Sources.Sine ambient_temperature(
     amplitude=15,
@@ -15,13 +15,17 @@ model ETAFactory_HeatingSystems_HNHT_Producers_Only_Test
     width=20,
     period(displayUnit="h") = 43200,
     startTime(displayUnit="h") = 900)                                                                 annotation (Placement(transformation(extent={{-72,-98},{-52,-78}})));
-  ETAFactory_HeatingSystems_HNHT_Producers_Only eTAFactory_HeatingSystems_HNHT_Producers_Only(
+  ETA_HNHT_Producers_Only eTAFactory_HeatingSystems_HNHT_Producers_Only(
     T_start=313.15,
     BufferStorage_T_start_lower=323.15,
     BufferStorage_T_start_mid=328.15,
     BufferStorage_T_start_upper=333.15,
     CondensingBoilerSystem_dp_nominal(displayUnit="bar"),
-    VSIStorageSystem_dp_nominal(displayUnit="bar") = 50000)                                   annotation (Placement(transformation(
+    VSIStorageSystem_dp_nominal(displayUnit="bar") = 50000,
+    VSIStorageSystem_n_Seg=14,
+    BufferStorage_n_Seg=7,
+    redeclare package Medium = ThermalSystemsControlLib.BaseClasses.Media.Water,
+    use_PressureLoss=true) annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=270,
         origin={70,8})));
@@ -55,6 +59,5 @@ equation
   annotation (experiment(
       StopTime=86400,
       __Dymola_NumberOfIntervals=5000,
-      Tolerance=1e-05,
-      __Dymola_Algorithm="Cvode"));
+      __Dymola_Algorithm="Dassl"));
 end ETAFactory_HeatingSystems_HNHT_Producers_Only_Test;

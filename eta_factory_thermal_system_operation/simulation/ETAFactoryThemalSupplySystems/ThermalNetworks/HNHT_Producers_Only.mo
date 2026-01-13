@@ -31,22 +31,25 @@ model HNHT_Producers_Only
   parameter Modelica.Units.SI.PressureDifference VSIStorageSystem_dp_nominal(displayUnit="Pa")=1   "Nominal pressure drop VSIStorage" annotation (Dialog(group="Parameter Identification"));
 
   ETAFactoryThemalSupplySystems.Systems.HNHT.CHP1System CHP1System(
+    redeclare package Medium = Medium,
     CHP1System_P_el_nominal=CHP1System_P_el_nominal,
     CHP1System_P_gas_nominal=CHP1System_P_gas_nominal,
     CHP1System_dp_nominal=CHP1System_dp_nominal,
-    CHP1System_P_gas_calibration_factor=CHP1System_P_gas_calibration_factor)
-                                                                   annotation (Placement(transformation(extent={{-20,-10},{0,10}})));
+    CHP1System_P_gas_calibration_factor=CHP1System_P_gas_calibration_factor,
+    use_PressureLoss=use_PressureLoss)                             annotation (Placement(transformation(extent={{-20,-10},{0,10}})));
   ETAFactoryThemalSupplySystems.Systems.HNHT.CondensingBoilerSystem CondensingBoilerSystem(
-    redeclare package Medium = Modelica.Media.Water.ConstantPropertyLiquidWater,           CondensingBoilerSystem_P_gas_nominal=CondensingBoilerSystem_P_gas_nominal,
-    CondensingBoilerSystem_P_gas_calibration_factor=CondensingBoilerSystem_P_gas_calibration_factor)
-                                                                                           annotation (Placement(transformation(extent={{-120,-10},{-100,10}})));
+    redeclare package Medium = Medium,                                                     CondensingBoilerSystem_P_gas_nominal=CondensingBoilerSystem_P_gas_nominal,
+    CondensingBoilerSystem_P_gas_calibration_factor=CondensingBoilerSystem_P_gas_calibration_factor,
+    use_PressureLoss=use_PressureLoss)                                                     annotation (Placement(transformation(extent={{-120,-10},{-100,10}})));
   ETAFactoryThemalSupplySystems.Systems.HNHT.CHP2System CHP2System(
+    redeclare package Medium = Medium,
     CHP2System_P_el_nominal=CHP2System_P_el_nominal,
     CHP2System_P_gas_nominal=CHP2System_P_gas_nominal,
     CHP2System_dp_nominal=CHP2System_dp_nominal,
-    CHP2System_P_gas_calibration_factor=CHP2System_P_gas_calibration_factor)
-                                                                   annotation (Placement(transformation(extent={{-60,-10},{-40,10}})));
+    CHP2System_P_gas_calibration_factor=CHP2System_P_gas_calibration_factor,
+    use_PressureLoss=use_PressureLoss)                             annotation (Placement(transformation(extent={{-60,-10},{-40,10}})));
   ThermalSystemsControlLib.Components.BufferStorage.BufferStorage BufferStorage(
+    redeclare package Medium = Medium,
     V=0.95,
     n_Seg=BufferStorage_n_Seg,
     T_start_lower=BufferStorage_T_start_lower,
@@ -59,20 +62,25 @@ model HNHT_Producers_Only
   output Interfaces.thermalNetworkState localState1 annotation (Placement(transformation(extent={{40,100},{60,120}})));
   input Interfaces.hnhtControl controlAutomatic annotation (Placement(transformation(extent={{-60,100},{-40,120}})));
   Modelica.Fluid.Sources.FixedBoundary boundary(
-    redeclare package Medium = Modelica.Media.Water.ConstantPropertyLiquidWater,
+    redeclare package Medium = Medium,
     p=200000,
     nPorts=1) annotation (Placement(transformation(extent={{228,-50},{208,-30}})));
   input Interfaces.ambientState ambientState annotation (Placement(transformation(extent={{-10,-120},{10,-100}})));
   Interfaces.thermalNetworkState_FMUConnector localState annotation (Placement(transformation(extent={{80,80},{100,100}})));
-  inner Modelica.Fluid.System system(energyDynamics=Modelica.Fluid.Types.Dynamics.FixedInitial,
+  inner Modelica.Fluid.System system(
+    allowFlowReversal=true,          energyDynamics=Modelica.Fluid.Types.Dynamics.FixedInitial,
                                      T_start=T_start)  annotation (Placement(transformation(extent={{-100,-100},{-80,-80}})));
   ETAFactoryThemalSupplySystems.Systems.HNHT.VSIStorageSystem VSIStorageSystem(
+    redeclare package Medium1 = Medium,
+    redeclare package Medium2 = Medium,
     T_start_lower=VSIStorageSystem_T_start_lower,
     T_start_mid=VSIStorageSystem_T_start_mid,
     T_start_upper=VSIStorageSystem_T_start_upper,
-    n_Valve=7,
-    n_Seg_per_Valve=VSIStorageSystem_n_Seg_per_Valve)                    annotation (Placement(transformation(extent={{20,74},{40,54}})));
+    n_Seg=VSIStorageSystem_n_Seg,
+    use_PressureLoss=use_PressureLoss)                                   annotation (Placement(transformation(extent={{20,74},{40,54}})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=7.95,
     diameter=0.05,
@@ -81,6 +89,8 @@ model HNHT_Producers_Only
         rotation=270,
         origin={10,30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe1(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=7.95,
     diameter=0.05,
@@ -89,6 +99,8 @@ model HNHT_Producers_Only
         rotation=90,
         origin={10,-30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe2(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=1.6,
     diameter=0.05,
@@ -97,6 +109,8 @@ model HNHT_Producers_Only
         rotation=270,
         origin={-30,30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe3(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=1.6,
     diameter=0.05,
@@ -105,7 +119,8 @@ model HNHT_Producers_Only
         rotation=90,
         origin={-30,-30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe4(
-    use_PressureLoss=true,
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=12,
     diameter=0.05,
@@ -114,7 +129,8 @@ model HNHT_Producers_Only
         rotation=270,
         origin={-70,30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe5(
-    use_PressureLoss=true,
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=12,
     diameter=0.05,
@@ -123,6 +139,8 @@ model HNHT_Producers_Only
         rotation=90,
         origin={-56,-30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe8(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=11.15,
     diameter=0.05,
@@ -131,6 +149,8 @@ model HNHT_Producers_Only
         rotation=270,
         origin={70,30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe9(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=11.15,
     diameter=0.05,
@@ -139,6 +159,8 @@ model HNHT_Producers_Only
         rotation=90,
         origin={70,-30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe10(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=7.5,
     diameter=0.04,
@@ -147,6 +169,8 @@ model HNHT_Producers_Only
         rotation=270,
         origin={184,30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe11(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=7.5,
     diameter=0.04,
@@ -155,6 +179,8 @@ model HNHT_Producers_Only
         rotation=90,
         origin={184,-30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe12(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=12,
     diameter=0.05,
@@ -163,6 +189,8 @@ model HNHT_Producers_Only
         rotation=90,
         origin={-8,84})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe15(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=12,
     diameter=0.05,
@@ -206,23 +234,28 @@ model HNHT_Producers_Only
         extent={{-20,-20},{20,20}},
         rotation=90,
         origin={-40,-120})));
-  ThermalSystemsControlLib.Components.Consumer.IdealConsumerSystem_DefinedMassFlow HeatExchanger1System(V_int=0.005,T_start=BufferStorage_T_start_upper,
+  ThermalSystemsControlLib.Components.Consumer.IdealConsumerSystem_DefinedMassFlow HeatExchanger1System(
+    redeclare package Medium = Medium,                                                                  V_int=0.005,T_start=BufferStorage_T_start_upper,
     min_return_temp_m_flow_increaser=316.15)                                                            annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=270,
         origin={132,2})));
-  ThermalSystemsControlLib.Components.Consumer.IdealConsumerSystem_DefinedMassFlow CentralMachineHeatingSystem(V_int=0.005,
+  ThermalSystemsControlLib.Components.Consumer.IdealConsumerSystem_DefinedMassFlow CentralMachineHeatingSystem(
+    redeclare package Medium = Medium,                                                                         V_int=0.005,
                                                                                                                           T_start=BufferStorage_T_start_upper)
                                                                                                                annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=270,
         origin={194,0})));
-  ThermalSystemsControlLib.Components.Consumer.IdealConsumerSystem_DefinedMassFlow StaticHeatingSystem(V_int=0.005,T_start=BufferStorage_T_start_upper)
+  ThermalSystemsControlLib.Components.Consumer.IdealConsumerSystem_DefinedMassFlow StaticHeatingSystem(
+    redeclare package Medium = Medium,                                                                 V_int=0.005,T_start=BufferStorage_T_start_upper)
                                                                                                        annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=270,
-        origin={80,0})));
+        origin={78,0})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe6(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=5,
     diameter=0.04,
@@ -231,6 +264,8 @@ model HNHT_Producers_Only
         rotation=270,
         origin={122,30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe7(
+    redeclare package Medium = Medium,
+    use_PressureLoss=use_PressureLoss,
     use_HeatLoss=false,
     length=5,
     diameter=0.04,
@@ -250,22 +285,28 @@ model HNHT_Producers_Only
         extent={{-4,-4},{4,4}},
         rotation=90,
         origin={176,-62})));
-  ThermalSystemsControlLib.Components.Pipes.PhysicalModels.PressureDrop CondensingBoilerSystem_pressureDrop(dp_nominal(displayUnit="Pa") = CondensingBoilerSystem_dp_nominal, m_flow_nominal=0.3)
+  ThermalSystemsControlLib.Components.Pipes.PhysicalModels.PressureDrop CondensingBoilerSystem_pressureDrop(
+    redeclare package Medium = Medium,                                                                      dp_nominal(displayUnit="Pa") = CondensingBoilerSystem_dp_nominal, m_flow_nominal=0.3)
                                                                                                                                                                                                 annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=90,
         origin={-86,-30})));
-  ThermalSystemsControlLib.Components.Pipes.PhysicalModels.PressureDrop VSIStorageSystem_pressureDrop_discharge(dp_nominal(displayUnit="Pa") = VSIStorageSystem_dp_nominal, m_flow_nominal=1) annotation (Placement(transformation(
+  ThermalSystemsControlLib.Components.Pipes.PhysicalModels.PressureDrop VSIStorageSystem_pressureDrop_discharge(
+    redeclare package Medium = Medium,                                                                          dp_nominal(displayUnit="Pa") = VSIStorageSystem_dp_nominal, m_flow_nominal=1) annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=0,
         origin={-28,58})));
-  ThermalSystemsControlLib.Components.Pipes.PhysicalModels.PressureDrop VSIStorageSystem_pressureDrop_charge(dp_nominal(displayUnit="Pa") = VSIStorageSystem_dp_nominal, m_flow_nominal=1) annotation (Placement(transformation(
+  ThermalSystemsControlLib.Components.Pipes.PhysicalModels.PressureDrop VSIStorageSystem_pressureDrop_charge(
+    redeclare package Medium = Medium,                                                                       dp_nominal(displayUnit="Pa") = VSIStorageSystem_dp_nominal, m_flow_nominal=1) annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=180,
         origin={60,56})));
   parameter Real CHP1System_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
   parameter Real CHP2System_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
   parameter Real CondensingBoilerSystem_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
+  replaceable package Medium = Modelica.Media.Water.ConstantPropertyLiquidWater annotation (choicesAllMatching=true);
+
+  parameter Boolean use_PressureLoss=true "= true to consider pressure loss";
 equation
   //states
   localState1.fUpperTemperature =BufferStorage.localStorageState.fUpperTemperature;
@@ -323,9 +364,11 @@ equation
   connect(CentralMachineHeatingSystem.port_a, pipe10.port_b) annotation (Line(points={{194,10},{194,20}}, color={0,127,255}));
   connect(CentralMachineHeatingSystem.port_b, pipe11.port_a) annotation (Line(points={{194,-10},{194,-20}}, color={0,127,255}));
   connect(kW_to_W3.y, CentralMachineHeatingSystem.Q_flow) annotation (Line(points={{164,-5.6},{164,0},{182,0}}, color={0,0,127}));
-  connect(pipe8.port_b, StaticHeatingSystem.port_a) annotation (Line(points={{80,20},{80,10}}, color={0,127,255}));
-  connect(StaticHeatingSystem.port_b, pipe9.port_a) annotation (Line(points={{80,-10},{80,-20}}, color={0,127,255}));
-  connect(kW_to_W1.y, StaticHeatingSystem.Q_flow) annotation (Line(points={{54,-5.6},{54,0},{68,0}}, color={0,0,127}));
+  connect(pipe8.port_b, StaticHeatingSystem.port_a) annotation (Line(points={{80,20},{80,10},{78,10}},
+                                                                                               color={0,127,255}));
+  connect(StaticHeatingSystem.port_b, pipe9.port_a) annotation (Line(points={{78,-10},{78,-16},{80,-16},{80,-20}},
+                                                                                                 color={0,127,255}));
+  connect(kW_to_W1.y, StaticHeatingSystem.Q_flow) annotation (Line(points={{54,-5.6},{54,0},{66,0}}, color={0,0,127}));
   connect(boundary.ports[1], CentralMachineHeatingSystem.port_b) annotation (Line(points={{208,-40},{200,-40},{200,-16},{194,-16},{194,-10}}, color={0,127,255}));
   connect(pipe6.port_a, pipe8.port_b) annotation (Line(points={{112,20},{80,20}}, color={0,127,255}));
   connect(pipe6.port_b, HeatExchanger1System.port_a) annotation (Line(points={{132,20},{132,12}}, color={0,127,255}));
@@ -333,7 +376,7 @@ equation
   connect(pipe9.port_a, pipe7.port_a) annotation (Line(points={{80,-20},{112,-20}}, color={0,127,255}));
   connect(HeatExchanger1System.port_b, pipe7.port_b) annotation (Line(points={{132,-8},{132,-20}},  color={0,127,255}));
   connect(pipe7.port_b, pipe11.port_b) annotation (Line(points={{132,-20},{174,-20}}, color={0,127,255}));
-  connect(StaticHeatingSystem.m_flow_in, m3h_to_kgs1.y) annotation (Line(points={{68,10},{60,10},{60,-65.6}}, color={0,0,127}));
+  connect(StaticHeatingSystem.m_flow_in, m3h_to_kgs1.y) annotation (Line(points={{66,10},{60,10},{60,-65.6}}, color={0,0,127}));
   connect(m3h_to_kgs1.u, fVolumeFlow_StaticHeating) annotation (Line(points={{60,-74.8},{60,-80},{-40,-80},{-40,-120}}, color={0,0,127}));
   connect(fVolumeFlow_HeatExchanger1, m3h_to_kgs2.u) annotation (Line(points={{120,-120},{120,-80.8}}, color={0,0,127}));
   connect(m3h_to_kgs2.y, HeatExchanger1System.m_flow_in) annotation (Line(points={{120,-71.6},{120,-42},{106,-42},{106,12},{120,12}}, color={0,0,127}));
