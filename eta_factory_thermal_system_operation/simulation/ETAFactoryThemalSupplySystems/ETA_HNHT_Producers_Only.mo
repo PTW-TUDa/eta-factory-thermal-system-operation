@@ -127,5 +127,6 @@ equation
 <li>Parameter Identification: Parameters available for parameter identification.</li>
 <li>Constants: Parameters can not be changed after compiling and therefore not available for parameter identification.</li>
 </ul>
+<p><br>The highest simulation speed was achieved with the Solver Cvode, which is already set as default.</p>
 </html>"));
 end ETA_HNHT_Producers_Only;
