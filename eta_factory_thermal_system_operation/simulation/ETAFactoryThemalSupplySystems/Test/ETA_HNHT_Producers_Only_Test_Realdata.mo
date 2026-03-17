@@ -139,7 +139,7 @@ equation
   annotation (experiment(
       StopTime=86400,
       __Dymola_NumberOfIntervals=5000,
-      __Dymola_Algorithm="Dassl"), __Dymola_experimentFlags(Advanced(IncludeFunctionContext=true, SetPrintEvent=true)),
+      __Dymola_Algorithm="Cvode"), __Dymola_experimentFlags(Advanced(IncludeFunctionContext=true, SetPrintEvent=true)),
     Documentation(info="<html>
 <p>The real data stored in the TimeTable covers 24 hours and was recorded on 01.09.2025, 00:00 - 23:59.</p>
 <p>The TimeTable columns are as follows:</p>

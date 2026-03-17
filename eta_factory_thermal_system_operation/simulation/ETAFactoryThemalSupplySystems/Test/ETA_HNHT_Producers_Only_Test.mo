@@ -51,5 +51,5 @@ equation
   connect(eTA_HNHT_Producers_Only.fHeatFlowRate_CentralMachineHeating, CMS.y) annotation (Line(points={{58,6},{50,6},{50,30},{-72,30},{-72,22},{-77,22}}, color={0,0,127}));
   connect(eTA_HNHT_Producers_Only.fHeatFlowRate_StaticHeating, StaticHeating.y) annotation (Line(points={{58,18},{58,30},{82,30},{82,84},{-59,84}}, color={0,0,127}));
   connect(static_heating_mass_flow.y, eTA_HNHT_Producers_Only.fVolumeFlow_StaticHeating) annotation (Line(points={{-49,52},{30,52},{30,26},{52,26},{52,14},{58,14}}, color={0,0,127}));
-  annotation (experiment(StopTime=50, __Dymola_Algorithm="Dassl"));
+  annotation (experiment(StopTime=86400, __Dymola_Algorithm="Cvode"));
 end ETA_HNHT_Producers_Only_Test;
