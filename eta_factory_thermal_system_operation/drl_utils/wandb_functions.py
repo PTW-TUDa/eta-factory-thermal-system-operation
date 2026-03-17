@@ -11,12 +11,13 @@ from pathlib import Path
 from typing import Any
 
 import torch as th
-import wandb
 import yaml
 from eta_ctrl import EtaCtrl
 from eta_ctrl.common import LinearSchedule
 from eta_ctrl.config import Config
 from wandb.integration.sb3 import WandbCallback
+
+import wandb
 
 log = logging.getLogger(__name__)
 
@@ -65,7 +66,6 @@ class EtaCtrlWandbCallback(WandbCallback):
         self.gradient_save_freq = gradient_save_freq
         self.verbose = verbose
 
-    def _init_callback(self):
         wandb_dir = self.config.results_path / self.series_name
 
         self.run = wandb.init(
@@ -80,6 +80,9 @@ class EtaCtrlWandbCallback(WandbCallback):
             tags=self.tags,
         )
 
+        super().__init__(verbose=self.verbose, gradient_save_freq=self.gradient_save_freq, log="all")
+
+    def _init_callback(self):
         # Log Environment Source Artifact
         try:
             env_class = self.config.setup.environment_class
@@ -90,8 +93,6 @@ class EtaCtrlWandbCallback(WandbCallback):
         except Exception:
             log.debug("Could not attach environment file to wandb artifact.", exc_info=True)
 
-        # no model save needed, as it is handled by EtaCtrl already
-        super().__init__(verbose=self.verbose, gradient_save_freq=self.gradient_save_freq, log="all")
         super()._init_callback()
 
     def _on_rollout_end(self):
@@ -102,9 +103,9 @@ class EtaCtrlWandbCallback(WandbCallback):
                 wandb.log(wandb_logs_list[0])  # only log from first env
         except Exception:
             log.debug("Could not fetch wandb_logs from env.", exc_info=True)
-            wandb.log()
 
     def _on_training_end(self) -> None:
+        # no call on super() required as model saving is done by eta-ctrl
         try:
             self.run.finish()
         except Exception:
