@@ -286,6 +286,12 @@
           "dtype": "bool"
         },
         {
+          "name": "HNHT.CHP1System.setSetPoint.fSetPointAlgorithm",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.setSetPoint.fSetPointAlgorithm",
+          "dtype": "bool"
+        },
+        {
           "name": "HNHT.CHP2System.control.bAlgorithmModeActivated",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.control.bAlgorithmModeActivated",
@@ -298,6 +304,12 @@
           "dtype": "bool"
         },
         {
+          "name": "HNHT.CHP2System.setSetPoint.fSetPointAlgorithm",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.setSetPoint.fSetPointAlgorithm",
+          "dtype": "bool"
+        },
+        {
           "name": "HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated",
@@ -307,6 +319,12 @@
           "name": "HNHT.CondensingBoilerSystem.control.bSetStatusOnAlgorithm",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CondensingBoilerSystem.control.bSetStatusOnAlgorithm",
+          "dtype": "bool"
+        },
+        {
+          "name": "HNHT.CondensingBoilerSystem.setSetPoint.fSetPointAlgorithm",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CondensingBoilerSystem.setSetPoint.fSetPointAlgorithm",
           "dtype": "bool"
         },
         {
@@ -325,6 +343,18 @@
           "name": "HNHT.VSIStorageSystem.localSetParameters.bLoadingAlgorithm",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.localSetParameters.bLoadingAlgorithm",
+          "dtype": "bool"
+        },
+        {
+          "name": "Strategy.localState.bAlgorithmPermission_HNHT",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.Strategy.localState.bAlgorithmPermission_HNHT",
+          "dtype": "bool"
+        },
+        {
+          "name": "Strategy.localState.bHeatingMode",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.Strategy.localState.bHeatingMode",
           "dtype": "bool"
         }
       ],
@@ -371,7 +401,9 @@
         "HNHT_HNLT.HeatExchanger1System.PU315.localState.fTemperatureExternal",
         "HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate",
         "LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fPower",
-        "Strategy.localState.aTemperatureLimits_HNHT"
+        "Strategy.localState.aTemperatureLimits_HNHT",
+        "Strategy.localState.bAlgorithmPermission_HNHT",
+        "Strategy.localState.bHeatingMode"
       ],
       "actions": {
         "init": {

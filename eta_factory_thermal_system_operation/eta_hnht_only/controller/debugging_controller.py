@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import numpy as np
-from eta_utility.eta_x.agents import RuleBased
+from eta_ctrl.agents.rule_based import RuleBased
 
 if TYPE_CHECKING:
     from typing import Any
@@ -36,17 +36,29 @@ class RuleBasedController(RuleBased):
         """
         This is a dummy controller, which returns no actions.
 
-        :param observation: Observation from the environment.
+        :param observation: Observation from the environment (not needed).
         :returns: Resulting action from the controller.
         """
-        action = dict.fromkeys(self.action_names, 0)
+        action = dict.fromkeys(self.action_names, None)  # get a dict with all action names set to None
 
-        action["HNHT.CHP1System.control.bSetStatusOnAlgorithm"] = 1
-        action["HNHT.CHP2System.control.bSetStatusOnAlgorithm"] = 0
-        action["HNHT.CondensingBoilerSystem.control.bSetStatusOnAlgorithm"] = 0
-        action["HNHT.VSIStorageSystem.control.bSetStatusOnAlgorithm"] = 0
-        action["HNHT.VSIStorageSystem.localSetParameters.bLoadingAlgorithm"] = 0
+        action["HNHT_CHP1System_control_bSetStatusOnAlgorithm"] = 1
+        action["HNHT_CHP2System_control_bSetStatusOnAlgorithm"] = 0
+        action["HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm"] = 0
+        action["HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm"] = 0
+        action["HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm"] = 0
 
+        return self._aggregate_actions(action)
+
+    def _aggregate_actions(self, action: dict) -> np.ndarray:
+        """Aggregate actions from multiple environments.
+
+        :param actions: dictionary of actions.
+        :returns: Aggregated actions as np array, which is accepted by eta-ctrl rule based controller.
+        """
+        # check that all actions have been set
+        for key, value in action.items():
+            if value is None:
+                raise ValueError(f"Action '{key}' has not been set in the control_rules function.")
         actions = []
         actions.append(list(action.values()))
         actions = actions[0]

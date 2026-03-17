@@ -2,16 +2,16 @@ from __future__ import annotations
 
 import pathlib
 
-from eta_utility import get_logger
-from eta_utility.eta_x import ETAx
-from eta_utility.eta_x.common import LinearSchedule
+from eta_ctrl.common import LinearSchedule
+from eta_ctrl.core import EtaCtrl
+
+from eta_factory_thermal_system_operation.drl_utils.wandb_functions import EtaCtrlWandbCallback
 
 SECONDS_PER_HOUR = 60 * 60
 SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
 
 
 def main() -> None:
-    get_logger()
     root_path = pathlib.Path(__file__).parent
 
     ##################
@@ -22,12 +22,12 @@ def main() -> None:
 
     config = {
         "settings": {
-            "n_environments": 16,
-            "n_episodes_learn": 1000,
+            "n_environments": 1,
+            "n_episodes_learn": 2,
             "n_episodes_play": 1,
-            "episode_duration": SECONDS_PER_DAY * 7,  # 7 days,
-            "sampling_time": 60 * 3,  # 5 min
-            "plot_interval": 100,
+            "episode_duration": SECONDS_PER_HOUR * 3,  # 7 days,
+            "sampling_time": 60 * 5,  # 5 min
+            "plot_interval": 1,
         },
         "environment_specific": {
             "scenario_time_begin": "2024-08-10 01:00",
@@ -51,21 +51,27 @@ def main() -> None:
             "device": "cuda",  # "cuda" on systems with cuda installed
         },
     }
-    experiment_7 = ETAx(
+
+    experiment_1 = EtaCtrl(
         root_path=root_path,
         config_name="eta_hnht_only_ppo",
         config_overwrite=config,
-        relpath_config="config/",
+        config_relpath="config/",
     )
 
-    # experiment_1.learn("EISKIG_agent_Baseline", "experiment_1")  # noqa: ERA001
-    # experiment_2.learn("EISKIG_agent_gamma_0_995", "experiment_1")  # noqa: ERA001
-    # experiment_3.learn("EISKIG_agent_netarch_32_32", "experiment_1")  # noqa: ERA001
-    # experiment_4.learn("EISKIG_agent_gamma_0_995_netarch_32_32", "experiment_1")  # noqa: ERA001
-    # experiment_5.learn("EISKIG_agent_higher_chp_switching_costs", "experiment_1")  # noqa: ERA001
-    # experiment_5.learn("EISKIG_agent_extended_obs", "experiment_1")  # noqa: ERA001
-    # experiment_6.learn("EISKIG_agent_only_chp_switching_costs", "experiment_1")  # noqa: ERA001
-    experiment_7.learn("EISKIG_agent_higher_chp_switching_costs_witch_extended_obs", "experiment_1")
+    series_name = "eta_ctrl_test1"
+    run_name = "experiment_1"
+
+    wandbcallback = EtaCtrlWandbCallback(
+        config=experiment_1.config,
+        project="eta_hnht_only",
+        entity="ETA-Research-Factory",
+        series_name=series_name,
+        run_name=run_name,
+        tags=["test"],
+    )
+
+    experiment_1.learn(series_name=series_name, run_name=run_name, callbacks=wandbcallback)
 
     ##################
     #                #
@@ -73,33 +79,7 @@ def main() -> None:
     #                #
     ##################
 
-    # for evaluation, use full month September 2025
-
-    evaluation_config = {
-        "settings": {
-            "n_environments": 1,
-            "n_episodes_learn": 1,
-            "n_episodes_play": 1,
-            "episode_duration": SECONDS_PER_DAY * 28,
-            "sampling_time": 60 * 3,  # 3 min
-            "plot_interval": 1,
-        },
-        "environment_specific": {
-            "scenario_time_begin": "2025-09-01 00:00",
-            "scenario_time_end": "2025-09-30 23:00",
-            "random_sampling": False,
-            "consider_algorithm_permission": False,
-        },
-        "agent_specific": {"learning_rate": LinearSchedule(0.0002, 0.00002).value},
-    }
-    experiment_1 = ETAx(  # noqa: F841
-        root_path=root_path,
-        config_name="eta_hnht_only_ppo",
-        config_overwrite=evaluation_config,
-        relpath_config="config/",
-    )
-
-    # experiment_1.play("EISKIG_agent_only_chp_switching_costs", "experiment_1_play")  # noqa: ERA001
+    experiment_1.play(series_name=series_name, run_name=run_name)
 
 
 if __name__ == "__main__":
