@@ -96,6 +96,8 @@ target/
 profile_default/
 ipython_config.py
 
+# weights & biases directory
+wandb/
 
 # PEP 582; used by e.g. github.com/David-OConnor/pyflow
 __pypackages__/

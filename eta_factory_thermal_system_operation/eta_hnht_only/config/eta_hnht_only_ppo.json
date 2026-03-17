@@ -1,17 +1,21 @@
 {
     "setup": {
         "environment_import": "environment.eta_hnht_only_sim.HeatingNetworkHighTemperature",
-        "agent_import": "stable_baselines3.ppo.ppo.PPO",
-        "vectorizer_import": "stable_baselines3.common.vec_env.SubprocVecEnv",
-        "policy_import": "stable_baselines3.ppo.MlpPolicy",
+        "agent_package": "stable_baselines3.ppo",
+        "agent_class": "PPO",
+        "vectorizer_package": "stable_baselines3.common.vec_env",
+        "vectorizer_class": "SubprocVecEnv",
+        "policy_package": "stable_baselines3.ppo",
+        "policy_class": "MultiInputPolicy",
         "tensorboard_log": true,
         "monitor_wrapper": true,
         "norm_wrapper_obs": true,
         "norm_wrapper_reward": true
     },
     "paths": {
-        "relpath_scenarios": "data/",
-        "relpath_results": "results/"
+        "scenarios_relpath": "data/",
+        "results_relpath": "results/",
+        "state_file_relpath": "environment/state_variables/StateVar_DRL.csv"
     },
     "settings": {
         "sampling_time": 300,
@@ -20,17 +24,16 @@
         "n_episodes_learn": 10000,
         "n_episodes_play": 1,
         "n_environments": 16,
+        "scenario_time_begin": "2024-08-10 01:00",
+        "scenario_time_end": "2025-09-25 00:00",
+        "use_random_time_slice" : true,
         "plot_interval": 100,
         "verbose": 2,
         "seed": 123
     },
     "environment_specific": {
-        "action_space_class":"DRLAgentActionSpace",
-        "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables/StateVar_DRL.csv"],
+        "action_space_map":"DRLAgentMultiDiscreteActionMap",
         "fmu_parameters_path" : "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_baseline.json",
-        "scenario_time_begin": "2024-08-10 01:00",
-        "scenario_time_end": "2025-09-25 00:00",
-        "random_sampling": true,
         "buffer_storage_upper_init_range": [60,70],
         "buffer_storage_mid_init_range": [55,60],
         "buffer_storage_lower_init_range": [45,55],
@@ -38,6 +41,7 @@
         "vsi_storage_mid_init_range": [55,60],
         "vsi_storage_lower_init_range": [45,55],
         "consider_algorithm_permission":true,
+        "record_trajectory":false,
         "reward_settings":{
             "chp1_switching_costs": 0.4,
             "chp2_switching_costs": 0.4,
@@ -52,7 +56,6 @@
             [{
                 "path": "ETAFactory_HNHT_ScenarioData.csv",
                 "interpolation_method": "ffill",
-                "resample_method": "asfreq",
                 "time_conversion_str": "%Y-%m-%d %H:%M:%S",
                 "scale_factors": {}
             }]

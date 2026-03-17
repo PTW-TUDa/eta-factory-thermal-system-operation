@@ -5,7 +5,7 @@ import pathlib
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from eta_utility.eta_x import ETAx
+from eta_ctrl.core import EtaCtrl
 
 SECONDS_PER_MINUTE = 60
 SECONDS_PER_HOUR = 60 * 60
@@ -21,7 +21,6 @@ def main() -> None:
     series_name = "EISKIG_agent_baseline"
     run_name = "experiment_1_live_play"
     episode_duration = SECONDS_PER_MINUTE * 3  # 3 minutes
-    bheatingmodeactivated = True  # define if heating mode is activated during live experiment (summer/winter)
 
     ## --- start live env --- ##
 
@@ -32,16 +31,14 @@ def main() -> None:
         "settings": {"episode_duration": episode_duration},
         "environment_specific": {
             "scenario_time_begin": scenario_time_begin,
-            "scenario_time_end": scenario_time_end,
-            "bheatingmodeactivated": bheatingmodeactivated,
         },
     }
 
-    experiment_live = ETAx(
-        root_path,
+    experiment_live = EtaCtrl(
+        root_path=root_path,
         config_name="eta_hnht_only_ppo_live",
         config_overwrite=config_overwrite,
-        relpath_config="config/",
+        config_relpath="config/",
     )
 
     logger.info("Starting Episode from: %s to %s", scenario_time_begin, scenario_time_end)

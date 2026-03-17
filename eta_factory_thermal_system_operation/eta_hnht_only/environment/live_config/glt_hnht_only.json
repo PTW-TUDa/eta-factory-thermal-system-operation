@@ -272,6 +272,18 @@
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.Strategy.localState.aTemperatureLimits_HNHT",
           "dtype": "string"
+        },
+        {
+          "name": "Strategy.localState.bAlgorithmPermission_HNHT",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.Strategy.localState.bAlgorithmPermission_HNHT",
+          "dtype": "bool"
+        },
+        {
+          "name": "Strategy.localState.bHeatingMode",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.Strategy.localState.bHeatingMode",
+          "dtype": "bool"
         }
       ],
       "observe": [
@@ -317,7 +329,9 @@
         "HNHT_HNLT.HeatExchanger1System.PU315.localState.fTemperatureExternal",
         "HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate",
         "LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fPower",
-        "Strategy.localState.aTemperatureLimits_HNHT"
+        "Strategy.localState.aTemperatureLimits_HNHT",
+        "Strategy.localState.bAlgorithmPermission_HNHT",
+        "Strategy.localState.bHeatingMode"
       ]
     }
   ]

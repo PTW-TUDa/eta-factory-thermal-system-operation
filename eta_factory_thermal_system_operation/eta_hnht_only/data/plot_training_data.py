@@ -4,68 +4,89 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import pandas as pd
 
-# Base working directory
-base_dir = Path.cwd()
 
-# Paths
-file_path = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_HNHT_ScenarioData.csv"
-save_path = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/plots/training_data.pdf"
-save_path_3days = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/plots/training_data_3days.pdf"
+def load_timeseries(file_path: Path) -> pd.DataFrame:
+    return pd.read_csv(
+        file_path,
+        sep=";",
+        decimal=",",
+        parse_dates=["Time (UTC)"],
+        index_col="Time (UTC)",
+    )
 
-# Load the CSV file using the constructed file path
-dataframe = pd.read_csv(
-    file_path,
-    sep=";",
-    decimal=",",
-    parse_dates=["Time (with timezone)"],
-    index_col="Time (with timezone)",
-    infer_datetime_format=True,
-)
 
-# Full data plot
-num_columns = len(dataframe.columns)
-fig, axes = plt.subplots(nrows=num_columns, ncols=1, figsize=(12, num_columns * 3), sharex=True)
+def ensure_iterable_axes(axes):
+    try:
+        iter(axes)
+    except TypeError:
+        axes = [axes]
+    return axes
 
-# Ensure axes is always iterable, even for a single column
-try:
-    iter(axes)
-except TypeError:
-    axes = [axes]
 
-for ax, column in zip(axes, dataframe.columns, strict=False):
-    ax.plot(dataframe.index, dataframe[column], linewidth=0.5)
-    ax.set_ylabel(column, fontsize=12)
-    ax.set_title(column, fontsize=14)
-    ax.grid(True)
+def plot_dataframe(
+    df: pd.DataFrame,
+    save_path: Path,
+    x_locator,
+    x_formatter,
+    xlabel: str = "Time",
+    title_suffix: str = "",
+) -> None:
+    num_columns = len(df.columns)
+    fig, axes = plt.subplots(
+        nrows=num_columns,
+        ncols=1,
+        figsize=(12, num_columns * 3),
+        sharex=True,
+    )
 
-# Set time format on the last axis
-axes[-1].set_xlabel("Time", fontsize=14)
-axes[-1].xaxis.set_major_locator(mdates.HourLocator(interval=24 * 14))
-axes[-1].xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m-%d %H:%M"))
-plt.setp(axes[-1].get_xticklabels(), rotation=-30, ha="left")
+    axes = ensure_iterable_axes(axes)
 
-plt.tight_layout()
-plt.savefig(save_path)
+    for ax, column in zip(axes, df.columns, strict=False):
+        ax.plot(df.index, df[column], linewidth=0.5)
+        ax.set_ylabel(column, fontsize=12)
+        ax.set_title(f"{column}{title_suffix}", fontsize=14)
+        ax.grid(True)
 
-# One-week data plot
-one_week_df = dataframe.loc[dataframe.index >= dataframe.index[-1] - pd.Timedelta(days=3)]
-fig, axes = plt.subplots(nrows=num_columns, ncols=1, figsize=(12, num_columns * 3), sharex=True)
+    axes[-1].set_xlabel(xlabel, fontsize=14)
+    axes[-1].xaxis.set_major_locator(x_locator)
+    axes[-1].xaxis.set_major_formatter(x_formatter)
+    plt.setp(axes[-1].get_xticklabels(), rotation=-30, ha="left")
 
-try:
-    iter(axes)
-except TypeError:
-    axes = [axes]
+    plt.tight_layout()
+    plt.savefig(save_path)
+    plt.close(fig)
 
-for ax, column in zip(axes, one_week_df.columns, strict=False):
-    ax.plot(one_week_df.index, one_week_df[column], linewidth=0.5)
-    ax.set_ylabel(column, fontsize=12)
-    ax.set_title(column + " (Last Week)", fontsize=14)
-    ax.grid(True)
 
-axes[-1].set_xlabel("Time", fontsize=14)
-axes[-1].xaxis.set_major_locator(mdates.HourLocator(interval=6))
-axes[-1].xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m-%d %H:%M"))
-plt.setp(axes[-1].get_xticklabels(), rotation=-30, ha="left")
+def select_last_days(df: pd.DataFrame, days: int) -> pd.DataFrame:
+    return df.loc[df.index >= df.index[-1] - pd.Timedelta(days=days)]
 
-plt.tight_layout()
-plt.savefig(save_path_3days)
+
+def main() -> None:
+    base_dir = Path.cwd()
+
+    file_path = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_HNHT_ScenarioData.csv"
+    save_path = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/plots/training_data.pdf"
+    save_path_3days = base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/plots/training_data_3days.pdf"
+
+    dataframe = load_timeseries(file_path)
+
+    plot_dataframe(
+        df=dataframe,
+        save_path=save_path,
+        x_locator=mdates.HourLocator(interval=24 * 14),
+        x_formatter=mdates.DateFormatter("%Y-%m-%d %H:%M"),
+    )
+
+    last_3days_df = select_last_days(dataframe, days=3)
+
+    plot_dataframe(
+        df=last_3days_df,
+        save_path=save_path_3days,
+        x_locator=mdates.HourLocator(interval=6),
+        x_formatter=mdates.DateFormatter("%Y-%m-%d %H:%M"),
+        title_suffix=" (Last 3 days)",
+    )
+
+
+if __name__ == "__main__":
+    main()

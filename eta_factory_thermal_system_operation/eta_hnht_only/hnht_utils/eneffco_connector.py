@@ -6,7 +6,7 @@ from getpass import getpass
 from pathlib import Path
 
 import pandas as pd
-from eta_utility.connectors.eneffco import EnEffCoConnection
+from eta_nexus.connections.eneffco_connection import EneffcoConnection
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ def get_eneffco_data(
     password = getpass("Enter your password: ")
 
     # Create the connection object
-    connection = EnEffCoConnection.from_ids(
+    connection = EneffcoConnection.from_ids(
         datapoints,
         url="https://eta-eneffco.ptw.maschinenbau.tu-darmstadt.de/",
         usr=username,
