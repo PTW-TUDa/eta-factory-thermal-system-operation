@@ -199,12 +199,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         This function calculates additional state variables, which are not available in the simulation model.
 
         """
-        # convert all power values to kw
-        self.state["HNHT_CHP1System_PU32x_P_el"] = self.state["HNHT_CHP1System_PU32x_P_el"] * FROM_W_TO_KW
-        self.state["HNHT_CHP2System_PU32x_P_el"] = self.state["HNHT_CHP2System_PU32x_P_el"] * FROM_W_TO_KW
-        self.state["HNHT_VSIStorageSystem_PU305_P_el"] = self.state["HNHT_VSIStorageSystem_PU305_P_el"] * FROM_W_TO_KW
-        self.state["HNHT_VSIStorageSystem_PU306_P_el"] = self.state["HNHT_VSIStorageSystem_PU306_P_el"] * FROM_W_TO_KW
-        # HNHT_CHP1System_P_el and HNHT_CHP2System_P_el are already in kW
+        # HNHT_CHP1System_P_el and HNHT_CHP2System_P_el are already in kW, pumps are converted in state var definition
 
         # Consumption is positive, production is negative
         self.state["hnht_electricity_consumption"] = (
