@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+from collections import deque
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
@@ -104,6 +105,9 @@ class HeatingNetworkHighTemperature(SimEnv):
         # build final state_config
         self.state_config = state_config
 
+        # init wandb summaries
+        # use a maximum len as it might be not cleared without a callback
+        self.wandb_episode_summaries = deque(maxlen=100)
         self.wandb_summary = {}
 
         available_action_maps: dict[str, type[BaseActionMap]] = {
@@ -280,6 +284,15 @@ class HeatingNetworkHighTemperature(SimEnv):
         :param options: Additional reset options.
         :return: Info dictionary.
         """
+        # Evaluate previous episode from state_log_longtime
+        if self.n_episodes > 0:  # skip first initial reset
+            self._evaluate_episode()
+
+        if self.record_trajectory:
+            self.file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
+            file_name = Path(f"{self.file_name_prefix}_episode_trajectory.npz")
+
+            self.trajectory_recorder.reset(file_name=file_name)
 
         # Set FMU parameters (must happen before parent _reset calls _init_simulator)
         self._set_fmu_params()
@@ -321,44 +334,55 @@ class HeatingNetworkHighTemperature(SimEnv):
         for name in self.fmu_parameters:
             self.model_parameters[name] = self.fmu_parameters[name]
 
+    def _get_latest_state_log_longtime(self) -> pd.DataFrame | None:
+        """Build a cleaned DataFrame from the latest stored episode log in state_log_longtime.
+
+        Returns:
+            pd.DataFrame if available, otherwise None.
+        """
+        if not self.state_log_longtime:
+            logger.warning("No episode data available in state_log_longtime.")
+            return None
+
+        latest_episode_log = self.state_log_longtime[-1]
+        if not latest_episode_log:
+            logger.warning("Latest episode log is empty.")
+            return None
+
+        episode_df = pd.DataFrame(latest_episode_log)
+
+        episode_df = episode_df.map(lambda v: v.item() if isinstance(v, np.ndarray) and v.size == 1 else v)
+
+        return episode_df.bfill().infer_objects(copy=False)
+
     def _evaluate_episode(self):
-        # Create DataFrame from state_log (contains numpy arrays)
-        self.episode_df = pd.DataFrame(self.state_log)
-
-        # Flatten numpy arrays to scalars so that pandas methods work correctly
-        self.episode_df = self.episode_df.map(lambda v: v.item() if isinstance(v, np.ndarray) and v.size == 1 else v)
-
-        # Apply standard cleanup (now working on floats/scalars)
-        self.episode_df = self.episode_df.bfill().infer_objects(copy=False)
+        # Create DataFrame from state_log_longtime as state_log is already cleared
+        latest_episode_log_df = self._get_latest_state_log_longtime()
+        if latest_episode_log_df is None:
+            return
 
         episode_evaluator = EpisodeEvaluator(
             path_results=self.series_results_path,
-            episode_df=self.episode_df,
+            episode_df=latest_episode_log_df,
             sampling_time=self.sampling_time,
             episode_duration=self.episode_duration,
         )
 
         self.episode_evaluation_dict = episode_evaluator.evaluate_hnht_only_episode(save_name=self.file_name_ep_metrics)
 
-        if self.real_scenario_path is not None:
-            self.episode_sim2real_gap_dict = episode_evaluator.evaluate_hnht_only_sim2real_gap(
-                real_scenario_path=self.real_scenario_path
-            )
-
         # wandb logging and add total reward
-        self.wandb_summary = copy.deepcopy(self.episode_evaluation_dict)  # can be accessed from callback
-        self.wandb_summary["total_episode_reward"] = self.episode_df["reward_total"].sum()
+        summary = copy.deepcopy(self.episode_evaluation_dict)
+        if "reward_total" in latest_episode_log_df.columns:
+            summary["total_episode_reward"] = float(latest_episode_log_df["reward_total"].sum())
+        else:
+            logger.warning("'reward_total' not found in episode data.")
+        self.wandb_summary = summary
+        self.wandb_episode_summaries.append(summary)
 
-        self._write_wandb_summary()
-
-    def _write_wandb_summary(self) -> None:
-        """Write current logs to results path"""
-        save_path = Path(self.series_results_path) / f"{self.run_name}_wandb_summary.json"
-        try:
-            with Path.open(save_path, "w") as f:
-                json.dump(self.wandb_summary, f)
-        except Exception:
-            logger.exception("Failed to save wandb summary logs.")
+    def pop_wandb_episode_summaries(self) -> list[dict]:
+        items = list(self.wandb_episode_summaries)
+        self.wandb_episode_summaries.clear()
+        return items
 
     def render(self):
         """Function to render episode results after evaluation.
@@ -374,15 +398,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         self.plot_name_sim2real = Path(f"{self.file_name_prefix}_episode_real2sim.png")
         self.plot_name_sim2real_min = Path(f"{self.file_name_prefix}_episode_real2sim_min.svg")
 
-        self._evaluate_episode()
-
-        if self.record_trajectory:
-            self.file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
-            file_name = Path(f"{self.file_name_prefix}_episode_trajectory.npz")
-
-            self.trajectory_recorder.reset(file_name=file_name)
-
-        self._save_episode_df()  # save episode df
+        self.episode_df = self._get_and_save_state_log()  # get episode df from state_log
 
         episode_evaluator = EpisodeEvaluator(
             path_results=self.series_results_path,
@@ -395,11 +411,11 @@ class HeatingNetworkHighTemperature(SimEnv):
             self.episode_sim2real_gap_dict = episode_evaluator.evaluate_hnht_only_sim2real_gap(
                 real_scenario_path=self.real_scenario_path, save_name=self.file_name_sim2real_metrics
             )
-
         metric_render = MetricRender(path_results=self.series_results_path)
-        metric_render.render_hnht_only_evaluation_metrics(
-            save_name=self.render_name_ep_metrics, episode_evaluation_dict=self.episode_evaluation_dict
-        )
+        if hasattr(self, "episode_evaluation_dict"):
+            metric_render.render_hnht_only_evaluation_metrics(
+                save_name=self.render_name_ep_metrics, episode_evaluation_dict=self.episode_evaluation_dict
+            )
 
         episode_datetime_begin = self.scenario_manager.start_time + timedelta(
             seconds=self._scenario_offset * self.sampling_time
@@ -421,19 +437,31 @@ class HeatingNetworkHighTemperature(SimEnv):
             plotter.render_minimal_hnht_only_real2sim(
                 save_name=self.plot_name_sim2real_min, real_scenario_path=self.real_scenario_path
             )
-            metric_render.render_hnht_only_evaluation_metrics(
-                save_name=self.render_name_sim2real_metrics, episode_evaluation_dict=self.episode_sim2real_gap_dict
-            )
+            if hasattr(self, "episode_sim2real_gap_dict"):
+                metric_render.render_hnht_only_evaluation_metrics(
+                    save_name=self.render_name_sim2real_metrics,
+                    episode_evaluation_dict=self.episode_sim2real_gap_dict,
+                )
 
-    def _save_episode_df(self):
+    def _get_and_save_state_log(self) -> pd.DataFrame:
+        """
+        Build a DataFrame from the current state_log, clean it, save it to disk,
+        and return it. Does not modify self.episode_df.
+        """
+        episode_df = pd.DataFrame(self.state_log)
+        episode_df = episode_df.map(lambda v: v.item() if isinstance(v, np.ndarray) and v.size == 1 else v)
+        episode_df = episode_df.bfill().infer_objects(copy=False)
+
         episode_df_file_name = (
             f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-{str(self.env_id).zfill(2)}_episode.csv"
         )
 
         file_path = Path(self.series_results_path) / episode_df_file_name
 
-        self.episode_df.to_csv(
+        episode_df.to_csv(
             path_or_buf=file_path,
             sep=";",
             decimal=",",
         )
+
+        return episode_df
