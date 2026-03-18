@@ -166,15 +166,15 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         self.state["HNHT_CHP1System_P_el"] = -self.state["HNHT_CHP1System_P_el"]  # convert to negative values
         self.state["HNHT_CHP2System_P_el"] = -self.state["HNHT_CHP2System_P_el"]  # convert to negative values
 
-        # Consumption is positive, production is negative
+        # Consumption is positive, production is negative; pump unit is already kW
         self.state["hnht_electricity_consumption"] = (
-            self.state["HNHT_CHP1System_P_el"] * 1000  # output is in kW
+            self.state["HNHT_CHP1System_P_el"]
             + self.state["HNHT_CHP1System_PU32x_P_el"]
-            + self.state["HNHT_CHP2System_P_el"] * 1000  # output is in kW
+            + self.state["HNHT_CHP2System_P_el"]
             + self.state["HNHT_CHP2System_PU32x_P_el"]
             + self.state["HNHT_VSIStorageSystem_PU305_P_el"]
             + self.state["HNHT_VSIStorageSystem_PU306_P_el"]
-        ) / 1000  # unit kW
+        )  # unit kW
 
         self.state["hnht_gas_consumption"] = (
             self.state["HNHT_CHP1System_P_gas"]
