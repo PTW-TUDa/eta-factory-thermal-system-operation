@@ -158,6 +158,10 @@ class DRLAgentMultiDiscreteActionMap(BaseActionMap):
             mapped_actions["HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm"] = 74
 
     def _map_vsi(self, mapped_actions: dict[str, object], vsi: int) -> None:
+        """
+        fSetPointAlgorithm is not required to be defined, as pumps are operating at minimum operating point of 34 %
+        if fSetPointAlgorithm = 0
+        """
         if vsi == 0:  # discharge
             mapped_actions["HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm"] = 1
             mapped_actions["HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm"] = 0
