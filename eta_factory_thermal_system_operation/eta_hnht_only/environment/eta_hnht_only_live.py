@@ -163,9 +163,6 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
 
         self.state["time"] = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%d %H:%M:%S")
 
-        self.state["HNHT_CHP1System_P_el"] = -self.state["HNHT_CHP1System_P_el"]  # convert to negative values
-        self.state["HNHT_CHP2System_P_el"] = -self.state["HNHT_CHP2System_P_el"]  # convert to negative values
-
         # Consumption is positive, production is negative; pump unit is already kW
         self.state["hnht_electricity_consumption"] = (
             self.state["HNHT_CHP1System_P_el"]
