@@ -1,14 +1,13 @@
 within ETAFactoryThemalSupplySystems.Test;
 model ETA_HNHT_Producers_Only_Test_Realdata
   extends ThermalSystemsControlLib.BaseClasses.Icons.Test_Icon;
-  ETA_HNHT_Producers_Only eTAFactory_HeatingSystems_HNHT_Producers_Only(
+  ETA_HNHT_Producers_Only eTA_HNHT_Producers_Only(
     T_start=313.15,
     BufferStorage_T_start_lower=323.15,
     BufferStorage_T_start_mid=328.15,
     BufferStorage_T_start_upper=333.15,
     CondensingBoilerSystem_dp_nominal(displayUnit="bar"),
     VSIStorageSystem_dp_nominal(displayUnit="bar") = 50000,
-    VSIStorageSystem_n_Seg=14,
     BufferStorage_n_Seg=7,
     redeclare package Medium = ThermalSystemsControlLib.BaseClasses.Media.Water,
     use_PressureLoss=true) annotation (Placement(transformation(
@@ -126,21 +125,21 @@ model ETA_HNHT_Producers_Only_Test_Realdata
         0,0; 1393,1,1,16.0799999237061,0,0,0,0,0,0; 1394,1,1,16.0799999237061,0,0,0,0,0,0; 1395,1,1,16.1528625488281,0,0,0,0,0,0; 1396,1,1,16.1599998474121,0,0,0,0,0,0; 1397,1,1,16.1599998474121,0,0,0,0,0,0; 1398,1,1,16.1599998474121,0,0,0,0,0,0; 1399,1,1,16.1599998474121,0,0,0,0,0,0; 1400,1,1,16.2997779846191,0,0,0,0,0,0; 1401,1,1,16.3199996948242,0,0,0,0,0,0; 1402,1,1,16.3199996948242,0,0,0,0,0,0; 1403,1,1,16.3199996948242,0,0,0,0,0,0; 1404,1,1,16.3199996948242,0,0,0,0,0,0; 1405,1,1,
         16.3199996948242,0,0,0,0,0,0; 1406,1,1,16.3199996948242,0,0,0,0,0,0; 1407,1,1,16.3199996948242,0,0,0,0,0,0; 1408,1,1,16.3199996948242,0,0,0,0,0,0; 1409,1,1,16.3199996948242,0,0,0,0,0,0; 1410,1,1,16.4654235839844,0,0,0,0,0,0; 1411,1,1,16.4799995422363,0,0,0,0,0,0; 1412,1,1,16.4799995422363,0,0,0,0,0,0; 1413,1,1,16.4799995422363,0,0,0,0,0,0; 1414,1,1,16.4799995422363,0,0,0,0,0,0; 1415,1,1,16.4799995422363,0,0,0,0,0,0; 1416,1,1,16.4799995422363,0,0,0,0,0,0; 1417,1,1,16.4799995422363,0,0,0,
         0,0,0; 1418,1,1,16.4799995422363,0,0,0,0,0,0; 1419,1,1,16.4799995422363,0,0,0,0,0,0; 1420,1,1,16.4799995422363,0,0,0,0,0,0; 1421,1,1,16.4799995422363,0,0,0,0,0,0; 1422,1,1,16.4799995422363,0,0,0,0,0,0; 1423,1,1,16.4799995422363,0,0,0,0,0,0; 1424,1,1,16.4799995422363,0,0,0,0,0,0; 1425,1,1,16.4072074890137,0,0,0,0,0,0; 1426,1,1,16.3999996185303,0,0,0,0,0,0; 1427,1,1,16.3999996185303,0,0,0,0,0,0; 1428,1,1,16.3999996185303,0,0,0,0,0,0; 1429,1,1,16.3999996185303,0,0,0,0,0,0; 1430,1,1,
-        16.3999996185303,0,0,0,0,0,0; 1431,1,1,16.3999996185303,0,0,0,0,0,0; 1432,1,1,16.3999996185303,0,0,0,0,0,0; 1433,1,1,16.3999996185303,0,0,0,0,0,0; 1434,1,1,16.3999996185303,0,0,0,0,0,0; 1435,1,1,16.3272819519043,0,0,0,0,0,0; 1436,1,1,16.3199996948242,0,0,0,0,0,0; 1437,1,1,16.3199996948242,0,0,0,0,0,0; 1438,1,1,16.3199996948242,0,0,0,0,0,0; 1439,1,1,16.3199996948242,0,0,0,0,0,0], timeScale=60) annotation (Placement(transformation(extent={{-80,-20},{-40,20}})));
+        16.3999996185303,0,0,0,0,0,0; 1431,1,1,16.3999996185303,0,0,0,0,0,0; 1432,1,1,16.3999996185303,0,0,0,0,0,0; 1433,1,1,16.3999996185303,0,0,0,0,0,0; 1434,1,1,16.3999996185303,0,0,0,0,0,0; 1435,1,1,16.3272819519043,0,0,0,0,0,0; 1436,1,1,16.3199996948242,0,0,0,0,0,0; 1437,1,1,16.3199996948242,0,0,0,0,0,0; 1438,1,1,16.3199996948242,0,0,0,0,0,0; 1439,1,1,16.3199996948242,0,0,0,0,0,0], timeScale=60) annotation (Placement(transformation(extent={{-86,-20},{-46,20}})));
 equation
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.bProductionModeActivated, combiTimeTable.y[1]) annotation (Line(points={{75,35},{75,60},{-38,60},{-38,0}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.bHeatingModeActivated, combiTimeTable.y[2]) annotation (Line(points={{60,35},{60,60},{-38,60},{-38,0}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.T_ambient, combiTimeTable.y[3]) annotation (Line(points={{25,10},{0,10},{0,0},{-38,0}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.fHeatFlowRate_StaticHeating, combiTimeTable.y[5]) annotation (Line(points={{25,30},{0,30},{0,0},{-38,0}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.fVolumeFlow_StaticHeating, combiTimeTable.y[4]) annotation (Line(points={{25,20},{0,20},{0,0},{-38,0}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.fHeatFlowRate_CentralMachineHeating, combiTimeTable.y[7]) annotation (Line(points={{25,0},{-38,0}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.fVolumeFlow_CentralMachineHeating, combiTimeTable.y[6]) annotation (Line(points={{25,-10},{0,-10},{0,0},{-38,0}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.fVolumeFlow_HeatExchanger1, combiTimeTable.y[8]) annotation (Line(points={{25,-30},{0,-30},{0,0},{-38,0}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.fHeatFlowRate_HeatExchanger1, combiTimeTable.y[9]) annotation (Line(points={{25,-20},{0,-20},{0,0},{-38,0}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.bProductionModeActivated, combiTimeTable.y[1]) annotation (Line(points={{75,35},{75,60},{-44,60},{-44,0}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.bHeatingModeActivated, combiTimeTable.y[2]) annotation (Line(points={{60,35},{60,60},{-44,60},{-44,0}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.T_ambient, combiTimeTable.y[3]) annotation (Line(points={{25,10},{0,10},{0,0},{-44,0}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.fHeatFlowRate_StaticHeating, combiTimeTable.y[5]) annotation (Line(points={{25,30},{0,30},{0,0},{-44,0}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.fVolumeFlow_StaticHeating, combiTimeTable.y[4]) annotation (Line(points={{25,20},{0,20},{0,0},{-44,0}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.fHeatFlowRate_CentralMachineHeating, combiTimeTable.y[7]) annotation (Line(points={{25,0},{-44,0}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.fVolumeFlow_CentralMachineHeating, combiTimeTable.y[6]) annotation (Line(points={{25,-10},{0,-10},{0,0},{-44,0}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.fVolumeFlow_HeatExchanger1, combiTimeTable.y[8]) annotation (Line(points={{25,-30},{0,-30},{0,0},{-44,0}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.fHeatFlowRate_HeatExchanger1, combiTimeTable.y[9]) annotation (Line(points={{25,-20},{0,-20},{0,0},{-44,0}}, color={0,0,127}));
   annotation (experiment(
       StopTime=86400,
       __Dymola_NumberOfIntervals=5000,
-      __Dymola_Algorithm="Dassl"), __Dymola_experimentFlags(Advanced(IncludeFunctionContext=true, SetPrintEvent=true)),
+      __Dymola_Algorithm="Cvode"), __Dymola_experimentFlags(Advanced(IncludeFunctionContext=true, SetPrintEvent=true)),
     Documentation(info="<html>
 <p>The real data stored in the TimeTable covers 24 hours and was recorded on 01.09.2025, 00:00 - 23:59.</p>
 <p>The TimeTable columns are as follows:</p>

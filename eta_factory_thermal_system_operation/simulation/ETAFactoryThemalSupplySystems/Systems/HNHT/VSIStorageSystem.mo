@@ -3,16 +3,13 @@ model VSIStorageSystem
   extends ThermalSystemsControlLib.BaseClasses.AutomationBaseClasses.SystemContinuous_Storage(systemFlowControl(nComponents=2));
   extends ThermalSystemsControlLib.BaseClasses.FluidBaseClasses.FluidFourPort_CounterFlow;
   extends ThermalSystemsControlLib.BaseClasses.Icons.LayeredStorage_Icon;
-  parameter Modelica.Units.SI.Temperature T_start_lower=313.15
-                                                        "Start value for lower temperature";
-  parameter Modelica.Units.SI.Temperature T_start_mid=318.15
-                                                      "Start value for mid temperature";
-  parameter Modelica.Units.SI.Temperature T_start_upper=323.15
-                                                        "Start value for upper temperature";
+  parameter Modelica.Units.SI.Temperature T_start_lower=313.15   "Start value for lower temperature";
+  parameter Modelica.Units.SI.Temperature T_start_mid=318.15   "Start value for mid temperature";
+  parameter Modelica.Units.SI.Temperature T_start_upper=323.15   "Start value for upper temperature";
 
   ThermalSystemsControlLib.Components.LayeredStorage.LayeredHeatingStorage
                                                                   VSIStorage(
-    redeclare package Medium = Medium1,
+    redeclare package Medium = Medium,
     V=7,
     n_Seg_per_Valve=n_Seg_per_Valve,
     n_Valve=n_Valve,
@@ -20,32 +17,32 @@ model VSIStorageSystem
     T_start_lower=T_start_lower,
     T_start_upper=T_start_upper)
                      annotation (Placement(transformation(extent={{80,10},{100,-10}})));
-  ThermalSystemsControlLib.Components.Pumps.Pump PU306(redeclare package Medium = Modelica.Media.Water.ConstantPropertyLiquidWater,
+  ThermalSystemsControlLib.Components.Pumps.Pump PU306(redeclare package Medium = Medium,
                                                        pumpType=11) annotation (Placement(transformation(
         extent={{10,-10},{-10,10}},
         rotation=180,
         origin={70,90})));
-  ThermalSystemsControlLib.Components.Valves.ThreeWayValve SV305(redeclare package Medium = Medium1,
+  ThermalSystemsControlLib.Components.Valves.ThreeWayValve SV305(redeclare package Medium = Medium,
                                                                  redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData(m_flow_nominal=3, riseTime=60))
                   annotation (Placement(transformation(extent={{80,-70},{100,-50}})));
   ThermalSystemsControlLib.Components.Pumps.Pump PU305(pumpType=11) annotation (Placement(transformation(extent={{80,-100},{100,-80}})));
-  ThermalSystemsControlLib.Components.Valves.ThreeWayValve SV306(redeclare package Medium = Medium1,
+  ThermalSystemsControlLib.Components.Valves.ThreeWayValve SV306(redeclare package Medium = Medium,
                                                                  redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData(
       dp_nominal(displayUnit="bar"),
       m_flow_nominal=3,
       riseTime=60))                                                                                                             annotation (Placement(transformation(extent={{80,70},{100,50}})));
   ThermalSystemsControlLib.Components.Valves.TwoWayValve SV307(
-    redeclare package Medium = Medium1,
+    redeclare package Medium = Medium,
     k=5,
     yMin=0.25,
     redeclare ETAFactoryThemalSupplySystems.Records.RV deviceData(m_flow_nominal=3, riseTime=60))                                    annotation (Placement(transformation(extent={{80,-36},{100,-16}})));
-  ThermalSystemsControlLib.Components.HeatMeter.HeatMeter WMZ305 annotation (Placement(transformation(extent={{80,20},{100,40}})));
+  ThermalSystemsControlLib.Components.HeatMeter.HeatMeter WMZ305(redeclare package Medium = Medium)
+                                                                 annotation (Placement(transformation(extent={{80,20},{100,40}})));
   Modelica.Blocks.Sources.IntegerExpression ControlMode0(y=0) annotation (Placement(transformation(extent={{-24,-100},{-4,-80}})));
   Modelica.Blocks.Logical.Not not1 annotation (Placement(transformation(extent={{40,40},{60,60}})));
   Modelica.Blocks.Sources.RealExpression realExpression(y=100)
                                                              annotation (Placement(transformation(extent={{20,60},{40,80}})));
-  Modelica.Fluid.Sensors.Temperature temperature1(redeclare package Medium = Medium1)
-                                                                                     annotation (Placement(transformation(extent={{100,-20},{120,0}})));
+  Modelica.Fluid.Sensors.Temperature temperature1(redeclare package Medium = Medium) annotation (Placement(transformation(extent={{100,-20},{120,0}})));
   Modelica.Blocks.Logical.And and1 annotation (Placement(transformation(extent={{-20,8},{0,28}})));
   Modelica.Blocks.Logical.And and2 annotation (Placement(transformation(extent={{20,100},{40,120}})));
   ThermalSystemsControlLib.Components.BufferStorage.Interfaces.BufferStorageState localStorageState annotation (Placement(transformation(extent={{-10,-120},{10,-100}})));
@@ -54,7 +51,7 @@ model VSIStorageSystem
         rotation=180,
         origin={30,150})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe2(
-    redeclare package Medium = Medium1,
+    redeclare package Medium = Medium,
     use_PressureLoss=use_PressureLoss,
     length=2,
     diameter=0.05,
@@ -62,8 +59,7 @@ model VSIStorageSystem
         extent={{-10,10},{10,-10}},
         rotation=180,
         origin={164,22})));
-  Modelica.Fluid.Sensors.Temperature temperature2(redeclare package Medium = Medium1)
-                                                                                     annotation (Placement(transformation(extent={{120,8},{140,-12}})));
+  Modelica.Fluid.Sensors.Temperature temperature2(redeclare package Medium = Medium) annotation (Placement(transformation(extent={{120,8},{140,-12}})));
   Modelica.Blocks.Logical.GreaterThreshold greaterThreshold_SV306(threshold=99) annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=180,
@@ -92,6 +88,9 @@ model VSIStorageSystem
         rotation=180,
         origin={32,304})));
   parameter Boolean use_PressureLoss=true "= true to consider pressure loss";
+  replaceable package Medium = Modelica.Media.Water.ConstantPropertyLiquidWater annotation (choicesAllMatching=true);
+  parameter Integer n_Seg_per_Valve=3 "Number of volume segments per feeding valve";
+  parameter Integer n_Valve=7 "Number of feeding valves";
 equation
   connect(PU305.port_a, port_a2) annotation (Line(points={{100,-100},{100,-100}}, color={0,127,255}));
   connect(port_a1,PU306. port_a) annotation (Line(points={{60,100},{80,100}}, color={0,127,255}));
@@ -171,13 +170,8 @@ equation
   connect(selectControlMode.bSetStatusOn, bStatusOn) annotation (Line(points={{-59,70},{-50,70},{-50,110}}, color={255,0,255}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false, grid={2,2},
         extent={{-100,-120},{100,100}})),                        Diagram(coordinateSystem(preserveAspectRatio=false, grid={2,2},
-        extent={{-100,-100},{100,100}}),                                                                              graphics={Text(
-          extent={{34,-120},{74,-140}},
-          lineColor={0,0,0},
-          fontSize=14,
-          textString="Discharge"), Text(
-          extent={{86,-122},{126,-142}},
-          lineColor={0,0,0},
-          fontSize=14,
-          textString="Charge")}));
+        extent={{-100,-100},{100,100}})),
+    Documentation(info="<html>
+<p>Port a2 is the inlet port for &quot;charging&quot;.</p>
+</html>"));
 end VSIStorageSystem;

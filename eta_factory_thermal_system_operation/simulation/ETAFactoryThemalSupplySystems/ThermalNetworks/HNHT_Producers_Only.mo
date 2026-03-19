@@ -76,8 +76,9 @@ model HNHT_Producers_Only
     T_start_lower=VSIStorageSystem_T_start_lower,
     T_start_mid=VSIStorageSystem_T_start_mid,
     T_start_upper=VSIStorageSystem_T_start_upper,
-    n_Seg=VSIStorageSystem_n_Seg,
-    use_PressureLoss=use_PressureLoss)                                   annotation (Placement(transformation(extent={{20,74},{40,54}})));
+    use_PressureLoss=use_PressureLoss,
+    redeclare package Medium = Medium,
+    n_Seg_per_Valve=VSIStorageSystem_n_Seg_per_Valve)                    annotation (Placement(transformation(extent={{20,74},{40,54}})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe(
     redeclare package Medium = Medium,
     use_PressureLoss=use_PressureLoss,

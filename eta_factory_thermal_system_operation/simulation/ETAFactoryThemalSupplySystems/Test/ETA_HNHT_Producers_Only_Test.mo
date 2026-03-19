@@ -15,14 +15,10 @@ model ETA_HNHT_Producers_Only_Test
     width=20,
     period(displayUnit="h") = 43200,
     startTime(displayUnit="h") = 900)                                                                 annotation (Placement(transformation(extent={{-72,-98},{-52,-78}})));
-  ETA_HNHT_Producers_Only eTAFactory_HeatingSystems_HNHT_Producers_Only(
-    T_start=313.15,
-    BufferStorage_T_start_lower=323.15,
-    BufferStorage_T_start_mid=328.15,
-    BufferStorage_T_start_upper=333.15,
+  ETA_HNHT_Producers_Only eTA_HNHT_Producers_Only(
     CondensingBoilerSystem_dp_nominal(displayUnit="bar"),
     VSIStorageSystem_dp_nominal(displayUnit="bar") = 50000,
-    VSIStorageSystem_n_Seg=14,
+    VSIStorageSystem_n_Seg_per_Valve=1,
     BufferStorage_n_Seg=7,
     redeclare package Medium = ThermalSystemsControlLib.BaseClasses.Media.Water,
     use_PressureLoss=true) annotation (Placement(transformation(
@@ -46,18 +42,14 @@ model ETA_HNHT_Producers_Only_Test
     period(displayUnit="h") = 1440,
     offset=0)                                                                                           annotation (Placement(transformation(extent={{-70,42},{-50,62}})));
 equation
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.T_ambient, ambient_temperature.y) annotation (Line(points={{58,10},{-16,10},{-16,12},{-19,12}},
-                                                                                                                                               color={0,0,127}));
-  connect(realExpression1.y, eTAFactory_HeatingSystems_HNHT_Producers_Only.bProductionModeActivated) annotation (Line(points={{67,62},{78,62},{78,20}}, color={0,0,127}));
-  connect(realExpression.y, eTAFactory_HeatingSystems_HNHT_Producers_Only.bHeatingModeActivated) annotation (Line(points={{61,44},{72,44},{72,20}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.fVolumeFlow_HeatExchanger1, MassFlowHeatExchanger1.y) annotation (Line(points={{58,-6},{-46,-6},{-46,-88},{-51,-88}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.fHeatFlowRate_HeatExchanger1, HeatExchanger1.y) annotation (Line(points={{58,-2},{-50,-2},{-50,-38},{-48,-38},{-48,-52},{-51,-52}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.fVolumeFlow_CentralMachineHeating, MassFlow_CMS.y) annotation (Line(points={{58,2},{46,2},{46,28},{-62,28},{-62,-10},{-65,-10}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.fHeatFlowRate_CentralMachineHeating, CMS.y) annotation (Line(points={{58,6},{50,6},{50,30},{-72,30},{-72,22},{-77,22}}, color={0,0,127}));
-  connect(eTAFactory_HeatingSystems_HNHT_Producers_Only.fHeatFlowRate_StaticHeating, StaticHeating.y) annotation (Line(points={{58,18},{58,30},{82,30},{82,84},{-59,84}}, color={0,0,127}));
-  connect(static_heating_mass_flow.y, eTAFactory_HeatingSystems_HNHT_Producers_Only.fVolumeFlow_StaticHeating) annotation (Line(points={{-49,52},{30,52},{30,26},{52,26},{52,14},{58,14}}, color={0,0,127}));
-  annotation (experiment(
-      StopTime=86400,
-      __Dymola_NumberOfIntervals=5000,
-      __Dymola_Algorithm="Dassl"));
-end ETAFactory_HeatingSystems_HNHT_Producers_Only_Test;
+  connect(eTA_HNHT_Producers_Only.T_ambient, ambient_temperature.y) annotation (Line(points={{58,10},{-16,10},{-16,12},{-19,12}},              color={0,0,127}));
+  connect(realExpression1.y, eTA_HNHT_Producers_Only.bProductionModeActivated) annotation (Line(points={{67,62},{78,62},{78,20}}, color={0,0,127}));
+  connect(realExpression.y, eTA_HNHT_Producers_Only.bHeatingModeActivated) annotation (Line(points={{61,44},{72,44},{72,20}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.fVolumeFlow_HeatExchanger1, MassFlowHeatExchanger1.y) annotation (Line(points={{58,-6},{-46,-6},{-46,-88},{-51,-88}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.fHeatFlowRate_HeatExchanger1, HeatExchanger1.y) annotation (Line(points={{58,-2},{-50,-2},{-50,-38},{-48,-38},{-48,-52},{-51,-52}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.fVolumeFlow_CentralMachineHeating, MassFlow_CMS.y) annotation (Line(points={{58,2},{46,2},{46,28},{-62,28},{-62,-10},{-65,-10}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.fHeatFlowRate_CentralMachineHeating, CMS.y) annotation (Line(points={{58,6},{50,6},{50,30},{-72,30},{-72,22},{-77,22}}, color={0,0,127}));
+  connect(eTA_HNHT_Producers_Only.fHeatFlowRate_StaticHeating, StaticHeating.y) annotation (Line(points={{58,18},{58,30},{82,30},{82,84},{-59,84}}, color={0,0,127}));
+  connect(static_heating_mass_flow.y, eTA_HNHT_Producers_Only.fVolumeFlow_StaticHeating) annotation (Line(points={{-49,52},{30,52},{30,26},{52,26},{52,14},{58,14}}, color={0,0,127}));
+  annotation (experiment(StopTime=86400, __Dymola_Algorithm="Cvode"));
+end ETA_HNHT_Producers_Only_Test;
