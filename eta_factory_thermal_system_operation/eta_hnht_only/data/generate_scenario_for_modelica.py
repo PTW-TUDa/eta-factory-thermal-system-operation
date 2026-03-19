@@ -1,0 +1,64 @@
+from pathlib import Path
+
+import pandas as pd
+
+
+def load_timeseries(file_path: Path) -> pd.DataFrame:
+    return pd.read_csv(
+        file_path,
+        sep=";",
+        decimal=",",
+        parse_dates=["Time (UTC)"],
+        index_col="Time (UTC)",
+    )
+
+
+def save_csv(df: pd.DataFrame, save_path: Path) -> None:
+    df.to_csv(
+        path_or_buf=save_path,
+        sep=",",
+        decimal=".",
+        index=True,
+        header=False,  # no column names
+    )
+
+
+def main() -> None:
+    """
+    This script allows the conversion of a scenario data to a format where it can be imported with a CombiTimeTable in
+    Modelica.
+    """
+
+    base_dir = Path.cwd()
+    file_path = (
+        base_dir
+        / "eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_HNHT_ScenarioData_LiveScenario.csv"
+    )
+    save_path = (
+        base_dir
+        / "eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_HNHT_ScenarioData_ModelicaScenario.csv"
+    )
+
+    df = load_timeseries(file_path)
+
+    df_out = df[
+        [
+            "bproductionmodeactivated",
+            "bheatingmodeactivated",
+            "t_amb",
+            "static_heating_volume_flow",
+            "static_heating_thermal_load",
+            "central_machine_heating_volume_flow",
+            "central_machine_heating_thermal_load",
+            "hex1_volume_flow_hnht",
+            "hex1_thermal_load",
+        ]
+    ]
+
+    df_out = df_out.reset_index(drop=True)
+
+    save_csv(df_out, save_path)
+
+
+if __name__ == "__main__":
+    main()
