@@ -31,9 +31,7 @@ Pre-commit ensures that the repository accepts your commit, automatically fixes 
 
 ### Recommended Extensions
 
-To adhere to the code style, it is recommended that you use the VS Code *Ruff* extension.
-
-The *Edit CSV* extension is also useful for specifying a state variable configuration.
+We recommend the VS Code extensions *Ruff* to adhere to the code style and *Edit CSV* to specify a state variable configuration.
 
 ## Getting Started
 
