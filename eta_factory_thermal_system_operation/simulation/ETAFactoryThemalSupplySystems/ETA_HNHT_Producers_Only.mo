@@ -78,7 +78,7 @@ model ETA_HNHT_Producers_Only "Model of HNHT_only but with simplified consumer m
   parameter Modelica.Units.SI.PressureDifference VSIStorageSystem_dp_nominal=20000 "Nominal pressure drop VSIStorage" annotation (Dialog(group="Parameter Identification"));
   parameter Integer VSIStorageSystem_n_Seg_per_Valve=3
                                              "Number of volume segments VSI Storage" annotation (Dialog(group="Constants"));
-  parameter Integer BufferStorage_n_Seg=9 "Number of volume segments Buffer Storage" annotation (Dialog(group="Constants"));
+  parameter Integer BufferStorage_n_Seg=7 "Number of volume segments Buffer Storage" annotation (Dialog(group="Constants"));
 
   parameter Real CHP1System_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
   parameter Real CHP2System_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
