@@ -7,7 +7,8 @@
 
 # Development environment
 .idea/
-.vscode/
+.vscode/*
+!.vscode/extensions.json
 *.code-workspace
 .history/
 
