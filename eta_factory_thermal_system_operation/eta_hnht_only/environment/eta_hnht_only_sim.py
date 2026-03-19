@@ -69,6 +69,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         consider_algorithm_permission,
         reward_settings,
         record_trajectory: bool = False,
+        evaluate_rollouts: bool = False,
         **kwargs: Any,
     ):
         super().__init__(
@@ -95,6 +96,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         self.consider_algorithm_permission = consider_algorithm_permission
         self.reward_settings = reward_settings
         self.record_trajectory = record_trajectory
+        self.evaluate_rollouts = evaluate_rollouts
 
         with Path.open(fmu_parameters_path, "r") as f:  # read json file for fmu params
             self.fmu_parameters = json.load(f)["fmu_parameters"]  # only access fmu_parameters
@@ -267,10 +269,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         self.reward_calculator.previous_state = self.previous_state
         self.reward_calculator.n_steps = self.n_steps
 
-        reward = self.reward_calculator.calc_reward()
-        self.state.update(self.reward_calculator.state)
-
-        return reward
+        return self.reward_calculator.calc_reward()
 
     def _reset(
         self,
@@ -284,8 +283,8 @@ class HeatingNetworkHighTemperature(SimEnv):
         :param options: Additional reset options.
         :return: Info dictionary.
         """
-        # Evaluate previous episode from state_log_longtime
-        if self.n_episodes > 0:  # skip first initial reset
+        # Evaluate previous episode from state_log_longtime if evaluation should be happening on rollouts
+        if self.n_episodes > 0 and self.evaluate_rollouts:  # skip first initial reset
             self._evaluate_episode()
 
         if self.record_trajectory:
@@ -406,15 +405,16 @@ class HeatingNetworkHighTemperature(SimEnv):
             sampling_time=self.sampling_time,
             episode_duration=self.episode_duration,
         )
+        metric_render = MetricRender(path_results=self.series_results_path)
+
+        self.episode_evaluation_dict = episode_evaluator.evaluate_hnht_only_episode(save_name=self.file_name_ep_metrics)
+        metric_render.render_hnht_only_evaluation_metrics(
+            save_name=self.render_name_ep_metrics, episode_evaluation_dict=self.episode_evaluation_dict
+        )
 
         if self.real_scenario_path is not None:
             self.episode_sim2real_gap_dict = episode_evaluator.evaluate_hnht_only_sim2real_gap(
                 real_scenario_path=self.real_scenario_path, save_name=self.file_name_sim2real_metrics
-            )
-        metric_render = MetricRender(path_results=self.series_results_path)
-        if hasattr(self, "episode_evaluation_dict"):
-            metric_render.render_hnht_only_evaluation_metrics(
-                save_name=self.render_name_ep_metrics, episode_evaluation_dict=self.episode_evaluation_dict
             )
 
         episode_datetime_begin = self.scenario_manager.start_time + timedelta(

@@ -22,19 +22,16 @@ def main() -> None:
 
     config = {
         "settings": {
-            "n_environments": 1,
-            "n_episodes_learn": 2,
+            "n_environments": 16,
+            "n_episodes_learn": 1000,
             "n_episodes_play": 1,
-            "episode_duration": SECONDS_PER_HOUR * 3,  # 7 days,
-            "sampling_time": 60 * 5,  # 5 min
-            "plot_interval": 1,
-        },
-        "environment_specific": {
+            "episode_duration": SECONDS_PER_HOUR * 7,  # 7 days,
+            "sampling_time": 60 * 3,  # 3 min
+            "plot_interval": 100,
             "scenario_time_begin": "2024-08-10 01:00",
             "scenario_time_end": "2025-08-20 00:00",
-            "statevar_scenario": [
-                "eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables/StateVar_DRL_extended.csv"
-            ],
+        },
+        "environment_specific": {
             "reward_settings": {
                 "chp1_switching_costs": 1.2,
                 "chp2_switching_costs": 1.2,
@@ -59,7 +56,7 @@ def main() -> None:
         config_relpath="config/",
     )
 
-    series_name = "eta_ctrl_test1"
+    series_name = "eta_ctrl_test2"
     run_name = "experiment_1"
 
     wandbcallback = EtaCtrlWandbCallback(
