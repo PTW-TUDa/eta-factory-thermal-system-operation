@@ -3,9 +3,11 @@ from __future__ import annotations
 import inspect
 import json
 import logging
+import numbers
 import os
 import pathlib
 import re
+from collections import defaultdict
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -42,6 +44,8 @@ class EtaCtrlWandbCallback(WandbCallback):
     :param gradient_save_freq: Frequency of gradient saving.
     :param verbose: Verbosity level.
 
+    Wandb Logs from the environment are aggregated across all vectorized envs and logged to W&B.
+
     """
 
     def __init__(
@@ -65,7 +69,6 @@ class EtaCtrlWandbCallback(WandbCallback):
         self.gradient_save_freq = gradient_save_freq
         self.verbose = verbose
 
-    def _init_callback(self):
         wandb_dir = self.config.results_path / self.series_name
 
         self.run = wandb.init(
@@ -80,6 +83,13 @@ class EtaCtrlWandbCallback(WandbCallback):
             tags=self.tags,
         )
 
+        super().__init__(
+            verbose=self.verbose,
+            gradient_save_freq=self.gradient_save_freq,
+            log="all",
+        )
+
+    def _init_callback(self):
         # Log Environment Source Artifact
         try:
             env_class = self.config.setup.environment_class
@@ -90,21 +100,114 @@ class EtaCtrlWandbCallback(WandbCallback):
         except Exception:
             log.debug("Could not attach environment file to wandb artifact.", exc_info=True)
 
-        # no model save needed, as it is handled by EtaCtrl already
-        super().__init__(verbose=self.verbose, gradient_save_freq=self.gradient_save_freq, log="all")
         super()._init_callback()
 
-    def _on_rollout_end(self):
-        # sync the env specific info to wandb
+    def _extract_numeric_metrics_and_units(
+        self,
+        obj: dict,
+        prefix: str = "",
+    ) -> tuple[dict[str, float], dict[str, str]]:
+        """
+        Flatten nested summary dicts.
+
+        """
+        metrics: dict[str, float] = {}
+        units: dict[str, str] = {}
+
+        if not isinstance(obj, dict):
+            return metrics, units
+
+        for key, value in obj.items():
+            path = f"{prefix}/{key}" if prefix else key
+
+            # Direct numeric leaf
+            if isinstance(value, numbers.Number):
+                metrics[path] = float(value)
+                continue
+
+            # Structured metric leaf: {"value": ..., "unit": ...}
+            if isinstance(value, dict) and "value" in value and isinstance(value["value"], numbers.Number):
+                metrics[path] = float(value["value"])
+                unit = value.get("unit")
+                if isinstance(unit, str) and unit:
+                    units[path] = unit
+                continue
+
+            # Nested dict: recurse
+            if isinstance(value, dict):
+                sub_metrics, sub_units = self._extract_numeric_metrics_and_units(value, path)
+                metrics.update(sub_metrics)
+                units.update(sub_units)
+
+        return metrics, units
+
+    def _format_metric_name(self, path: str, unit: str | None) -> str:
+        """
+        Return a Weights & Biases metric name for a rollout metric aggregated as a mean.
+        If a unit is supplied, it is included in square brackets immediately after the path.
+
+        Parameters
+        ----------
+        path : str
+        unit : str | None
+        Returns: str Formatted metric name suitable for W&B, either
+        """
+
+        if unit:
+            return f"rollout/{path}_mean[{unit}]"
+        return f"rollout/{path}_mean"
+
+    def _on_rollout_end(self) -> None:
         try:
-            wandb_logs_list = self.training_env.get_attr("wandb_summary")  # returns one per env
-            if wandb_logs_list and wandb_logs_list[0]:
-                wandb.log(wandb_logs_list[0])  # only log from first env
+            # One returned item per env; each item is the list popped from that env
+            all_env_summaries = self.training_env.env_method("pop_wandb_episode_summaries")
+
+            # Flatten: list[list[dict]] -> list[dict]
+            summaries: list[dict] = []
+            for env_summaries in all_env_summaries:
+                if isinstance(env_summaries, list):
+                    summaries.extend([s for s in env_summaries if isinstance(s, dict) and s])
+
+            if not summaries:
+                return
+
+            grouped: defaultdict[str, list[float]] = defaultdict(list)
+            path_units: dict[str, str] = {}
+
+            for summary in summaries:
+                flat_metrics, flat_units = self._extract_numeric_metrics_and_units(summary)
+
+                for path, value in flat_metrics.items():
+                    grouped[path].append(value)
+
+                # Keep first seen unit and warn on mismatch
+                for path, unit in flat_units.items():
+                    if path in path_units and path_units[path] != unit:
+                        log.warning(
+                            "Unit mismatch for metric '%s': '%s' vs '%s'. Using first unit for logging name.",
+                            path,
+                            path_units[path],
+                            unit,
+                        )
+                    else:
+                        path_units.setdefault(path, unit)
+
+            aggregated: dict[str, float] = {}
+            for path, values in grouped.items():
+                if not values:
+                    continue
+
+                metric_name = self._format_metric_name(path, path_units.get(path))
+                aggregated[metric_name] = sum(values) / len(values)
+
+            if aggregated:
+                wandb.log(aggregated)
+
         except Exception:
-            log.debug("Could not fetch wandb_logs from env.", exc_info=True)
-            wandb.log()
+            log.warning("Could not log wandb logs.", exc_info=True)
 
     def _on_training_end(self) -> None:
+        # no call on super() required as model saving is done by eta-ctrl
         try:
             self.run.finish()
         except Exception:

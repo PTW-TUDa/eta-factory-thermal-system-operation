@@ -42,6 +42,7 @@
         "vsi_storage_lower_init_range": [45,55],
         "consider_algorithm_permission":true,
         "record_trajectory":false,
+        "evaluate_rollouts":true,
         "reward_settings":{
             "chp1_switching_costs": 0.4,
             "chp2_switching_costs": 0.4,

@@ -62,7 +62,8 @@ class RewardCalculator:
 
         if missing_state or missing_settings:
             logger.info(
-                "Missing state keys for reward calculation: %s | Missing settings keys: %s",
+                "Missing state keys for reward calculation. "
+                "Assuming reward 0. Missing keys: %s | Missing settings keys: %s",
                 missing_state,
                 missing_settings,
             )

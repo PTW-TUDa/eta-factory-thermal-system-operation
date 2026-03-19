@@ -324,7 +324,7 @@ class Plotter:
         y["energy_costs"] = (
             y["electricity_costs"] + y["remuneration_feed_in"] + y["remuneration_self_consumption"] + y["gas_costs"]
         )
-        ax.plot(x, y["energy_costs"].cumsum(), color="black", label="Energy Costs")
+        ax.plot(x, y["energy_costs"].cumsum(), color="orange", label="Energy Costs")
         ax.plot(x, y["temperature_costs"].cumsum(), color="red", linestyle="--", label="Temperature Costs")
         ax.plot(x, y["switching_costs"].cumsum(), color="violet", linestyle="--", label="Switch Costs")
         ax.plot(x, y["maintenance_costs"].cumsum(), color="gray", linestyle="--", label="Maintenance Costs")
