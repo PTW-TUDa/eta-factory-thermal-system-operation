@@ -66,7 +66,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         vsi_storage_upper_init_range,
         vsi_storage_mid_init_range,
         vsi_storage_lower_init_range,
-        consider_algorithm_permission,
+        consider_algorithm_permission: bool = False,
         reward_settings,
         record_trajectory: bool = False,
         evaluate_rollouts: bool = False,

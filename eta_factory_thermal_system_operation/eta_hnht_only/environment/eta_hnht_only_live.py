@@ -58,6 +58,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         state_config: StateConfig,
         scenario_time_begin: datetime | str,
         vol_flow_corr_factor: float = 1.0,
+        consider_algorithm_permission: bool = False,
         reward_settings,
         **kwargs: Any,
     ):
@@ -78,6 +79,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         # use as user input, because this datapoint is not available on building automation
         self.vol_flow_corr_factor = vol_flow_corr_factor
         self.reward_settings = reward_settings
+        self.consider_algorithm_permission = consider_algorithm_permission
 
         self.config_path = Path(self.series_results_path) / f"{self.config_run.name}_info.json"
 
@@ -113,10 +115,11 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
             self.previous_state = {}
 
         # Perform simulation step via parent class
-        _, _, truncated, info = super()._step()
+        _, terminated, truncated, info = super()._step()
 
-        # terminate if no algorithm permission
-        terminated = not self.state["Strategy_localState_bAlgorithmPermission_HNHT"]
+        # terminate if no algorithm permission and permission should be considered
+        if self.consider_algorithm_permission:
+            terminated = not self.state["Strategy_localState_bAlgorithmPermission_HNHT"]
 
         if terminated:
             # Set state to previous state to allow reward calculation

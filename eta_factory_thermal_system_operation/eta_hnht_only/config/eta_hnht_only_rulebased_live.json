@@ -11,12 +11,13 @@
         "state_file_relpath": "environment/state_variables/LiveStateVar_AutomaticMode.csv"
     },
     "settings": {
-        "sampling_time": 30,
+        "sampling_time": 60,
         "episode_duration": 262800,
         "sim_steps_per_sample": 1,
         "n_episodes_play": 1,
         "scenario_time_begin": "2026-03-13 18:00",
         "scenario_time_end": "2026-03-17 17:59",
+        "use_random_time_slice" : false,
         "n_environments": 1,
         "verbose": 2,
         "seed": 123
@@ -24,6 +25,7 @@
     "environment_specific": {
         "action_space_map":"AutomaticActionMap",
         "vol_flow_corr_factor":1.453,
+        "consider_algorithm_permission":false,
         "reward_settings":{
             "chp1_switching_costs": 0.4,
             "chp2_switching_costs": 0.4,
