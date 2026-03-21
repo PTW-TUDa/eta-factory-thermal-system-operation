@@ -206,17 +206,6 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
             * self.vol_flow_corr_factor
         )
 
-        self.state["HNHT_BufferStorage_WMZx01_sensorState_fVolumeFlowRate"] = (
-            self.state["HNHT_CHP2System_WMZ32x_sensorState_fVolumeFlowRate"]
-            + self.state["HNHT_CHP2System_WMZ32x_sensorState_fVolumeFlowRate"]
-            + self.state["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fVolumeFlowRate"]
-            + self.state["HNHT_VSIStorageSystem_PU306_localState_fVolumeFlowRate"]  # producer pump
-            - self.state["HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fVolumeFlowRate"]
-            - self.state["HNHT_StaticHeatingSystem_WMZ350_sensorState_fVolumeFlowRate"]
-            - self.state["HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fVolumeFlowRate"]
-            - self.state["HNHT_HeatExchanger1System_WMZxxx_sensorState_fVolumeFlowRate"]
-            - self.state["HNHT_VSIStorageSystem_PU305_localState_fVolumeFlowRate"]  # consumer pump
-        )
         # calulcate chp runtime
         self._update_runtime(
             "HNHT_CHP1System_CHP_bStatusOn",
