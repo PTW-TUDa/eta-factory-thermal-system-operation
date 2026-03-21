@@ -3,14 +3,15 @@ model ETA_HNHT_Producers_Only_Test_Realdata
   extends ThermalSystemsControlLib.BaseClasses.Icons.Test_Icon;
   ETA_HNHT_Producers_Only eTA_HNHT_Producers_Only(
     T_start=313.15,
-    BufferStorage_T_start_lower=316.45,
-    BufferStorage_T_start_mid=328.42,
-    BufferStorage_T_start_upper=346.8,
-    VSIStorageSystem_T_start_lower=326.07,
+    BufferStorage_T_start_lower=320.35,
+    BufferStorage_T_start_mid=328.45,
+    BufferStorage_T_start_upper=339.95,
+    VSIStorageSystem_T_start_lower=326.82,
     VSIStorageSystem_T_start_mid=329.03,
-    VSIStorageSystem_T_start_upper=336.84,
+    VSIStorageSystem_T_start_upper=334.99,
     CondensingBoilerSystem_dp_nominal(displayUnit="bar"),
     VSIStorageSystem_dp_nominal(displayUnit="bar"),
+    BufferStorage_n_Seg=12,
     redeclare package Medium = ThermalSystemsControlLib.BaseClasses.Media.Water,
     use_PressureLoss=true) annotation (Placement(transformation(
         extent={{-25,-25},{25,25}},
@@ -129,7 +130,7 @@ model ETA_HNHT_Producers_Only_Test_Realdata
         16.3199996948242,0,0,0,0,0,0; 1406,1,1,16.3199996948242,0,0,0,0,0,0; 1407,1,1,16.3199996948242,0,0,0,0,0,0; 1408,1,1,16.3199996948242,0,0,0,0,0,0; 1409,1,1,16.3199996948242,0,0,0,0,0,0; 1410,1,1,16.4654235839844,0,0,0,0,0,0; 1411,1,1,16.4799995422363,0,0,0,0,0,0; 1412,1,1,16.4799995422363,0,0,0,0,0,0; 1413,1,1,16.4799995422363,0,0,0,0,0,0; 1414,1,1,16.4799995422363,0,0,0,0,0,0; 1415,1,1,16.4799995422363,0,0,0,0,0,0; 1416,1,1,16.4799995422363,0,0,0,0,0,0; 1417,1,1,16.4799995422363,0,0,0,
         0,0,0; 1418,1,1,16.4799995422363,0,0,0,0,0,0; 1419,1,1,16.4799995422363,0,0,0,0,0,0; 1420,1,1,16.4799995422363,0,0,0,0,0,0; 1421,1,1,16.4799995422363,0,0,0,0,0,0; 1422,1,1,16.4799995422363,0,0,0,0,0,0; 1423,1,1,16.4799995422363,0,0,0,0,0,0; 1424,1,1,16.4799995422363,0,0,0,0,0,0; 1425,1,1,16.4072074890137,0,0,0,0,0,0; 1426,1,1,16.3999996185303,0,0,0,0,0,0; 1427,1,1,16.3999996185303,0,0,0,0,0,0; 1428,1,1,16.3999996185303,0,0,0,0,0,0; 1429,1,1,16.3999996185303,0,0,0,0,0,0; 1430,1,1,
         16.3999996185303,0,0,0,0,0,0; 1431,1,1,16.3999996185303,0,0,0,0,0,0; 1432,1,1,16.3999996185303,0,0,0,0,0,0; 1433,1,1,16.3999996185303,0,0,0,0,0,0; 1434,1,1,16.3999996185303,0,0,0,0,0,0; 1435,1,1,16.3272819519043,0,0,0,0,0,0; 1436,1,1,16.3199996948242,0,0,0,0,0,0; 1437,1,1,16.3199996948242,0,0,0,0,0,0; 1438,1,1,16.3199996948242,0,0,0,0,0,0; 1439,1,1,16.3199996948242,0,0,0,0,0,0],
-    fileName="C:/git_repos/eta-factory-thermal-system-operation/eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_HNHT_ScenarioData_ModelicaScenario.csv",
+    fileName="C:/git_repos/eta-factory-thermal-system-operation/eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_HNHT_ScenarioData_ModelicaScenario2.csv",
     delimiter=",",                                                                                                                                                                                                        timeScale=60) annotation (Placement(transformation(extent={{-86,-20},{-46,20}})));
 equation
   connect(eTA_HNHT_Producers_Only.bProductionModeActivated, combiTimeTable.y[1]) annotation (Line(points={{75,35},{75,60},{-44,60},{-44,0}}, color={0,0,127}));

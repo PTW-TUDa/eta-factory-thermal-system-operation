@@ -172,6 +172,7 @@ equation
         extent={{-100,-120},{100,100}})),                        Diagram(coordinateSystem(preserveAspectRatio=false, grid={2,2},
         extent={{-100,-100},{100,100}})),
     Documentation(info="<html>
-<p>Port a2 is the inlet port for &quot;charging&quot;.</p>
+<p>Port a2 is the inlet port for &quot;charge&quot;.</p>
+<p>Port a1 is the inlet port for &quot;discharge&quot;.</p>
 </html>"));
 end VSIStorageSystem;

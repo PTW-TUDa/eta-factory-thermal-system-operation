@@ -18,8 +18,6 @@ model ETA_HNHT_Producers_Only_Test
   ETA_HNHT_Producers_Only eTA_HNHT_Producers_Only(
     CondensingBoilerSystem_dp_nominal(displayUnit="bar"),
     VSIStorageSystem_dp_nominal(displayUnit="bar") = 50000,
-    VSIStorageSystem_n_Seg_per_Valve=1,
-    BufferStorage_n_Seg=7,
     redeclare package Medium = ThermalSystemsControlLib.BaseClasses.Media.Water,
     use_PressureLoss=true) annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},

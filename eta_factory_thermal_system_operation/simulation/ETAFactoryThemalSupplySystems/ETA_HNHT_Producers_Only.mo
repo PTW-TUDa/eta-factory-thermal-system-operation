@@ -44,7 +44,7 @@ model ETA_HNHT_Producers_Only "Model of HNHT_only but with simplified consumer m
         origin={20,-120})));
   parameter Modelica.Units.SI.Temperature T_start=313.15 "Start value of volume temperatures" annotation (Dialog(group="Temperatures"));
   parameter Modelica.Units.SI.Temperature BufferStorage_T_start_lower=328.15 "Start value of buffer storage lower temperature" annotation (Dialog(group="Temperatures"));
-  parameter Modelica.Units.SI.Temperature BufferStorage_T_start_mid=328.15 "Start value of buffer storage mid temperature" annotation (Dialog(group="Temperatures"));
+  parameter Modelica.Units.SI.Temperature BufferStorage_T_start_mid=333.15 "Start value of buffer storage mid temperature" annotation (Dialog(group="Temperatures"));
   parameter Modelica.Units.SI.Temperature BufferStorage_T_start_upper=338.15 "Start value of buffer storage upper temperature" annotation (Dialog(group="Temperatures"));
   parameter Modelica.Units.SI.Temperature VSIStorageSystem_T_start_lower=333.15 "Start value of active storage lower temperature" annotation (Dialog(group="Temperatures"));
   parameter Modelica.Units.SI.Temperature VSIStorageSystem_T_start_mid=338.15 "Start value of active storage mid temperature" annotation (Dialog(group="Temperatures"));
