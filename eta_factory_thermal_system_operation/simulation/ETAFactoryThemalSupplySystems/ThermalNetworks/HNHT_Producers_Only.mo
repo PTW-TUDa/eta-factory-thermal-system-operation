@@ -48,14 +48,14 @@ model HNHT_Producers_Only
     CHP2System_dp_nominal=CHP2System_dp_nominal,
     CHP2System_P_gas_calibration_factor=CHP2System_P_gas_calibration_factor,
     use_PressureLoss=use_PressureLoss)                             annotation (Placement(transformation(extent={{-60,-10},{-40,10}})));
-  ThermalSystemsControlLib.Components.BufferStorage.BufferStorage BufferStorage(
-    redeclare package Medium = Medium,
+  ThermalSystemsControlLib.Components.BufferStorage.StratifiedBufferStorage BufferStorage(
     V=0.95,
     n_Seg=BufferStorage_n_Seg,
     T_start_lower=BufferStorage_T_start_lower,
     T_start_mid=BufferStorage_T_start_mid,
-    T_start_upper=BufferStorage_T_start_upper)
-                                annotation (Placement(transformation(
+    T_start_upper=BufferStorage_T_start_upper,
+    redeclare package Medium2 = Medium,
+    redeclare package Medium1 = Medium) annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=0,
         origin={30,0})));
@@ -148,7 +148,7 @@ model HNHT_Producers_Only
     n_Bending=13) annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=270,
-        origin={70,30})));
+        origin={80,30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe9(
     redeclare package Medium = Medium,
     use_PressureLoss=use_PressureLoss,
@@ -237,7 +237,7 @@ model HNHT_Producers_Only
         origin={-40,-120})));
   ThermalSystemsControlLib.Components.Consumer.IdealConsumerSystem_DefinedMassFlow HeatExchanger1System(
     redeclare package Medium = Medium,                                                                  V_int=0.005,T_start=BufferStorage_T_start_upper,
-    min_return_temp_m_flow_increaser=316.15)                                                            annotation (Placement(transformation(
+    min_return_temp_m_flow_increaser=308.15)                                                            annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=270,
         origin={132,2})));
@@ -296,12 +296,12 @@ model HNHT_Producers_Only
     redeclare package Medium = Medium,                                                                          dp_nominal(displayUnit="Pa") = VSIStorageSystem_dp_nominal, m_flow_nominal=1) annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=0,
-        origin={-28,58})));
+        origin={-28,52})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.PressureDrop VSIStorageSystem_pressureDrop_charge(
     redeclare package Medium = Medium,                                                                       dp_nominal(displayUnit="Pa") = VSIStorageSystem_dp_nominal, m_flow_nominal=1) annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=180,
-        origin={60,56})));
+        origin={60,46})));
   parameter Real CHP1System_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
   parameter Real CHP2System_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
   parameter Real CondensingBoilerSystem_P_gas_calibration_factor=1 "calibration factor for gas consumption" annotation (Dialog(group="Parameter Identification"));
@@ -338,8 +338,6 @@ equation
 
   connect(localState.thermalNetworkState1, localState1) annotation (Line(points={{79,90},{50,90},{50,110}},    color={0,0,0}));
   connect(pipe.port_a, CHP1System.port_b) annotation (Line(points={{0,20},{0,10}}, color={0,127,255}));
-  connect(pipe.port_b, BufferStorage.port_b) annotation (Line(points={{20,20},{40,20},{40,10}}, color={0,127,255}));
-  connect(pipe1.port_a, BufferStorage.port_a) annotation (Line(points={{20,-20},{40,-20},{40,-10}}, color={0,127,255}));
   connect(pipe1.port_b, CHP1System.port_a) annotation (Line(points={{0,-20},{0,-10}}, color={0,127,255}));
   connect(pipe2.port_b, pipe.port_a) annotation (Line(points={{-20,20},{0,20}}, color={0,127,255}));
   connect(pipe2.port_a, CHP2System.port_b) annotation (Line(points={{-40,20},{-40,10}}, color={0,127,255}));
@@ -347,16 +345,12 @@ equation
   connect(pipe3.port_b, CHP2System.port_a) annotation (Line(points={{-40,-20},{-40,-10}}, color={0,127,255}));
   connect(pipe4.port_b, pipe2.port_a) annotation (Line(points={{-60,20},{-40,20}}, color={0,127,255}));
   connect(pipe5.port_a, pipe3.port_b) annotation (Line(points={{-46,-20},{-40,-20}}, color={0,127,255}));
-  connect(pipe8.port_a, BufferStorage.port_b) annotation (Line(points={{60,20},{40,20},{40,10}}, color={0,127,255}));
-  connect(pipe9.port_b, BufferStorage.port_a) annotation (Line(points={{60,-20},{40,-20},{40,-10}}, color={0,127,255}));
   connect(CondensingBoilerSystem.port_b, pipe4.port_a) annotation (Line(points={{-100,10},{-100,20},{-80,20}},
                                                                                                     color={0,127,255}));
   connect(VSIStorageSystem.port_a2, pipe15.port_b) annotation (Line(points={{40,72.1818},{44,72.1818},{44,74},{46,74}},
                                                                                                       color={0,127,255}));
-  connect(VSIStorageSystem.port_b1, pipe12.port_a) annotation (Line(points={{36,72.1818},{20,72.1818},{20,74},{2,74}},
+  connect(VSIStorageSystem.port_b1, pipe12.port_a) annotation (Line(points={{36,72.1818},{36,74},{2,74}},
                                                                                                      color={0,127,255}));
-  connect(VSIStorageSystem.port_b2, BufferStorage.port_a) annotation (Line(points={{40,54},{46,54},{46,-10},{40,-10}}, color={0,127,255}));
-  connect(VSIStorageSystem.port_a1, BufferStorage.port_a) annotation (Line(points={{36,54},{36,-10},{40,-10}}, color={0,127,255}));
   connect(kW_to_W1.u, fHeatFlowRate_StaticHeating) annotation (Line(points={{54,-14.8},{54,-74},{-80,-74},{-80,-120}}, color={0,0,127}));
   connect(kW_to_W1.u, fHeatFlowRate_StaticHeating) annotation (Line(points={{54,-14.8},{54,-74},{-80,-74},{-80,-120}}, color={0,0,127}));
   connect(kW_to_W2.u, fHeatFlowRate_HeatExchanger1) annotation (Line(points={{100,-60.8},{100,-96},{80,-96},{80,-120}}, color={0,0,127}));
@@ -365,13 +359,13 @@ equation
   connect(CentralMachineHeatingSystem.port_a, pipe10.port_b) annotation (Line(points={{194,10},{194,20}}, color={0,127,255}));
   connect(CentralMachineHeatingSystem.port_b, pipe11.port_a) annotation (Line(points={{194,-10},{194,-20}}, color={0,127,255}));
   connect(kW_to_W3.y, CentralMachineHeatingSystem.Q_flow) annotation (Line(points={{164,-5.6},{164,0},{182,0}}, color={0,0,127}));
-  connect(pipe8.port_b, StaticHeatingSystem.port_a) annotation (Line(points={{80,20},{80,10},{78,10}},
+  connect(pipe8.port_b, StaticHeatingSystem.port_a) annotation (Line(points={{90,20},{90,10},{78,10}},
                                                                                                color={0,127,255}));
   connect(StaticHeatingSystem.port_b, pipe9.port_a) annotation (Line(points={{78,-10},{78,-16},{80,-16},{80,-20}},
                                                                                                  color={0,127,255}));
   connect(kW_to_W1.y, StaticHeatingSystem.Q_flow) annotation (Line(points={{54,-5.6},{54,0},{66,0}}, color={0,0,127}));
   connect(boundary.ports[1], CentralMachineHeatingSystem.port_b) annotation (Line(points={{208,-40},{200,-40},{200,-16},{194,-16},{194,-10}}, color={0,127,255}));
-  connect(pipe6.port_a, pipe8.port_b) annotation (Line(points={{112,20},{80,20}}, color={0,127,255}));
+  connect(pipe6.port_a, pipe8.port_b) annotation (Line(points={{112,20},{90,20}}, color={0,127,255}));
   connect(pipe6.port_b, HeatExchanger1System.port_a) annotation (Line(points={{132,20},{132,12}}, color={0,127,255}));
   connect(pipe6.port_b, pipe10.port_a) annotation (Line(points={{132,20},{174,20}}, color={0,127,255}));
   connect(pipe9.port_a, pipe7.port_a) annotation (Line(points={{80,-20},{112,-20}}, color={0,127,255}));
@@ -385,9 +379,15 @@ equation
   connect(m3h_to_kgs3.u, fVolumeFlow_CentralMachineHeating) annotation (Line(points={{176,-66.8},{176,-80},{220,-80},{220,-120}}, color={0,0,127}));
   connect(CondensingBoilerSystem.port_a, CondensingBoilerSystem_pressureDrop.port_b) annotation (Line(points={{-100,-10},{-100,-20},{-96,-20}}, color={0,127,255}));
   connect(CondensingBoilerSystem_pressureDrop.port_a, pipe5.port_b) annotation (Line(points={{-76,-20},{-66,-20}}, color={0,127,255}));
-  connect(pipe12.port_b, VSIStorageSystem_pressureDrop_discharge.port_b) annotation (Line(points={{-18,74},{-18,68}}, color={0,127,255}));
-  connect(VSIStorageSystem_pressureDrop_discharge.port_a, BufferStorage.port_b) annotation (Line(points={{-18,48},{-18,42},{40,42},{40,10}}, color={0,127,255}));
-  connect(pipe15.port_a, VSIStorageSystem_pressureDrop_charge.port_a) annotation (Line(points={{66,74},{66,70},{50,70},{50,66}}, color={0,127,255}));
-  connect(VSIStorageSystem_pressureDrop_charge.port_b, BufferStorage.port_b) annotation (Line(points={{50,46},{50,20},{40,20},{40,10}}, color={0,127,255}));
+  connect(BufferStorage.port_b2, VSIStorageSystem_pressureDrop_charge.port_b) annotation (Line(points={{40,10},{40,30},{50,30},{50,36}}, color={0,127,255}));
+  connect(VSIStorageSystem.port_b2, BufferStorage.port_a2) annotation (Line(points={{40,54},{40,38},{44,38},{44,-10},{40,-10}}, color={0,127,255}));
+  connect(VSIStorageSystem.port_a1, BufferStorage.port_b1) annotation (Line(points={{36,54},{36,44},{12,44},{12,-10},{36,-10}}, color={0,127,255}));
+  connect(VSIStorageSystem_pressureDrop_discharge.port_a, BufferStorage.port_a1) annotation (Line(points={{-18,42},{-18,36},{36,36},{36,10}}, color={0,127,255}));
+  connect(pipe1.port_a, BufferStorage.port_b1) annotation (Line(points={{20,-20},{36,-20},{36,-10}}, color={0,127,255}));
+  connect(pipe9.port_b, BufferStorage.port_a2) annotation (Line(points={{60,-20},{40,-20},{40,-10}}, color={0,127,255}));
+  connect(pipe.port_b, BufferStorage.port_a1) annotation (Line(points={{20,20},{36,20},{36,10}}, color={0,127,255}));
+  connect(BufferStorage.port_b2, pipe8.port_a) annotation (Line(points={{40,10},{40,20},{70,20}}, color={0,127,255}));
+  connect(VSIStorageSystem_pressureDrop_charge.port_a, pipe15.port_a) annotation (Line(points={{50,56},{50,68},{66,68},{66,74}}, color={0,127,255}));
+  connect(VSIStorageSystem_pressureDrop_discharge.port_b, pipe12.port_b) annotation (Line(points={{-18,62},{-18,74}}, color={0,127,255}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(coordinateSystem(preserveAspectRatio=false)));
 end HNHT_Producers_Only;

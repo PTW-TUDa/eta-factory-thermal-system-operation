@@ -51,7 +51,6 @@ HNHT_CHP2System_WMZ32x_sensorState_fVolumeFlowRate;;;HNHT.CHP2System.WMZ32x.sens
 HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate;;;HNHT.CHP2System.WMZ32x.sensorState.fHeatFlowRate;;True;;;;;;;;
 HNHT_CondensingBoilerSystem_WMZ331_sensorState_fVolumeFlowRate;;;HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate;;True;;;;;;;;
 HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate;;;HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate;;True;;;;;;;;
-HNHT_BufferStorage_WMZx01_sensorState_fVolumeFlowRate;;;HNHT.BufferStorage.WMZx01.sensorState.fVolumeFlowRate;;True;;;;;;;;
 HNHT_VSIStorageSystem_WMZ305_sensorState_fVolumeFlowRate;;;HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate;;True;;;;;;;;
 HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fVolumeFlowRate;;;HNHT.CentralMachineHeatingSystem.WMZxxx.sensorState.fVolumeFlowRate;;True;;;;;;;;
 HNHT_StaticHeatingSystem_WMZ350_sensorState_fVolumeFlowRate;;;HNHT.StaticHeatingSystem.WMZxxx.sensorState.fVolumeFlowRate;;True;;;;;;;;

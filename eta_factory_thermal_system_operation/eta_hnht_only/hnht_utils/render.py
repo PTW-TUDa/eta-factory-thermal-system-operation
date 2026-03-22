@@ -200,9 +200,6 @@ class Plotter:
         ax.plot(x, y["HNHT_CHP2System_WMZ32x_sensorState_fVolumeFlowRate"], color="orange", label="CHP2")
         ax.plot(x, y["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fVolumeFlowRate"], color="peru", label="Boiler")
         ax.plot(
-            x, y["HNHT_BufferStorage_WMZx01_sensorState_fVolumeFlowRate"], color="black", linestyle="--", label="Buffer"
-        )
-        ax.plot(
             x, y["HNHT_VSIStorageSystem_WMZ305_sensorState_fVolumeFlowRate"], color="grey", linestyle="--", label="VSI"
         )
 
@@ -444,9 +441,6 @@ class Plotter:
         ax.plot(x, y["HNHT_CHP1System_WMZ32x_sensorState_fVolumeFlowRate"], color="red", label="CHP1")
         ax.plot(x, y["HNHT_CHP2System_WMZ32x_sensorState_fVolumeFlowRate"], color="orange", label="CHP2")
         ax.plot(x, y["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fVolumeFlowRate"], color="peru", label="Boiler")
-        ax.plot(
-            x, y["HNHT_BufferStorage_WMZx01_sensorState_fVolumeFlowRate"], color="black", linestyle="--", label="Buffer"
-        )
         ax.plot(
             x,
             (
@@ -721,15 +715,6 @@ class Plotter:
 
         # --- Volume Flows Storage ---
 
-        ax = axes[4]
-        ax.plot(x, y1["HNHT_BufferStorage_WMZx01_sensorState_fVolumeFlowRate"], color="black", label="Buffer sim")
-        ax.plot(
-            x,
-            y2["HNHT_BufferStorage_WMZx01_sensorState_fVolumeFlowRate"],
-            color="black",
-            linestyle="dotted",
-            label="Buffer real",
-        )
         ax.plot(x, y1["HNHT_VSIStorageSystem_WMZ305_sensorState_fVolumeFlowRate"], color="grey", label="VSI sim")
         ax.plot(
             x,

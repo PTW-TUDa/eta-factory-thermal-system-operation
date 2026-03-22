@@ -11,8 +11,8 @@ equation
     localState.fTargetTemperature_HNLT_Heating = 273.15+40;
     localState.fTargetTemperature_CN = 273.15+15;
 
-    localState.aTemperatureLimits_HNHT = {273.15+40,273.15+70};
-    localState.aTemperatureLimits_HNLT = {273.15+30,273.15+55};
+    localState.aTemperatureLimits_HNHT = {273.15+40,273.15+85};
+    localState.aTemperatureLimits_HNLT = {273.15+25,273.15+55};
     localState.aTemperatureLimits_CN = {273.15+10,273.15+25};
   else
     localState.fTargetTemperature_HNHT_Heating = 273.15+70;
