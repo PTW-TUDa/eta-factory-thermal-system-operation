@@ -13,12 +13,13 @@ from pathlib import Path
 from typing import Any
 
 import torch as th
-import wandb
 import yaml
 from eta_ctrl import EtaCtrl
 from eta_ctrl.common import LinearSchedule
 from eta_ctrl.config import Config
 from wandb.integration.sb3 import WandbCallback
+
+import wandb
 
 log = logging.getLogger(__name__)
 
@@ -361,7 +362,7 @@ class WandbSweep:
                 root_path=self.root_path,
                 config_name=self.ctrl_config_name,
                 config_overwrite=self.ctrl_config_overwrite_learn,
-                relpath_config=self.relpath_config,
+                config_relpath=self.relpath_config,
             )
 
             experiment_learn.learn(series_name=self.series_name, run_name=run_name, callbacks=callbacks)
@@ -373,7 +374,7 @@ class WandbSweep:
                 root_path=self.root_path,
                 config_name=self.ctrl_config_name,
                 config_overwrite=self.ctrl_config_overwrite_play,
-                relpath_config=self.relpath_config,
+                config_relpath=self.relpath_config,
             )
             experiment_play.play(series_name=self.series_name, run_name=run_name)
 
