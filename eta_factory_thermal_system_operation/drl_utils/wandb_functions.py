@@ -20,7 +20,6 @@ from eta_ctrl.common import LinearSchedule
 from eta_ctrl.config import Config
 from wandb.integration.sb3 import WandbCallback
 
-
 log = logging.getLogger(__name__)
 
 
