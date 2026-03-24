@@ -1,14 +1,14 @@
 program: ppo_sweep.py  # Your script (for CLI runs)
-name: sweepdemo  # Name of the sweep
+name: hnht_sweep  # Name of the sweep
 method: random  # 'grid' for exhaustive, 'bayes' for optimized search or random for random search
 metric:
-  name: eval/total_episode_reward  # Optimize for total in play()
+  name: eval/reward_total  # Optimize for total episode reward in play()
   goal: minimize
 parameters:
   settings.n_environments:
     values: [4, 8, 16, 32]
   settings.n_episodes_learn:
-    values: [200, 500, 1000, 3000, 5000]
+    values: [200, 500, 1000, 3000]
   agent_specific.gamma:
     values: [0.95, 0.99, 0.999, 0.9999]
   agent_specific.n_steps:
