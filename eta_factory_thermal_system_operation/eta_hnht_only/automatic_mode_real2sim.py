@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pathlib
 
-from eta_utility.eta_x import ETAx
+from eta_ctrl.core import EtaCtrl
 
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.config_extractor_real2sim import (
     get_experiment_config_from_live_experiment,
@@ -16,21 +16,21 @@ def main() -> None:
     root_path = pathlib.Path(__file__).parent
 
     config_overwrite = get_experiment_config_from_live_experiment(
-        root_path=root_path, result_folder="eta_hnht_only_live_20250929"
+        root_path=root_path, result_folder="automatic_mode_live_20260320"
     )
 
     config_overwrite["environment_specific"]["fmu_parameters_path"] = (
         "eta_factory_thermal_system_operation/eta_hnht_only/results/parameter_identification_20250916/results_experiment_1.json"
     )
 
-    experiment_1 = ETAx(
+    experiment_1 = EtaCtrl(
         root_path=root_path,
         config_name="eta_hnht_only_rulebased",
         config_overwrite=config_overwrite,
-        relpath_config="config/",
+        config_relpath="config/",
     )
 
-    experiment_1.play("eta_hnht_only_sim_20250929_identified", "experiment_1")
+    experiment_1.play(series_name="automatic_mode_live_20260320_sim", run_name="experiment_1")
 
 
 if __name__ == "__main__":

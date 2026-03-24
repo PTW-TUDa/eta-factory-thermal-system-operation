@@ -35,6 +35,10 @@ def get_experiment_config_from_live_experiment(
     dt_start = datetime.strptime(experiment_scenario["time"].iloc[0], "%Y-%m-%d %H:%M:%S")  # noqa: DTZ007
     dt_end = datetime.strptime(experiment_scenario["time"].iloc[-1], "%Y-%m-%d %H:%M:%S")  # noqa: DTZ007
 
+    # get full minutes for ETACtrl
+    dt_start = dt_start.replace(second=0)
+    dt_end = dt_end.replace(second=0)
+
     buffer_init_temp_upper = experiment_scenario["buffer_storage_upper_temperature"].iloc[0]
     buffer_init_temp_mid = experiment_scenario["buffer_storage_mid_temperature"].iloc[0]
     buffer_init_temp_lower = experiment_scenario["buffer_storage_lower_temperature"].iloc[0]
@@ -50,13 +54,13 @@ def get_experiment_config_from_live_experiment(
         "settings": {
             "n_environments": 1,
             "n_episodes_play": 1,
-            "episode_duration": episode_duration,
+            "episode_duration": episode_duration - sampling_time,
             "sampling_time": sampling_time,
             "plot_interval": 1,
-        },
-        "environment_specific": {
             "scenario_time_begin": dt_start,
             "scenario_time_end": dt_end,
+        },
+        "environment_specific": {
             "random_sampling": False,
             "real_scenario_path": root_path / "results" / result_folder / scenario_name_for_plotter,
             "buffer_storage_upper_init_range": [buffer_init_temp_upper, buffer_init_temp_upper],
@@ -67,10 +71,9 @@ def get_experiment_config_from_live_experiment(
             "vsi_storage_lower_init_range": [vsi_init_temp_lower, vsi_init_temp_lower],
             "scenario_files": [
                 {
-                    "path": scenario_path,
+                    "path": str(scenario_path),
                     "time_conversion_str": "%Y-%m-%d %H:%M:%S",
                     "interpolation_method": "ffill",
-                    "resample_time": None,
                 }
             ],
         },
