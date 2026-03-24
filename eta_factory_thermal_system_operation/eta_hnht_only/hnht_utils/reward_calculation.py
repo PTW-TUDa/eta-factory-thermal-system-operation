@@ -1,5 +1,7 @@
+import json
 import logging
-from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.evaluation import EpisodeEvaluator
 
@@ -8,7 +10,6 @@ logger = logging.getLogger(__name__)
 SECONDS_PER_HOUR = 3600
 
 
-@dataclass
 class RewardCalculator:
     """
     Calculates step rewards for reinforcement learning agents.
@@ -16,13 +17,7 @@ class RewardCalculator:
     since agents optimise for maximum reward.
     """
 
-    sampling_time: float
-    reward_settings: dict
-    state: dict = field(default_factory=dict)
-    previous_state: dict = field(default_factory=dict)
-    n_steps: int = 0
-
-    REQUIRED_STATE_KEYS: frozenset = frozenset(
+    REQUIRED_STATE_KEYS = frozenset(
         {
             "HNHT_CHP1System_P_el",
             "HNHT_CHP2System_P_el",
@@ -40,129 +35,196 @@ class RewardCalculator:
             "HNHT_VSIStorageSystem_localState_bLoading",
             "absolute_temperature_error",
             "Strategy_localState_bAlgorithmPermission_HNHT",
+            "HNHT_CHP1System_CHP_runtime",
+            "HNHT_CHP2System_CHP_runtime",
         }
     )
 
-    REQUIRED_REWARD_SETTINGS_KEYS: frozenset = frozenset(
+    REQUIRED_REWARD_SETTINGS_KEYS = frozenset(
         {
             "chp1_maintenance_costs",
             "chp2_maintenance_costs",
             "temperature_costs",
             "chp1_switching_costs",
             "chp2_switching_costs",
+            "chp1_runtime_violation_costs",
+            "chp2_runtime_violation_costs",
             "CondensingBoiler_switching_costs",
             "vsi_storage_switching_costs",
             "termination_costs",
         }
     )
 
-    def check_state_variables(self) -> bool:
-        missing_state = self.REQUIRED_STATE_KEYS - self.state.keys()
-        missing_settings = self.REQUIRED_REWARD_SETTINGS_KEYS - self.reward_settings.keys()
+    def __init__(self, sampling_time: float, reward_settings: dict[str, float]) -> None:
+        self.sampling_time = sampling_time
+        self.reward_settings = reward_settings
 
-        if missing_state or missing_settings:
+        path = Path("eta_factory_thermal_system_operation/eta_hnht_only/data/eta_hnht_only_system.json")
+        with path.open() as file:
+            self.hnht_only_system_data = json.load(file)
+
+    def check_required_inputs(self, state: dict, previous_state: dict, n_steps: int) -> bool:
+        missing_state = self.REQUIRED_STATE_KEYS - state.keys()
+        missing_reward_settings = self.REQUIRED_REWARD_SETTINGS_KEYS - self.reward_settings.keys()
+
+        missing_previous_state = set()
+        if n_steps > 0:
+            missing_previous_state = self.REQUIRED_STATE_KEYS - previous_state.keys()
+
+        if missing_state or missing_previous_state or missing_reward_settings:
             logger.info(
-                "Missing state keys for reward calculation. "
-                "Assuming reward 0. Missing keys: %s | Missing settings keys: %s",
+                "Missing keys for reward calculation. "
+                "Missing state keys: %s | Missing previous state keys: %s | Missing settings keys: %s",
                 missing_state,
-                missing_settings,
+                missing_previous_state,
+                missing_reward_settings,
             )
             return False
+
         return True
 
     @staticmethod
-    def _switch_cost(u_old: float, u_new: float, penalty: float) -> float:
-        """Returns `penalty` when a binary signal transitions across zero, else 0."""
-        crossed_zero = (u_old <= 0 < u_new) or (u_new <= 0 < u_old)
+    def _switch_cost(old_value: float, new_value: float, penalty: float) -> float:
+        """Returns penalty when a binary signal transitions across zero, else 0."""
+        crossed_zero = (old_value <= 0 < new_value) or (new_value <= 0 < old_value)
         return penalty if crossed_zero else 0.0
 
-    def _calc_electricity_costs(self) -> None:
-        s = self.state
+    def _calc_electricity_costs(self, state: dict) -> None:
         (
-            s["electricity_costs"],
-            s["remuneration_feed_in"],
-            s["remuneration_self_consumption"],
+            state["electricity_costs"],
+            state["remuneration_feed_in"],
+            state["remuneration_self_consumption"],
         ) = EpisodeEvaluator.calc_energy_costs(
             sampling_time=self.sampling_time,
-            p_chp=(s["HNHT_CHP1System_P_el"] + s["HNHT_CHP2System_P_el"]),
-            p_hnht=s["hnht_electricity_consumption"],
-            p_eta_without_hnht=s["eta_without_hnht_electric_power"],
-            c_el_price=s["price_electricity_00h"],
-            c_feed_in_tariff=s["feed_in_tariff"],
-            c_self_consumption_remuneration=s["chp_remuneration_self_consumption"],
+            p_chp=state["HNHT_CHP1System_P_el"] + state["HNHT_CHP2System_P_el"],
+            p_hnht=state["hnht_electricity_consumption"],
+            p_eta_without_hnht=state["eta_without_hnht_electric_power"],
+            c_el_price=state["price_electricity_00h"],
+            c_feed_in_tariff=state["feed_in_tariff"],
+            c_self_consumption_remuneration=state["chp_remuneration_self_consumption"],
         )
 
-    def _calc_gas_costs(self) -> None:
-        s = self.state
-        s["gas_costs"] = s["price_gas_00h"] * s["hnht_gas_consumption"] * self.sampling_time / SECONDS_PER_HOUR
-
-    def _calc_maintenance_costs(self) -> None:
-        s, rs = self.state, self.reward_settings
-        s["maintenance_costs"] = (
-            rs["chp1_maintenance_costs"] * s["HNHT_CHP1System_CHP_bStatusOn"] * self.sampling_time / SECONDS_PER_HOUR
-        ) + (rs["chp2_maintenance_costs"] * s["HNHT_CHP2System_CHP_bStatusOn"] * self.sampling_time / SECONDS_PER_HOUR)
-
-    def _calc_temperature_costs(self) -> None:
-        # absolute_temperature_error is positive
-        self.state["temperature_costs"] = (
-            self.reward_settings["temperature_costs"] * self.state["absolute_temperature_error"]
+    def _calc_gas_costs(self, state: dict) -> None:
+        state["gas_costs"] = (
+            state["price_gas_00h"] * state["hnht_gas_consumption"] * self.sampling_time / SECONDS_PER_HOUR
         )
 
-    def _calc_switching_costs(self) -> None:
-        if self.n_steps == 0:
-            self.state["switching_costs"] = 0.0
+    def _calc_maintenance_costs(self, state: dict) -> None:
+        state["maintenance_costs"] = (
+            self.reward_settings["chp1_maintenance_costs"]
+            * state["HNHT_CHP1System_CHP_bStatusOn"]
+            * self.sampling_time
+            / SECONDS_PER_HOUR
+        ) + (
+            self.reward_settings["chp2_maintenance_costs"]
+            * state["HNHT_CHP2System_CHP_bStatusOn"]
+            * self.sampling_time
+            / SECONDS_PER_HOUR
+        )
+
+    def _calc_temperature_costs(self, state: dict) -> None:
+        """Calculate and store quadratic temperature deviation cost."""
+        state["temperature_costs"] = (
+            self.reward_settings["temperature_costs"] * state["absolute_temperature_error"] ** 2
+        )
+
+    def _runtime_violation_costs(self, state: dict, previous_state: dict, n_steps: int) -> None:
+        """
+        Calculates the runtime violation costs. Runtime is given in hours.
+        """
+        if n_steps == 0:
+            state["runtime_violation_costs"] = 0.0
             return
 
-        s, ps, rs = self.state, self.previous_state, self.reward_settings
-        sc = self._switch_cost
+        chp1_min_runtime = self.hnht_only_system_data["chp1"]["min_runtime"]["value"]
+        chp2_min_runtime = self.hnht_only_system_data["chp2"]["min_runtime"]["value"]
 
-        self.state["switching_costs"] = (
-            sc(ps["HNHT_CHP1System_CHP_bStatusOn"], s["HNHT_CHP1System_CHP_bStatusOn"], rs["chp1_switching_costs"])
-            + sc(ps["HNHT_CHP2System_CHP_bStatusOn"], s["HNHT_CHP2System_CHP_bStatusOn"], rs["chp2_switching_costs"])
-            + sc(
-                ps["HNHT_CondensingBoilerSystem_controlState_bStatusOn"],
-                s["HNHT_CondensingBoilerSystem_controlState_bStatusOn"],
-                rs["CondensingBoiler_switching_costs"],
+        runtime_violation_costs = 0.0
+        # chp runtime is already overwritten in state, therefore use previous state
+        if (
+            state["HNHT_CHP1System_CHP_bStatusOn"] < previous_state["HNHT_CHP1System_CHP_bStatusOn"]
+            and previous_state["HNHT_CHP1System_CHP_runtime"] < chp1_min_runtime
+        ):
+            runtime_violation_costs += self.reward_settings["chp1_runtime_violation_costs"]
+
+        if (
+            state["HNHT_CHP2System_CHP_bStatusOn"] < previous_state["HNHT_CHP2System_CHP_bStatusOn"]
+            and previous_state["HNHT_CHP2System_CHP_runtime"] < chp2_min_runtime
+        ):
+            runtime_violation_costs += self.reward_settings["chp2_runtime_violation_costs"]
+
+        state["runtime_violation_costs"] = runtime_violation_costs
+
+    def _calc_switching_costs(self, state: dict, previous_state: dict, n_steps: int) -> None:
+        if n_steps == 0:
+            state["switching_costs"] = 0.0
+            return
+
+        state["switching_costs"] = (
+            self._switch_cost(
+                previous_state["HNHT_CHP1System_CHP_bStatusOn"],
+                state["HNHT_CHP1System_CHP_bStatusOn"],
+                self.reward_settings["chp1_switching_costs"],
             )
-            + sc(
-                ps["HNHT_VSIStorageSystem_controlState_bStatusOn"],
-                s["HNHT_VSIStorageSystem_controlState_bStatusOn"],
-                rs["vsi_storage_switching_costs"],
+            + self._switch_cost(
+                previous_state["HNHT_CHP2System_CHP_bStatusOn"],
+                state["HNHT_CHP2System_CHP_bStatusOn"],
+                self.reward_settings["chp2_switching_costs"],
             )
-            + sc(
-                ps["HNHT_VSIStorageSystem_localState_bLoading"],
-                s["HNHT_VSIStorageSystem_localState_bLoading"],
-                rs["vsi_storage_switching_costs"],
+            + self._switch_cost(
+                previous_state["HNHT_CondensingBoilerSystem_controlState_bStatusOn"],
+                state["HNHT_CondensingBoilerSystem_controlState_bStatusOn"],
+                self.reward_settings["CondensingBoiler_switching_costs"],
+            )
+            + self._switch_cost(
+                previous_state["HNHT_VSIStorageSystem_controlState_bStatusOn"],
+                state["HNHT_VSIStorageSystem_controlState_bStatusOn"],
+                self.reward_settings["vsi_storage_switching_costs"],
+            )
+            + self._switch_cost(
+                previous_state["HNHT_VSIStorageSystem_localState_bLoading"],
+                state["HNHT_VSIStorageSystem_localState_bLoading"],
+                self.reward_settings["vsi_storage_switching_costs"],
             )
         )
 
-    def _calc_termination_costs(self) -> None:
-        self.state["termination_costs"] = (
+    def _calc_termination_costs(self, state: dict) -> None:
+        state["termination_costs"] = (
             self.reward_settings["termination_costs"]
-            if not self.state["Strategy_localState_bAlgorithmPermission_HNHT"]
+            if not state["Strategy_localState_bAlgorithmPermission_HNHT"]
             else 0.0
         )
 
-    def calc_reward(self) -> float:
-        if not self.check_state_variables():
+    def calc_reward(
+        self,
+        state: dict[str, Any],
+        previous_state: dict[str, Any],
+        n_steps: int,
+    ) -> float:
+        """
+        Calulcate rewards and updates outer state. Returns the negative total reward.
+        """
+        if not self.check_required_inputs(state, previous_state, n_steps):
             return 0.0
 
-        self._calc_electricity_costs()
-        self._calc_gas_costs()
-        self._calc_maintenance_costs()
-        self._calc_temperature_costs()
-        self._calc_switching_costs()
-        self._calc_termination_costs()
+        self._calc_electricity_costs(state)
+        self._calc_gas_costs(state)
+        self._calc_maintenance_costs(state)
+        self._calc_temperature_costs(state)
+        self._calc_switching_costs(state, previous_state, n_steps)
+        self._runtime_violation_costs(state, previous_state, n_steps)
+        self._calc_termination_costs(state)
 
-        self.state["reward_total"] = (
-            self.state["electricity_costs"]
-            + self.state["remuneration_feed_in"]
-            + self.state["remuneration_self_consumption"]
-            + self.state["gas_costs"]
-            + self.state["maintenance_costs"]
-            + self.state["temperature_costs"]
-            + self.state["switching_costs"]
-            + self.state["termination_costs"]
+        state["reward_total"] = (
+            state["electricity_costs"]
+            + state["remuneration_feed_in"]
+            + state["remuneration_self_consumption"]
+            + state["gas_costs"]
+            + state["maintenance_costs"]
+            + state["temperature_costs"]
+            + state["switching_costs"]
+            + state["runtime_violation_costs"]
+            + state["termination_costs"]
         )
 
-        return float(-self.state["reward_total"])
+        return float(-state["reward_total"])
