@@ -21,10 +21,10 @@ path_results = Path("eta_factory_thermal_system_operation") / "eta_hnht_only" / 
 path_to_fmu = Path("eta_factory_thermal_system_operation") / "eta_hnht_only" / "environment" / "eta_hnht_only.fmu"
 
 # specific paths for scenario
-path_to_scenario_csv = path_results / "eta_hnht_only_live_20250916" / "experiment_1_000-01_episode_real2sim.csv"
-path_to_results_csv = path_results / "eta_hnht_only_live_20250916" / "experiment_1_000-01_episode.csv"
-series_name = "parameter_identification_20250916"
-episode_duration = SECONDS_PER_HOUR * 4
+path_to_scenario_csv = path_results / "automatic_mode_live_20260320" / "experiment_1_000-01_episode_real2sim.csv"
+path_to_results_csv = path_results / "automatic_mode_live_20260320" / "experiment_1_000-01_episode.csv"
+series_name = "parameter_identification_20260320"
+episode_duration = SECONDS_PER_HOUR * 24 * 3
 run_name = "experiment_1"
 
 # setting variance limits for all variance parameters
@@ -69,11 +69,11 @@ csv_to_fmu_inputs = get_scenario_id_to_ext_id_mappings(
 experiment_list = [
     {
         "fmu_output_to_scenario_target": {
-            "HNHT.CHP1System.P_gas": "HNHT.CHP1System.P_gas",
-            "HNHT.CHP1System.P_el": "HNHT.CHP1System.P_el",
-            "HNHT.CHP2System.P_gas": "HNHT.CHP2System.P_gas",
-            "HNHT.CHP2System.P_el": "HNHT.CHP2System.P_el",
-            "HNHT.CondensingBoilerSystem.P_gas": "HNHT.CondensingBoilerSystem.P_gas",
+            "HNHT.CHP1System.P_gas": "HNHT_CHP1System_P_gas",
+            "HNHT.CHP1System.P_el": "HNHT_CHP1System_P_el",
+            "HNHT.CHP2System.P_gas": "HNHT_CHP2System_P_gas",
+            "HNHT.CHP2System.P_el": "HNHT_CHP2System_P_el",
+            "HNHT.CondensingBoilerSystem.P_gas": "HNHT_CondensingBoilerSystem_P_gas",
         },
         "PI_days": {
             1: [
@@ -126,7 +126,7 @@ for idx, experiment in enumerate(experiment_list):
             initial_guess=initial_guess,
             variances=selected_variances,
             diff_step=0.1,
-            step_size=30,
+            step_size=60,
             episode_duration=episode_duration,
             scenario_to_fmu_inputs=csv_to_fmu_inputs,
             fmu_output_to_scenario_target=fmu_output_to_scenario_target,
