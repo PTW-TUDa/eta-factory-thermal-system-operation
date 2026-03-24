@@ -70,6 +70,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         reward_settings,
         record_trajectory: bool = False,
         evaluate_rollouts: bool = False,
+        save_wandb_summary_on_render: bool = False,
         **kwargs: Any,
     ):
         super().__init__(
@@ -104,13 +105,16 @@ class HeatingNetworkHighTemperature(SimEnv):
         # init episode statistics
         self.episode_df = pd.DataFrame()
 
+        # define file name prefix
+        self.file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
+
         # build final state_config
         self.state_config = state_config
 
         # init wandb summaries
         # use a maximum len as it might be not cleared without a callback
         self.wandb_episode_summaries = deque(maxlen=100)
-        self.wandb_summary = {}
+        self.save_wandb_summary_on_render = save_wandb_summary_on_render
 
         available_action_maps: dict[str, type[BaseActionMap]] = {
             "AutomaticActionMap": AutomaticActionMap,
@@ -258,13 +262,11 @@ class HeatingNetworkHighTemperature(SimEnv):
             return: reward (float)
         """
 
-        if not hasattr(self, "reward_calculator"):
-            raise ValueError("Tried to calculate a reward, but no RewardCalculator was initialized")
-        self.reward_calculator.state = self.state
-        self.reward_calculator.previous_state = self.previous_state
-        self.reward_calculator.n_steps = self.n_steps
-
-        return self.reward_calculator.calc_reward()
+        return self.reward_calculator.calc_reward(
+            state=self.state,
+            previous_state=self.previous_state,
+            n_steps=self.n_steps,
+        )
 
     def _reset(
         self,
@@ -280,10 +282,9 @@ class HeatingNetworkHighTemperature(SimEnv):
         """
         # Evaluate previous episode from state_log_longtime if evaluation should be happening on rollouts
         if self.n_episodes > 0 and self.evaluate_rollouts:  # skip first initial reset
-            self._evaluate_episode()
+            self._evaluate_rollout()
 
         if self.record_trajectory:
-            self.file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
             file_name = Path(f"{self.file_name_prefix}_episode_trajectory.npz")
 
             self.trajectory_recorder.reset(file_name=file_name)
@@ -349,7 +350,7 @@ class HeatingNetworkHighTemperature(SimEnv):
 
         return episode_df.bfill().infer_objects(copy=False)
 
-    def _evaluate_episode(self):
+    def _evaluate_rollout(self):
         # Create DataFrame from state_log_longtime as state_log is already cleared
         latest_episode_log_df = self._get_latest_state_log_longtime()
         if latest_episode_log_df is None:
@@ -362,16 +363,9 @@ class HeatingNetworkHighTemperature(SimEnv):
             episode_duration=self.episode_duration,
         )
 
-        self.episode_evaluation_dict = episode_evaluator.evaluate_hnht_only_episode(save_name=self.file_name_ep_metrics)
+        episode_evaluation_dict = episode_evaluator.evaluate_hnht_only_episode()
 
-        # wandb logging and add total reward
-        summary = copy.deepcopy(self.episode_evaluation_dict)
-        if "reward_total" in latest_episode_log_df.columns:
-            summary["total_episode_reward"] = float(latest_episode_log_df["reward_total"].sum())
-        else:
-            logger.warning("'reward_total' not found in episode data.")
-        self.wandb_summary = summary
-        self.wandb_episode_summaries.append(summary)
+        self.wandb_episode_summaries.append(copy.deepcopy(episode_evaluation_dict))
 
     def pop_wandb_episode_summaries(self) -> list[dict]:
         items = list(self.wandb_episode_summaries)
@@ -379,10 +373,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         return items
 
     def render(self):
-        """Function to render episode results after evaluation.
-        Metrics to be plotted are calculated inside the render by calling _evaluate_episode()."""
-
-        self.file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
+        """Function to render episode results after evaluation."""
 
         self.render_name_ep_metrics = Path(f"{self.file_name_prefix}_episode_evaluation.pdf")
         self.render_name_sim2real_metrics = Path(f"{self.file_name_prefix}_episode_sim2real_evaluation.pdf")
@@ -402,13 +393,41 @@ class HeatingNetworkHighTemperature(SimEnv):
         )
         metric_render = MetricRender(path_results=self.series_results_path)
 
-        self.episode_evaluation_dict = episode_evaluator.evaluate_hnht_only_episode(save_name=self.file_name_ep_metrics)
+        episode_evaluation_dict = episode_evaluator.evaluate_hnht_only_episode(save_name=self.file_name_ep_metrics)
         metric_render.render_hnht_only_evaluation_metrics(
-            save_name=self.render_name_ep_metrics, episode_evaluation_dict=self.episode_evaluation_dict
+            save_name=self.render_name_ep_metrics, episode_evaluation_dict=episode_evaluation_dict
         )
 
+        if self.save_wandb_summary_on_render:
+            # Create a copy so original evaluation dict is not modified
+            wandb_summary = copy.deepcopy(episode_evaluation_dict)
+
+            # Map episode_df column names to summary key names
+            reward_key_mapping = {
+                "electricity_costs": "reward_electricity_costs",
+                "remuneration_feed_in": "reward_remuneration_feed_in",
+                "remuneration_self_consumption": "reward_remuneration_self_consumption",
+                "gas_costs": "reward_gas_costs",
+                "maintenance_costs": "reward_maintenance_costs",
+                "temperature_costs": "reward_temperature_costs",
+                "switching_costs": "reward_switching_costs",
+                "runtime_violation_costs": "reward_runtime_violation_costs",
+                "termination_costs": "reward_termination_costs",
+                "reward_total": "reward_total",
+            }
+
+            # Add aggregated reward metrics (sum over episode)
+            for source_key, target_key in reward_key_mapping.items():
+                if source_key in self.episode_df.columns:
+                    wandb_summary[target_key] = float(self.episode_df[source_key].sum())
+                else:
+                    logger.warning("'%s' not found in episode_df.", source_key)
+
+            # Save summary
+            self._save_wandb_summary(wandb_summary=wandb_summary)
+
         if self.real_scenario_path is not None:
-            self.episode_sim2real_gap_dict = episode_evaluator.evaluate_hnht_only_sim2real_gap(
+            episode_sim2real_gap_dict = episode_evaluator.evaluate_hnht_only_sim2real_gap(
                 real_scenario_path=self.real_scenario_path, save_name=self.file_name_sim2real_metrics
             )
 
@@ -435,7 +454,7 @@ class HeatingNetworkHighTemperature(SimEnv):
             if hasattr(self, "episode_sim2real_gap_dict"):
                 metric_render.render_hnht_only_evaluation_metrics(
                     save_name=self.render_name_sim2real_metrics,
-                    episode_evaluation_dict=self.episode_sim2real_gap_dict,
+                    episode_evaluation_dict=episode_sim2real_gap_dict,
                 )
 
     def _get_and_save_state_log(self) -> pd.DataFrame:
@@ -460,3 +479,15 @@ class HeatingNetworkHighTemperature(SimEnv):
         )
 
         return episode_df
+
+    def _save_wandb_summary(self, wandb_summary: dict[str, Any]) -> None:
+        """
+        Write current logs to results path.
+        This function does not use the prefix, so it overwrites the wandb summary.
+        """
+        save_path = Path(self.series_results_path) / f"{self.config_run.name}_wandb_summary.json"
+        try:
+            with Path.open(save_path, "w") as f:
+                json.dump(wandb_summary, f, indent=4, sort_keys=True)
+        except Exception:
+            logger.exception("Failed to save wandb summary.")

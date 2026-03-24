@@ -25,24 +25,13 @@ def main() -> None:
             "n_environments": 16,
             "n_episodes_learn": 1000,
             "n_episodes_play": 1,
-            "episode_duration": SECONDS_PER_HOUR * 7,  # 7 days,
+            "episode_duration": SECONDS_PER_DAY * 7,  # 7 days,
             "sampling_time": 60 * 3,  # 3 min
             "plot_interval": 100,
             "scenario_time_begin": "2024-08-10 01:00",
             "scenario_time_end": "2025-08-20 00:00",
         },
-        "environment_specific": {
-            "reward_settings": {
-                "chp1_switching_costs": 1.2,
-                "chp2_switching_costs": 1.2,
-                "CondensingBoiler_switching_costs": 0.1,
-                "vsi_storage_switching_costs": 0.1,
-                "chp1_maintenance_costs": 0.41,
-                "chp2_maintenance_costs": 0.41,
-                "termination_costs": 200,
-                "temperature_costs": 0.01,
-            },
-        },
+        "environment_specific": {},
         "agent_specific": {
             "learning_rate": LinearSchedule(0.0002, 0.00002).value,
             "device": "cuda",  # "cuda" on systems with cuda installed
@@ -56,7 +45,7 @@ def main() -> None:
         config_relpath="config/",
     )
 
-    series_name = "eta_ctrl_test2"
+    series_name = "ppo_baseline_experiment"
     run_name = "experiment_1"
 
     wandbcallback = EtaCtrlWandbCallback(

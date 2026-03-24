@@ -3,7 +3,7 @@ from __future__ import annotations
 import ast
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -258,16 +258,11 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
             return: reward (float)
         """
 
-        if not hasattr(self, "reward_calculator"):
-            raise ValueError("Tried to calculate a reward, but no RewardCalculator was initialized")
-        self.reward_calculator.state = self.state
-        self.reward_calculator.previous_state = self.previous_state
-        self.reward_calculator.n_steps = self.n_steps
-
-        reward = self.reward_calculator.calc_reward()
-        self.state.update(self.reward_calculator.state)
-
-        return reward
+        return self.reward_calculator.calc_reward(
+            state=self.state,
+            previous_state=self.previous_state,
+            n_steps=self.n_steps,
+        )
 
     def render(self):
         # create episode dataframe
@@ -276,8 +271,12 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         # Flatten numpy arrays to scalars so that pandas methods work correctly
         self.episode_df = self.episode_df.map(lambda v: v.item() if isinstance(v, np.ndarray) and v.size == 1 else v)
 
-        # Apply standard cleanup (now working on floats/scalars)
+        # Apply standard cleanup: time is not set in first row of state_log as it results from reset() and additional
+        # state vars are not included
+        self.episode_df["time"] = pd.to_datetime(self.episode_df["time"])
+        self.episode_df.loc[0, "time"] = self.episode_df.loc[1, "time"] - timedelta(seconds=self.sampling_time)
         self.episode_df = self.episode_df.bfill().infer_objects(copy=False)
+        self.episode_df["time"] = self.episode_df["time"].dt.strftime("%Y-%m-%d %H:%M:%S")  # render expects strings
 
         file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
 
@@ -399,6 +398,11 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
                     "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"
                 ],
                 "time": self.episode_df["time"],
+                "electricity_price_euro_per_kWh": self.episode_df["price_electricity_00h"],
+                "feed_in_tariff_euro_per_kWh": self.episode_df["feed_in_tariff"],
+                "chp_remuneration_self_consumption_euro_per_kWh": self.episode_df["chp_remuneration_self_consumption"],
+                "CO2_intensity_gCO2_per_kWh": self.episode_df["CO2_intensity_gCO2_per_kWh"],
+                "gas_price_euro_per_kWh": self.episode_df["price_gas_00h"],
             }
         )
 

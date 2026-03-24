@@ -361,7 +361,7 @@ class WandbSweep:
                 root_path=self.root_path,
                 config_name=self.ctrl_config_name,
                 config_overwrite=self.ctrl_config_overwrite_learn,
-                relpath_config=self.relpath_config,
+                config_relpath=self.relpath_config,
             )
 
             experiment_learn.learn(series_name=self.series_name, run_name=run_name, callbacks=callbacks)
@@ -373,7 +373,7 @@ class WandbSweep:
                 root_path=self.root_path,
                 config_name=self.ctrl_config_name,
                 config_overwrite=self.ctrl_config_overwrite_play,
-                relpath_config=self.relpath_config,
+                config_relpath=self.relpath_config,
             )
             experiment_play.play(series_name=self.series_name, run_name=run_name)
 

@@ -18,14 +18,14 @@
         "state_file_relpath": "environment/state_variables/StateVar_DRL.csv"
     },
     "settings": {
-        "sampling_time": 300,
+        "sampling_time": 180,
         "save_model_every_x_episodes": 1000,
         "episode_duration": 518400,
         "n_episodes_learn": 10000,
         "n_episodes_play": 1,
         "n_environments": 16,
         "scenario_time_begin": "2024-08-10 01:00",
-        "scenario_time_end": "2025-09-25 00:00",
+        "scenario_time_end": "2025-12-08 00:00",
         "use_random_time_slice" : true,
         "plot_interval": 100,
         "verbose": 2,
@@ -46,12 +46,14 @@
         "reward_settings":{
             "chp1_switching_costs": 0.4,
             "chp2_switching_costs": 0.4,
+            "chp1_runtime_violation_costs":25,
+            "chp2_runtime_violation_costs":25,
             "CondensingBoiler_switching_costs":0.1,
             "vsi_storage_switching_costs":0.1,
             "chp1_maintenance_costs": 0.41,
             "chp2_maintenance_costs": 0.41,
             "termination_costs": 200,
-            "temperature_costs":0.01
+            "temperature_costs":0.004
         },
         "scenario_files":
             [{

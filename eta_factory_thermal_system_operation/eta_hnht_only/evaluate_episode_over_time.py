@@ -90,7 +90,9 @@ if __name__ == "__main__":
         ymin: float | None = None
         ymax: float | None = None
 
-    base_dir = Path("eta_factory_thermal_system_operation/eta_hnht_only/results/automatic_mode_random_time_slices")
+    base_dir = Path("eta_factory_thermal_system_operation/eta_hnht_only/results/automatic_mode_live_scenario_over_time")
+    fig_name = "results_LiveScenario.png"
+
     episode_files = sorted(base_dir.glob("*_episode.csv"))  # find all episode csv files in the directory
 
     # only use first episode file for sampling time, assuming all episodes have the same config
@@ -124,7 +126,7 @@ if __name__ == "__main__":
         "costs.costs_of_thermal_energy[Euro/kWh]": MetricConfig("Costs in Euro/kWh", ymin=0, ymax=0.3),
     }
 
-    fig, axes = plt.subplots(len(columns_to_plot), 1, figsize=(10, 14), sharex=True)
+    fig, axes = plt.subplots(len(columns_to_plot), 1, figsize=(14, 18), sharex=True)
 
     for ax, (col, cfg) in zip(axes, columns_to_plot.items(), strict=True):
         mean = mean_df[col]
@@ -157,7 +159,6 @@ if __name__ == "__main__":
         # CV on secondary axis
         ax_cv = ax.twinx()
         ax_cv.plot(x, cv, color="darkorange", linewidth=1.0, linestyle=":", label="CV")
-        ax_cv.axhline(0.05, color="darkorange", linestyle="--", linewidth=0.8, alpha=0.5, label="CV threshold (5%)")
         ax_cv.set_ylabel("CV", color="darkorange", fontsize=7)
         ax_cv.tick_params(axis="y", labelcolor="darkorange", labelsize=7)
         ax_cv.set_ylim(0, 1)
@@ -174,4 +175,5 @@ if __name__ == "__main__":
     axes[-1].set_xlabel("Number of Steps")
     fig.suptitle("Episode Metrics Over Time — All Scenarios")
     plt.tight_layout()
-    plt.show()
+    plt.savefig(base_dir / fig_name, dpi=300, bbox_inches="tight")
+    plt.close()

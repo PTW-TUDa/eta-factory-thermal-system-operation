@@ -324,6 +324,9 @@ class Plotter:
         ax.plot(x, y["energy_costs"].cumsum(), color="orange", label="Energy Costs")
         ax.plot(x, y["temperature_costs"].cumsum(), color="red", linestyle="--", label="Temperature Costs")
         ax.plot(x, y["switching_costs"].cumsum(), color="violet", linestyle="--", label="Switch Costs")
+        ax.plot(
+            x, y["runtime_violation_costs"].cumsum(), color="green", linestyle="--", label="Runtime Violation Costs"
+        )
         ax.plot(x, y["maintenance_costs"].cumsum(), color="gray", linestyle="--", label="Maintenance Costs")
         ax.plot(x, y["reward_total"].cumsum(), color="black", label="Total Costs")
         ax.set_ylabel("Costs in €")
@@ -534,6 +537,9 @@ class Plotter:
         ax.plot(x, y["gas_costs"].cumsum(), color="brown", linestyle="--", label="Gas Costs")
         ax.plot(x, y["temperature_costs"].cumsum(), color="red", linestyle="--", label="Temperature Costs")
         ax.plot(x, y["switching_costs"].cumsum(), color="violet", linestyle="--", label="Switch Costs")
+        ax.plot(
+            x, y["runtime_violation_costs"].cumsum(), color="green", linestyle="--", label="Runtime Violation Costs"
+        )
         ax.plot(x, y["maintenance_costs"].cumsum(), color="gray", linestyle="--", label="Maintenance Costs")
         ax.plot(x, y["reward_total"].cumsum(), color="black", label="Total Costs")
         ax.set_ylabel("Costs in €")
@@ -972,6 +978,13 @@ class Plotter:
         ax.plot(x, y1["gas_costs"].cumsum(), color="brown", linestyle="--", label="Gas Costs sim")
         ax.plot(x, y1["temperature_costs"].cumsum(), color="red", linestyle="--", label="Temperature Costs sim")
         ax.plot(x, y1["switching_costs"].cumsum(), color="violet", linestyle="--", label="Switch Costs sim")
+        ax.plot(
+            x,
+            y1["runtime_violation_costs"].cumsum(),
+            color="green",
+            linestyle="--",
+            label="Runtime Violation Costs sim",
+        )
         ax.plot(x, y1["maintenance_costs"].cumsum(), color="gray", linestyle="--", label="Maintenance Costs sim")
         ax.plot(x, y1["reward_total"].cumsum(), color="black", label="Total Costs sim")
         ax.set_ylabel("Costs in €")
@@ -986,6 +999,13 @@ class Plotter:
         ax.plot(x, y2["gas_costs"].cumsum(), color="brown", linestyle="dotted", label="Gas Costs real")
         ax.plot(x, y2["temperature_costs"].cumsum(), color="red", linestyle="dotted", label="Temperature Costs real")
         ax.plot(x, y2["switching_costs"].cumsum(), color="violet", linestyle="dotted", label="Switch Costs real")
+        ax.plot(
+            x,
+            y2["runtime_violation_costs"].cumsum(),
+            color="green",
+            linestyle="dotted",
+            label="Runtime Violation Costs Real",
+        )
         ax.plot(x, y2["maintenance_costs"].cumsum(), color="gray", linestyle="dotted", label="Maintenance Costs real")
         ax.plot(x, y2["reward_total"].cumsum(), color="black", label="Total Costs real")
         ax.set_ylabel("Costs in €")
