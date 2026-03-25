@@ -247,12 +247,12 @@ class HeatingNetworkHighTemperature(SimEnv):
     def _update_runtime(self, status_key: str, runtime_key: str) -> None:
         """Update runtime since last start (in hours)."""
 
-        previous_runtime = self.previous_state.get(runtime_key, 0.0)
+        previous_runtime = self.previous_state.get(runtime_key, np.array([0.0]))
 
-        if self.state[status_key]:
+        if self.state[status_key][0]:
             self.state[runtime_key] = previous_runtime + self.sampling_time / SECONDS_PER_HOUR
         else:
-            self.state[runtime_key] = 0.0
+            self.state[runtime_key] = np.array([0.0])
 
     def calc_reward(self) -> float:
         """
@@ -280,6 +280,10 @@ class HeatingNetworkHighTemperature(SimEnv):
         :param options: Additional reset options.
         :return: Info dictionary.
         """
+        # calulcate chp runtime as it is needed as agent observation
+        self.state["HNHT_CHP1System_CHP_runtime"] = np.array([0.0])
+        self.state["HNHT_CHP2System_CHP_runtime"] = np.array([0.0])
+
         # Evaluate previous episode from state_log_longtime if evaluation should be happening on rollouts
         if self.n_episodes > 0 and self.evaluate_rollouts:  # skip first initial reset
             self._evaluate_rollout()
