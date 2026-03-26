@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.components.consumer import ConsumerAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.components.converter import ConverterAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.components.market import MarketAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.components.storage import StorageAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.components.system_operator import (
+    SystemOperatorAgent,
+)
+from eta_factory_thermal_system_operation.tests.helpers import make_observation
+
+AGENT_CLASSES = {
+    "market": MarketAgent,
+    "converter": ConverterAgent,
+    "storage": StorageAgent,
+    "consumer": ConsumerAgent,
+    "system_operator": SystemOperatorAgent,
+}
+
+
+def _build_agents(agents_config):
+    exp = agents_config["environment_specific"]
+    markets = {}
+    traders = {}
+    for agent_def in agents_config["agents"]:
+        cls = AGENT_CLASSES[agent_def["type"]]
+        obj = cls(agent_def["name"], agent_def["type"], agent_def["config"], exp)
+        if agent_def["type"] == "market":
+            markets[agent_def["name"]] = obj
+        else:
+            traders[agent_def["name"]] = obj
+        obj.setup_agent()
+    return markets, traders, exp
+
+
+def test_full_mas_loop_executes(agents_config):
+    markets, traders, exp = _build_agents(agents_config)
+    products = dict(zip(exp["products"][0], exp["products"][1], strict=False))
+    obs = make_observation(time=0, heat_energy=0.0)
+    for name in [
+        "HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy",
+        "HNHT_CHP2System_WMZ32x_sensorState_fHeatEnergy",
+        "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatEnergy",
+        "fHeatEnergy_StaticHeating",
+        "fHeatEnergy_CentralMachineHeating",
+        "fHeatEnergy_HeatExchanger1",
+        "HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature",
+        "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature",
+    ]:
+        obs.setdefault(name, 338.15 if "Temperature" in name else 0.0)
+    for trader in traders.values():
+        trader.get_state(obs, 0)
+    for product in sorted(products.keys(), reverse=True):
+        for lead_time in sorted(products[product], reverse=True):
+            for trader in traders.values():
+                for msg in trader.trade({"product_type": product, "lead_time": lead_time}):
+                    markets[msg["reciever_id"]].process_msg(msg)
+            for market in markets.values():
+                for msg in market.clear({"product_type": product, "lead_time": lead_time}, 0.0):
+                    traders[msg["reciever_id"]].process_msg(msg)
+    for trader in traders.values():
+        if trader.return_agent_type() == "system_operator":
+            for msg in trader.return_balancing_energy_price():
+                traders[msg["reciever_id"]].process_msg(msg)
+    for trader in traders.values():
+        action = trader.set_actions()
+        assert isinstance(action, dict)
+
+
+def test_architecture_contains_expected_traders(agents_config):
+    _, traders, _ = _build_agents(agents_config)
+    expected = {
+        "BufferStorage_HNHT",
+        "VSIStorageSystem",
+        "CHP1System",
+        "CHP2System",
+        "CondensingBoilerSystem",
+        "StaticHeatingSystem",
+        "CentralMachineHeatingSystem",
+        "HeatExchanger1System",
+    }
+    assert set(traders.keys()) == expected
+
+
+def test_two_agent_mas_consumer_buys_converter_sells_clearing(agents_config, tmp_path):
+    """
+    Full integration: one consumer and one converter plus market.
+    Asserts MAS architecture: consumer with positive demand submits buy order,
+    converter submits sell order, market clears and both receive trade_msg.
+    """
+    exp = {**agents_config["environment_specific"], "scenario_data_dir": str(tmp_path)}
+    markets, traders, _ = _build_agents({**agents_config, "environment_specific": exp})
+    product = {"product_type": 900, "lead_time": 0}
+    market = next(iter(markets.values()))
+
+    obs0 = make_observation(time=0, scenario_time=0)
+    obs0["fHeatEnergy_StaticHeating"] = 100.0
+    obs0["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatEnergy"] = 0.0
+    obs0["HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"] = 338.15
+    obs0["HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"] = 328.15
+    for k in (
+        "HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy",
+        "HNHT_CHP2System_WMZ32x_sensorState_fHeatEnergy",
+        "fHeatEnergy_CentralMachineHeating",
+        "fHeatEnergy_HeatExchanger1",
+    ):
+        obs0.setdefault(k, 0.0)
+    for t in traders.values():
+        t.get_state(obs0, 0)
+
+    obs1 = make_observation(time=30, scenario_time=30)
+    obs1["fHeatEnergy_StaticHeating"] = 50.0
+    obs1["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatEnergy"] = 0.0
+    obs1["HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"] = 338.15
+    obs1["HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"] = 328.15
+    for k in (
+        "HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy",
+        "HNHT_CHP2System_WMZ32x_sensorState_fHeatEnergy",
+        "fHeatEnergy_CentralMachineHeating",
+        "fHeatEnergy_HeatExchanger1",
+    ):
+        obs1.setdefault(k, 0.0)
+    for t in traders.values():
+        t.get_state(obs1, 1)
+
+    orders = []
+    for t in traders.values():
+        for msg in t.trade(product):
+            market.process_msg(msg)
+            orders.append(msg)
+
+    buy_orders = [m for m in orders if m["order_type"] == "buy"]
+    sell_orders = [m for m in orders if m["order_type"] == "sell"]
+    assert any(m["sender_id"] == "StaticHeatingSystem" for m in buy_orders), (
+        "Consumer with positive demand must submit a buy order"
+    )
+    assert any(m["sender_id"] == "CondensingBoilerSystem" for m in sell_orders), (
+        "Converter must submit a sell order for 15-min product"
+    )
+
+    trades = market.clear(product, 0.0)
+    if buy_orders and sell_orders:
+        assert len(trades) > 0, "Market must clear when buy and sell overlap"
+    buy_trades = [m for m in trades if m["trade_type"] == "buy"]
+    sell_trades = [m for m in trades if m["trade_type"] == "sell"]
+    for msg in buy_trades:
+        traders[msg["reciever_id"]].process_msg(msg)
+    for msg in sell_trades:
+        traders[msg["reciever_id"]].process_msg(msg)
+
+    if len(trades) > 0:
+        assert any(m["trade_type"] == "buy" for m in trades), "Clearing must produce buy trade messages"
+        assert any(m["trade_type"] == "sell" for m in trades), "Clearing must produce sell trade messages"
