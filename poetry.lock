@@ -4621,6 +4621,21 @@ files = [
 ]
 
 [[package]]
+name = "sb3-contrib"
+version = "2.7.1"
+description = "Contrib package of Stable Baselines3, experimental code."
+optional = false
+python-versions = ">=3.9"
+groups = ["main"]
+files = [
+    {file = "sb3_contrib-2.7.1-py3-none-any.whl", hash = "sha256:27dd9db11e4f0b5e172bc73eef32c6342e7de8d6b4b833a8a28933e1679e907f"},
+    {file = "sb3_contrib-2.7.1.tar.gz", hash = "sha256:491070fb14c6a59757cbcc1aea5c62c894c2312f3f8a1ccf8f363a48eb3126ad"},
+]
+
+[package.dependencies]
+stable_baselines3 = ">=2.7.0,<3.0"
+
+[[package]]
 name = "scikit-learn"
 version = "1.7.2"
 description = "A set of python modules for machine learning and data mining"
@@ -5796,4 +5811,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11.2,<3.13"
-content-hash = "b5eec30308ebf6fa02e3e38ae3bc4715b1af9587f4a32170aabbde9937883f3e"
+content-hash = "60cf321b3734905088d89f5b8f25d2b9419e4669d5a62e9860c8071ba0da9e4f"

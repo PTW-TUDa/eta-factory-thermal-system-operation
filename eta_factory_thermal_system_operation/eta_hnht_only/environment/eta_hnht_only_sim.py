@@ -495,3 +495,39 @@ class HeatingNetworkHighTemperature(SimEnv):
                 json.dump(wandb_summary, f, indent=4, sort_keys=True)
         except Exception:
             logger.exception("Failed to save wandb summary.")
+
+    def action_masks(self) -> np.ndarray:
+        """
+        Mask for MultiDiscrete([3, 3, 3, 3]) = [CHP1, CHP2, Boiler, VSI]
+
+        Flattened mask layout:
+            [chp1_0, chp1_1, chp1_2,
+            chp2_0, chp2_1, chp2_2,
+            boiler_0, boiler_1, boiler_2,
+            vsi_0, vsi_1, vsi_2]
+
+        True = valid, False = invalid
+        """
+        assert isinstance(self.action_space_map, DRLAgentMultiDiscreteActionMap)
+
+        mask = np.ones(12, dtype=bool)
+
+        min_runtime_h = 3.0
+
+        # Current on/off state
+        chp1_on = bool(self.state["HNHT_CHP1System_CHP_bStatusOn"][0])
+        chp2_on = bool(self.state["HNHT_CHP2System_CHP_bStatusOn"][0])
+
+        # Current runtime in hours
+        chp1_runtime = float(self.state["HNHT_CHP1System_CHP_runtime"][0])
+        chp2_runtime = float(self.state["HNHT_CHP2System_CHP_runtime"][0])
+
+        # Branch 0: CHP1 -> actions [0, 1, 2]
+        if chp1_on and chp1_runtime < min_runtime_h:
+            mask[0] = False  # off is invalid action
+
+        # Branch 1: CHP2 -> actions [0, 1, 2]
+        if chp2_on and chp2_runtime < min_runtime_h:
+            mask[3] = False  # off is invalid action
+
+        return mask
