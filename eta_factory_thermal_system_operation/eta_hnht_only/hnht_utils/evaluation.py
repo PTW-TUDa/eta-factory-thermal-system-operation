@@ -127,38 +127,51 @@ class EpisodeEvaluator:
 
         """
 
-        ### Energy Consumption ###
+        sampling_time_in_hours = self.sampling_time / SECONDS_PER_HOUR
+        episode_duration_in_hours = self.episode_duration / SECONDS_PER_HOUR
 
-        # convert from seconds to hours
-        sampling_time_in_hours = self.sampling_time / (60 * 60)
-        episode_duration_in_hours = self.episode_duration / (60 * 60)
+        expected_steps = round(self.episode_duration / self.sampling_time)
+        actual_rows = len(self.episode_df)
+        episode_truncated = actual_rows < expected_steps
 
-        with Path.open("eta_factory_thermal_system_operation/eta_hnht_only/data/eta_hnht_only_system.json") as file:
-            hnht_only_system_data = json.load(file)
+        hnht_only_system_data = self._load_system_data()
+        energy_totals = self._calculate_energy_consumption_totals(sampling_time_in_hours)
+        cost_totals = self._calculate_cost_totals(hnht_only_system_data)
+        thermal_totals = self._calculate_thermal_energy_totals(sampling_time_in_hours, cost_totals["costs_total"])
+        supply_security = self._calculate_supply_security(episode_duration_in_hours, sampling_time_in_hours)
+        vsi_diag = self._calculate_vsi_diagnostics()
+        runtime_metrics = self._calculate_runtime_metrics(hnht_only_system_data)
 
-        energy_consumption_electrical_sum = round(
-            (self.episode_df["hnht_electricity_consumption"] * sampling_time_in_hours).sum(), 2
+        evaluation_dict = self._build_episode_evaluation_dict(
+            energy_totals=energy_totals,
+            thermal_totals=thermal_totals,
+            cost_totals=cost_totals,
+            supply_security=supply_security,
+            runtime_metrics=runtime_metrics,
+            expected_steps=expected_steps,
+            actual_rows=actual_rows,
+            episode_truncated=episode_truncated,
+            vsi_diag=vsi_diag,
         )
-        energy_consumption_gas_sum = round((self.episode_df["hnht_gas_consumption"] * sampling_time_in_hours).sum(), 2)
 
-        energy_consumption_sum = energy_consumption_electrical_sum + energy_consumption_gas_sum
+        self._save_dict_if_requested(evaluation_dict, save_name)
+        return evaluation_dict
 
-        ### Costs ###
+    def _load_system_data(self) -> dict:
+        system_json = Path(__file__).resolve().parent.parent / "data" / "eta_hnht_only_system.json"
+        with system_json.open("r") as file:
+            return json.load(file)
 
-        """
-        Self-Consumption:
-            Reward self-consumption by chp operation with 0.04 €/kWh
-        Feed-in:
-            Reward feed-in (on overall factory level) with feed-in tariff
-        Electricity costs:
-            As HNHT operation will reduce electricity costs of factory, reward with el. price for hnht generation.
-            But only the part, which is not fed into the grid.
+    def _calculate_energy_consumption_totals(self, sampling_time_in_hours: float) -> dict[str, float]:
+        electrical = float(round((self.episode_df["hnht_electricity_consumption"] * sampling_time_in_hours).sum(), 2))
+        gas = float(round((self.episode_df["hnht_gas_consumption"] * sampling_time_in_hours).sum(), 2))
+        return {
+            "energy_consumption_electrical": electrical,
+            "energy_consumption_gas": gas,
+            "energy_consumption_total": electrical + gas,
+        }
 
-            If chp are not running, but consumption by e.g. VSI pumps, calculate costs with el. price.
-
-        Info: hnht_electricity_consumption is < 0 if chp are running as we have el. energy production
-        """
-
+    def _calculate_electrical_cost_components(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         costs_el = np.zeros(len(self.episode_df))
         remuneration_feed_in = np.zeros(len(self.episode_df))
         remuneration_self_consumption = np.zeros(len(self.episode_df))
@@ -175,16 +188,21 @@ class EpisodeEvaluator:
                 c_feed_in_tariff=self.episode_df["feed_in_tariff"].iloc[i],
                 c_self_consumption_remuneration=self.episode_df["chp_remuneration_self_consumption"].iloc[i],
             )
+        return costs_el, remuneration_feed_in, remuneration_self_consumption
 
-        energy_costs_electrical_sum = (
+    def _calculate_cost_totals(self, hnht_only_system_data: dict) -> dict[str, float]:
+        costs_el, remuneration_feed_in, remuneration_self_consumption = self._calculate_electrical_cost_components()
+
+        costs_energy_electrical = float(
             costs_el.sum() + remuneration_feed_in.sum() + remuneration_self_consumption.sum()
-        )  # [€]
-
-        energy_costs_gas_sum = metrics.calcuate_energy_costs(
-            self.episode_df["hnht_gas_consumption"], self.episode_df["price_gas_00h"], sampling_time=self.sampling_time
         )
-
-        energy_costs_sum = energy_costs_electrical_sum + energy_costs_gas_sum  # [€]
+        costs_energy_gas = float(
+            metrics.calcuate_energy_costs(
+                self.episode_df["hnht_gas_consumption"],
+                self.episode_df["price_gas_00h"],
+                sampling_time=self.sampling_time,
+            )
+        )
 
         chp1_operational_costs = metrics.calculate_operational_costs(
             self.episode_df["HNHT_CHP1System_CHP_bStatusOn"],
@@ -197,14 +215,18 @@ class EpisodeEvaluator:
             self.sampling_time,
         )
 
-        maintenance_costs_sum = chp1_operational_costs + chp2_operational_costs  # [€]
+        costs_maintenance = float(chp1_operational_costs + chp2_operational_costs)
+        costs_total = costs_energy_electrical + costs_energy_gas + costs_maintenance
 
-        total_costs = energy_costs_sum + maintenance_costs_sum
+        return {
+            "costs_energy_electrical": costs_energy_electrical,
+            "costs_energy_gas": costs_energy_gas,
+            "costs_maintenance": costs_maintenance,
+            "costs_total": costs_total,
+        }
 
-        ### cost efficiency ###
-
-        # thermal energy production
-        thermal_energy_production_total = (
+    def _calculate_thermal_energy_totals(self, sampling_time_in_hours: float, total_costs: float) -> dict[str, float]:
+        thermal_energy_produced = float(
             (self.episode_df["HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate"] * sampling_time_in_hours).sum()
             + (self.episode_df["HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate"] * sampling_time_in_hours).sum()
             + (
@@ -212,8 +234,7 @@ class EpisodeEvaluator:
             ).sum()
         )
 
-        # thermal energy provided to production and building
-        thermal_energy_consumption_total = (
+        thermal_energy_consumed = float(
             (
                 self.episode_df["HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate"]
                 * sampling_time_in_hours
@@ -227,35 +248,56 @@ class EpisodeEvaluator:
             ).sum()
         )
 
-        stored_energy_total = thermal_energy_production_total - thermal_energy_consumption_total
-
-        cote = metrics.costs_of_thermal_energy(
-            costs=total_costs, thermal_energy_produced=thermal_energy_production_total
+        thermal_energy_stored = thermal_energy_produced - thermal_energy_consumed
+        costs_of_thermal_energy = float(
+            metrics.costs_of_thermal_energy(costs=total_costs, thermal_energy_produced=thermal_energy_produced)
         )
+        return {
+            "energy_thermal_produced": thermal_energy_produced,
+            "energy_thermal_consumed": thermal_energy_consumed,
+            "energy_thermal_stored": thermal_energy_stored,
+            "costs_of_thermal_energy": costs_of_thermal_energy,
+        }
 
-        # calculate energy production in relation to consumption
-        if energy_consumption_sum == 0:
-            energy_efficiency = -1
-        else:
-            energy_efficiency = (thermal_energy_production_total) / (energy_consumption_sum) * 100
-
-        ### Temperature Requirements ###
-
-        # the target temperature in the HNHT is 55°C for building mode and 70 for production mode
+    def _calculate_supply_security(
+        self, episode_duration_in_hours: float, sampling_time_in_hours: float
+    ) -> dict[str, float]:
         target_temperature_series = np.where(self.episode_df["bProductionModeActivated"], 70, 55)
-        rmse = metrics.rmse_heating_network(
-            self.episode_df["HNHT_localState_fUpperTemperature"], target_temperature=target_temperature_series
+        rmse = float(
+            metrics.rmse_heating_network(
+                self.episode_df["HNHT_localState_fUpperTemperature"],
+                target_temperature=target_temperature_series,
+            )
         )
 
-        exceeded_temperature_limits_abs = (
-            self.episode_df["Strategy_localState_bAlgorithmPermission_HNHT"] == 0
-        ).sum() * sampling_time_in_hours  # in hours
-        exceeded_temperature_limits_relative = (
-            exceeded_temperature_limits_abs / episode_duration_in_hours * 100
-        )  # in percent
+        exceeded_abs = float(
+            (self.episode_df["Strategy_localState_bAlgorithmPermission_HNHT"] == 0).sum() * sampling_time_in_hours
+        )
+        exceeded_rel = float(exceeded_abs / episode_duration_in_hours * 100)
+        return {
+            "exceeded_temperature_limits_abs": exceeded_abs,
+            "exceeded_temperature_limits_relative": exceeded_rel,
+            "rmse": rmse,
+        }
 
-        ### Switching and Runtime ###
+    def _calculate_vsi_diagnostics(self) -> dict[str, float]:
+        n_steps = len(self.episode_df)
+        col_vsi_on = "HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm"
+        col_vsi_loading = "HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm"
 
+        if n_steps > 0 and col_vsi_on in self.episode_df.columns:
+            vsi_cmd_on_rate = float((self.episode_df[col_vsi_on] > 0.5).sum() / n_steps)
+        else:
+            vsi_cmd_on_rate = -1.0
+
+        if n_steps > 0 and col_vsi_loading in self.episode_df.columns:
+            vsi_cmd_charge_rate = float((self.episode_df[col_vsi_loading] > 0.5).sum() / n_steps)
+        else:
+            vsi_cmd_charge_rate = -1.0
+
+        return {"vsi_cmd_on_rate": vsi_cmd_on_rate, "vsi_cmd_charge_rate": vsi_cmd_charge_rate}
+
+    def _calculate_runtime_metrics(self, hnht_only_system_data: dict) -> dict[str, float]:
         n_runtime_violation_chp1 = metrics.check_runtime_violation(
             self.episode_df["HNHT_CHP1System_CHP_bStatusOn"],
             hnht_only_system_data["chp1"]["min_runtime"]["value"],
@@ -267,67 +309,119 @@ class EpisodeEvaluator:
             self.sampling_time,
         )
 
-        mean_runtime_chp1 = metrics.mean_runtime(self.episode_df["HNHT_CHP1System_CHP_bStatusOn"], self.sampling_time)
-        mean_runtime_chp2 = metrics.mean_runtime(self.episode_df["HNHT_CHP2System_CHP_bStatusOn"], self.sampling_time)
+        mean_runtime_chp1 = float(
+            metrics.mean_runtime(self.episode_df["HNHT_CHP1System_CHP_bStatusOn"], self.sampling_time)
+        )
+        mean_runtime_chp2 = float(
+            metrics.mean_runtime(self.episode_df["HNHT_CHP2System_CHP_bStatusOn"], self.sampling_time)
+        )
+        valid_runtimes = [runtime for runtime in (mean_runtime_chp1, mean_runtime_chp2) if runtime > 0]
+        mean_runtime_chp = float(np.mean(valid_runtimes)) if valid_runtimes else -1.0
 
-        if mean_runtime_chp1 < 0 and mean_runtime_chp2 < 0:
-            mean_runtime_chp = -1
-        elif mean_runtime_chp1 < 0 and mean_runtime_chp2 > 0:
-            mean_runtime_chp = mean_runtime_chp2
-        elif mean_runtime_chp1 > 0 and mean_runtime_chp2 < 0:
-            mean_runtime_chp = mean_runtime_chp1
-        else:
-            mean_runtime_chp = (mean_runtime_chp1 + mean_runtime_chp2) / 2
+        return {
+            "n_chp1_runtime_violation": int(n_runtime_violation_chp1),
+            "n_chp2_runtime_violation": int(n_runtime_violation_chp2),
+            "chp1_mean_runtime": mean_runtime_chp1,
+            "chp2_mean_runtime": mean_runtime_chp2,
+            "chp_mean_runtime": mean_runtime_chp,
+        }
 
-        ### define dict ###
+    def _build_episode_evaluation_dict(
+        self,
+        *,
+        energy_totals: dict[str, float],
+        thermal_totals: dict[str, float],
+        cost_totals: dict[str, float],
+        supply_security: dict[str, float],
+        runtime_metrics: dict[str, float],
+        expected_steps: int,
+        actual_rows: int,
+        episode_truncated: bool,
+        vsi_diag: dict[str, float],
+    ) -> dict:
+        energy_efficiency = (
+            -1.0
+            if energy_totals["energy_consumption_total"] == 0
+            else thermal_totals["energy_thermal_produced"] / energy_totals["energy_consumption_total"] * 100
+        )
 
-        evaluation_dict = {
+        return {
             "energy_efficiency": {
                 "energy_consumption_electrical": {
-                    "value": float(round(energy_consumption_electrical_sum, 2)),
+                    "value": float(round(energy_totals["energy_consumption_electrical"], 2)),
                     "unit": "kWh",
                 },
-                "energy_consumption_gas": {"value": float(round(energy_consumption_gas_sum, 2)), "unit": "kWh"},
-                "energy_consumption_total": {"value": float(round(energy_consumption_sum, 2)), "unit": "kWh"},
-                "energy_thermal_produced": {"value": float(round(thermal_energy_production_total, 2)), "unit": "kWh"},
-                "energy_thermal_consumed": {"value": float(round(thermal_energy_consumption_total, 2)), "unit": "kWh"},
-                "energy_thermal_stored": {"value": float(round(stored_energy_total, 2)), "unit": "kWh"},
+                "energy_consumption_gas": {
+                    "value": float(round(energy_totals["energy_consumption_gas"], 2)),
+                    "unit": "kWh",
+                },
+                "energy_consumption_total": {
+                    "value": float(round(energy_totals["energy_consumption_total"], 2)),
+                    "unit": "kWh",
+                },
+                "energy_thermal_produced": {
+                    "value": float(round(thermal_totals["energy_thermal_produced"], 2)),
+                    "unit": "kWh",
+                },
+                "energy_thermal_consumed": {
+                    "value": float(round(thermal_totals["energy_thermal_consumed"], 2)),
+                    "unit": "kWh",
+                },
+                "energy_thermal_stored": {
+                    "value": float(round(thermal_totals["energy_thermal_stored"], 2)),
+                    "unit": "kWh",
+                },
                 "energy_efficiency": {"value": float(round(energy_efficiency, 2)), "unit": "%"},
             },
             "costs": {
-                "costs_energy_electrical": {"value": float(round(energy_costs_electrical_sum, 2)), "unit": "Euro"},
-                "costs_energy_gas": {"value": float(round(energy_costs_gas_sum, 2)), "unit": "Euro"},
-                "costs_maintenance": {"value": float(round(maintenance_costs_sum, 2)), "unit": "Euro"},
-                "costs_total": {"value": float(round(total_costs, 2)), "unit": "Euro"},
-                "costs_of_thermal_energy": {"value": float(round(cote, 4)), "unit": "Euro/kWh"},
+                "costs_energy_electrical": {
+                    "value": float(round(cost_totals["costs_energy_electrical"], 2)),
+                    "unit": "Euro",
+                },
+                "costs_energy_gas": {"value": float(round(cost_totals["costs_energy_gas"], 2)), "unit": "Euro"},
+                "costs_maintenance": {"value": float(round(cost_totals["costs_maintenance"], 2)), "unit": "Euro"},
+                "costs_total": {"value": float(round(cost_totals["costs_total"], 2)), "unit": "Euro"},
+                "costs_of_thermal_energy": {
+                    "value": float(round(thermal_totals["costs_of_thermal_energy"], 4)),
+                    "unit": "Euro/kWh",
+                },
             },
             "security_of_supply": {
                 "exceeded_temperature_limits_abs": {
-                    "value": float(round(exceeded_temperature_limits_abs, 2)),
+                    "value": float(round(supply_security["exceeded_temperature_limits_abs"], 2)),
                     "unit": "hours",
                 },
                 "exceeded_temperature_limits_relative": {
-                    "value": float(round(exceeded_temperature_limits_relative, 2)),
+                    "value": float(round(supply_security["exceeded_temperature_limits_relative"], 2)),
                     "unit": "%",
                 },
-                "rmse": {"value": float(round(rmse, 2)), "unit": "Kelvin"},
+                "rmse": {"value": float(round(supply_security["rmse"], 2)), "unit": "Kelvin"},
             },
             "wear_and_tear": {
-                "n_chp1_runtime_violation": {"value": int(n_runtime_violation_chp1), "unit": "-"},
-                "n_chp2_runtime_violation": {"value": int(n_runtime_violation_chp2), "unit": "-"},
-                "chp1_mean_runtime": {"value": float(round(mean_runtime_chp1, 2)), "unit": "hours"},
-                "chp2_mean_runtime": {"value": float(round(mean_runtime_chp2, 2)), "unit": "hours"},
-                "chp_mean_runtime": {"value": float(round(mean_runtime_chp, 2)), "unit": "hours"},
+                "n_chp1_runtime_violation": {"value": int(runtime_metrics["n_chp1_runtime_violation"]), "unit": "-"},
+                "n_chp2_runtime_violation": {"value": int(runtime_metrics["n_chp2_runtime_violation"]), "unit": "-"},
+                "chp1_mean_runtime": {"value": float(round(runtime_metrics["chp1_mean_runtime"], 2)), "unit": "hours"},
+                "chp2_mean_runtime": {"value": float(round(runtime_metrics["chp2_mean_runtime"], 2)), "unit": "hours"},
+                "chp_mean_runtime": {"value": float(round(runtime_metrics["chp_mean_runtime"], 2)), "unit": "hours"},
+            },
+            "episode_completeness": {
+                "expected_steps": {"value": int(expected_steps), "unit": "-"},
+                "actual_rows": {"value": int(actual_rows), "unit": "-"},
+                "truncated": {"value": bool(episode_truncated), "unit": "-"},
+            },
+            "vsi_diagnostics": {
+                "vsi_cmd_on_rate": {"value": float(round(vsi_diag["vsi_cmd_on_rate"], 4)), "unit": "-"},
+                "vsi_cmd_charge_rate": {"value": float(round(vsi_diag["vsi_cmd_charge_rate"], 4)), "unit": "-"},
             },
         }
 
-        if save_name is not None:
-            if self.path_results is None:
-                raise ValueError("path_results is None, cannot save evaluation dict to file.")
-            with Path.open(Path(self.path_results) / save_name, "w") as f:
-                json.dump(evaluation_dict, f, indent=4, default=np_encoder)
-
-        return evaluation_dict
+    def _save_dict_if_requested(self, result_dict: dict, save_name: Path | None) -> None:
+        if save_name is None:
+            return
+        if self.path_results is None:
+            raise ValueError("path_results is None, cannot save evaluation dict to file.")
+        with Path.open(Path(self.path_results) / save_name, "w") as f:
+            json.dump(result_dict, f, indent=4, default=np_encoder)
 
     def evaluate_hnht_only_sim2real_gap(self, real_scenario_path: Path, save_name: Path | None = None) -> dict:
         # Simulation

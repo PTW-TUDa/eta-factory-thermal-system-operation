@@ -1,3 +1,4 @@
+import os
 from abc import ABC, abstractmethod
 
 import numpy as np
@@ -173,3 +174,73 @@ class DRLAgentMultiDiscreteActionMap(BaseActionMap):
             mapped_actions["HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm"] = 1
         else:
             raise ValueError(f"Invalid VSI action: {vsi}")
+
+
+class MASActionMap(DRLAgentMultiDiscreteActionMap):
+    """
+    MAS controller uses the same 4D action semantics as the DRL map.
+    """
+
+    def __init__(self, state_config_actions: list[str]) -> None:
+        super().__init__(state_config_actions)
+        self.mas_low_setpoint = float(os.environ.get("MAS_ACTION_LOW_SETPOINT", "59"))
+        self.mas_high_setpoint = float(os.environ.get("MAS_ACTION_HIGH_SETPOINT", "74"))
+
+    def map_action(self, action: np.array) -> np.array:
+        # Support optional direct MAS mode where controller returns
+        # full actuator vector in state_config action order.
+        action_arr = np.asarray(action).reshape(-1)
+        if action_arr.size == len(self.state_config_actions):
+            return action_arr
+        return super().map_action(action_arr)
+
+    def _map_chp1(self, mapped_actions: dict[str, object], chp1: int) -> None:
+        if chp1 == 0:
+            mapped_actions["HNHT_CHP1System_control_bSetStatusOnAlgorithm"] = 0
+            mapped_actions["HNHT_CHP1System_setSetPoint_fSetPointAlgorithm"] = 0
+        elif chp1 == 1:
+            mapped_actions["HNHT_CHP1System_control_bSetStatusOnAlgorithm"] = 1
+            mapped_actions["HNHT_CHP1System_setSetPoint_fSetPointAlgorithm"] = self.mas_low_setpoint
+        elif chp1 == 2:
+            mapped_actions["HNHT_CHP1System_control_bSetStatusOnAlgorithm"] = 1
+            mapped_actions["HNHT_CHP1System_setSetPoint_fSetPointAlgorithm"] = self.mas_high_setpoint
+
+    def _map_chp2(self, mapped_actions: dict[str, object], chp2: int) -> None:
+        if chp2 == 0:
+            mapped_actions["HNHT_CHP2System_control_bSetStatusOnAlgorithm"] = 0
+            mapped_actions["HNHT_CHP2System_setSetPoint_fSetPointAlgorithm"] = 0
+        elif chp2 == 1:
+            mapped_actions["HNHT_CHP2System_control_bSetStatusOnAlgorithm"] = 1
+            mapped_actions["HNHT_CHP2System_setSetPoint_fSetPointAlgorithm"] = self.mas_low_setpoint
+        elif chp2 == 2:
+            mapped_actions["HNHT_CHP2System_control_bSetStatusOnAlgorithm"] = 1
+            mapped_actions["HNHT_CHP2System_setSetPoint_fSetPointAlgorithm"] = self.mas_high_setpoint
+
+    def _map_boiler(self, mapped_actions: dict[str, object], boiler: int) -> None:
+        if boiler == 0:
+            mapped_actions["HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm"] = 0
+            mapped_actions["HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm"] = 0
+        elif boiler == 1:
+            mapped_actions["HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm"] = 1
+            mapped_actions["HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm"] = self.mas_low_setpoint
+        elif boiler == 2:
+            mapped_actions["HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm"] = 1
+            mapped_actions["HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm"] = self.mas_high_setpoint
+
+
+class MASDirectActionMap(BaseActionMap):
+    """
+    Direct MAS action map for full actuator vector:
+    [chp1_on, chp2_on, boiler_on, vsi_on, vsi_loading, chp1_sp, chp2_sp, boiler_sp]
+    """
+
+    def __init__(self, state_config_actions: list[str]) -> None:
+        super().__init__(state_config_actions)
+        self._action_space = spaces.MultiDiscrete([2, 2, 2, 2, 2, 101, 101, 101])
+
+    @property
+    def action_space(self) -> Space:
+        return self._action_space
+
+    def map_action(self, actions: np.array) -> np.array:
+        return np.asarray(actions).reshape(-1)
