@@ -89,6 +89,16 @@ class RewardCalculator:
         crossed_zero = (old_value <= 0 < new_value) or (new_value <= 0 < old_value)
         return penalty if crossed_zero else 0.0
 
+    @staticmethod
+    def _switch_on_cost(old_value: float, new_value: float, penalty: float) -> float:
+        """Returns penalty when signal switches from OFF (<=0) to ON (>0)."""
+        return penalty if (old_value <= 0 < new_value) else 0.0
+
+    @staticmethod
+    def _switch_off_cost(old_value: float, new_value: float, penalty: float) -> float:
+        """Returns penalty when signal switches from ON (>0) to OFF (<=0)."""
+        return penalty if (new_value <= 0 < old_value) else 0.0
+
     def _calc_electricity_costs(self, state: dict) -> None:
         (
             state["electricity_costs"],
@@ -123,10 +133,25 @@ class RewardCalculator:
         )
 
     def _calc_temperature_costs(self, state: dict) -> None:
-        """Calculate and store quadratic temperature deviation cost."""
-        state["temperature_costs"] = (
-            self.reward_settings["temperature_costs"] * state["absolute_temperature_error"] ** 2
-        )
+        """
+        Calculate and store quadratic temperature deviation cost.
+        The total temperature cost consists of two components:
+
+            1. Upper temperature deviation:
+            Penalizes the squared absolute temperature error (e.g., deviation from a target temperature).
+
+            2. Lower storage temperature upper-bound violation:
+            Applies an additional quadratic penalty if the lower storage temperature
+            exceeds a defined threshold (65°C). No penalty is applied if the temperature
+            is below or equal to the threshold.
+        """
+        upper_temp_costs = self.reward_settings["temperature_costs"] * state["absolute_temperature_error"] ** 2
+
+        lower_temp_threshold = 65
+        abs_lower_temp_error = -min(0, lower_temp_threshold - state["HNHT_localState_fLowerTemperature"])
+        lower_temp_costs = self.reward_settings["temperature_costs"] * abs_lower_temp_error**2
+
+        state["temperature_costs"] = upper_temp_costs + lower_temp_costs
 
     def _runtime_violation_costs(self, state: dict, previous_state: dict, n_steps: int) -> None:
         """
@@ -155,33 +180,33 @@ class RewardCalculator:
 
         state["runtime_violation_costs"] = runtime_violation_costs
 
-    def _calc_switching_costs(self, state: dict, previous_state: dict, n_steps: int) -> None:
+    def _calc_switch_on_costs(self, state: dict, previous_state: dict, n_steps: int) -> None:
         if n_steps == 0:
             state["switching_costs"] = 0.0
             return
 
         state["switching_costs"] = (
-            self._switch_cost(
+            self._switch_on_cost(
                 previous_state["HNHT_CHP1System_CHP_bStatusOn"],
                 state["HNHT_CHP1System_CHP_bStatusOn"],
                 self.reward_settings["chp1_switching_costs"],
             )
-            + self._switch_cost(
+            + self._switch_on_cost(
                 previous_state["HNHT_CHP2System_CHP_bStatusOn"],
                 state["HNHT_CHP2System_CHP_bStatusOn"],
                 self.reward_settings["chp2_switching_costs"],
             )
-            + self._switch_cost(
+            + self._switch_on_cost(
                 previous_state["HNHT_CondensingBoilerSystem_controlState_bStatusOn"],
                 state["HNHT_CondensingBoilerSystem_controlState_bStatusOn"],
                 self.reward_settings["CondensingBoiler_switching_costs"],
             )
-            + self._switch_cost(
+            + self._switch_on_cost(
                 previous_state["HNHT_VSIStorageSystem_controlState_bStatusOn"],
                 state["HNHT_VSIStorageSystem_controlState_bStatusOn"],
                 self.reward_settings["vsi_storage_switching_costs"],
             )
-            + self._switch_cost(
+            + self._switch_on_cost(
                 previous_state["HNHT_VSIStorageSystem_localState_bLoading"],
                 state["HNHT_VSIStorageSystem_localState_bLoading"],
                 self.reward_settings["vsi_storage_switching_costs"],
@@ -210,7 +235,7 @@ class RewardCalculator:
         self._calc_electricity_costs(state)
         self._calc_gas_costs(state)
         self._calc_maintenance_costs(state)
-        self._calc_temperature_costs(state)
+        self._calc_switch_on_costs(state)
         self._calc_switching_costs(state, previous_state, n_steps)
         self._runtime_violation_costs(state, previous_state, n_steps)
         self._calc_termination_costs(state)
