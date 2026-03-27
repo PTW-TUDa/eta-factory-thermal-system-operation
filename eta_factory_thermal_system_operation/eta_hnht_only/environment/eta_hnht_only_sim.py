@@ -379,6 +379,9 @@ class HeatingNetworkHighTemperature(SimEnv):
     def render(self):
         """Function to render episode results after evaluation."""
 
+        # overwrite file name prefix
+        self.file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
+
         self.render_name_ep_metrics = Path(f"{self.file_name_prefix}_episode_evaluation.pdf")
         self.render_name_sim2real_metrics = Path(f"{self.file_name_prefix}_episode_sim2real_evaluation.pdf")
         self.file_name_ep_metrics = Path(f"{self.file_name_prefix}_episode_evaluation.json")
