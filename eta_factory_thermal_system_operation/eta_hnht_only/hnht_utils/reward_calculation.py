@@ -130,42 +130,42 @@ class RewardCalculator:
         """
         Calculates the runtime violation costs. Runtime is given in hours.
         Optional settings chp{1,2}_runtime_violation_costs default to 0 (e.g. MAS configs).
-        If CHP runtime is not in state/previous_state, violation terms are skipped (DRL keeps full state).
+        If CHP runtime is not in previous_state, violation terms are skipped (e.g. DRL keeps full state).
         """
         if n_steps == 0:
             state["runtime_violation_costs"] = 0.0
             return
 
-        c1 = float(self.reward_settings.get("chp1_runtime_violation_costs", 0.0))
-        c2 = float(self.reward_settings.get("chp2_runtime_violation_costs", 0.0))
-        if c1 == 0.0 and c2 == 0.0:
+        chp1_runtime_violation_costs = float(self.reward_settings.get("chp1_runtime_violation_costs", 0.0))
+        chp2_runtime_violation_costs = float(self.reward_settings.get("chp2_runtime_violation_costs", 0.0))
+        if chp1_runtime_violation_costs == 0.0 and chp2_runtime_violation_costs == 0.0:
             state["runtime_violation_costs"] = 0.0
             return
 
         chp1_min_runtime = self.hnht_only_system_data["chp1"]["min_runtime"]["value"]
         chp2_min_runtime = self.hnht_only_system_data["chp2"]["min_runtime"]["value"]
 
-        def _hours(d: dict, key: str) -> float:
-            return float(np.asarray(d[key]).reshape(-1)[0])
+        def _scalar(d: dict, key: str) -> float:
+            return float(np.asarray(d[key]).squeeze())
 
         runtime_violation_costs = 0.0
-        rt1_key = "HNHT_CHP1System_CHP_runtime"
-        rt2_key = "HNHT_CHP2System_CHP_runtime"
         if (
-            c1 > 0.0
-            and rt1_key in previous_state
-            and _hours(state, "HNHT_CHP1System_CHP_bStatusOn") < _hours(previous_state, "HNHT_CHP1System_CHP_bStatusOn")
-            and _hours(previous_state, rt1_key) < chp1_min_runtime
+            chp1_runtime_violation_costs > 0.0
+            and "HNHT_CHP1System_CHP_runtime" in previous_state
+            and _scalar(state, "HNHT_CHP1System_CHP_bStatusOn")
+            < _scalar(previous_state, "HNHT_CHP1System_CHP_bStatusOn")
+            and _scalar(previous_state, "HNHT_CHP1System_CHP_runtime") < chp1_min_runtime
         ):
-            runtime_violation_costs += c1
+            runtime_violation_costs += chp1_runtime_violation_costs
 
         if (
-            c2 > 0.0
-            and rt2_key in previous_state
-            and _hours(state, "HNHT_CHP2System_CHP_bStatusOn") < _hours(previous_state, "HNHT_CHP2System_CHP_bStatusOn")
-            and _hours(previous_state, rt2_key) < chp2_min_runtime
+            chp2_runtime_violation_costs > 0.0
+            and "HNHT_CHP2System_CHP_runtime" in previous_state
+            and _scalar(state, "HNHT_CHP2System_CHP_bStatusOn")
+            < _scalar(previous_state, "HNHT_CHP2System_CHP_bStatusOn")
+            and _scalar(previous_state, "HNHT_CHP2System_CHP_runtime") < chp2_min_runtime
         ):
-            runtime_violation_costs += c2
+            runtime_violation_costs += chp2_runtime_violation_costs
 
         state["runtime_violation_costs"] = runtime_violation_costs
 

@@ -253,45 +253,15 @@ class HeatingNetworkHighTemperature(SimEnv):
             "HNHT_VSIStorageSystem_runtime",
         )
 
-        vsi_status_on = self._to_bool(self.state["HNHT_VSIStorageSystem_controlState_bStatusOn"])
-        vsi_loading_raw = self._to_bool(self.state["HNHT_VSIStorageSystem_localState_bLoading"])
-        # FMU output reports the local control mode selection; enforce an effective loading state for analysis.
-        self.state["HNHT_VSIStorageSystem_localState_bLoading_raw"] = float(vsi_loading_raw)
-        self.state["HNHT_VSIStorageSystem_localState_bLoading"] = float(vsi_status_on and vsi_loading_raw)
-
-        self.state["vsi_cmd_status_mismatch"] = float(
-            self._to_bool(self.state.get("HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm", 0.0)) != vsi_status_on
-        )
-        self.state["vsi_cmd_loading_mismatch"] = float(
-            self._to_bool(self.state.get("HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm", 0.0))
-            != self._to_bool(self.state["HNHT_VSIStorageSystem_localState_bLoading"])
-        )
-
     def _update_runtime(self, status_key: str, runtime_key: str) -> None:
         """Update runtime since last start (in hours)."""
 
         previous_runtime = self.previous_state.get(runtime_key, np.array([0.0]))
 
-        if self._to_bool(self.state[status_key]):
+        if self.state[status_key][0]:
             self.state[runtime_key] = previous_runtime + self.sampling_time / SECONDS_PER_HOUR
         else:
             self.state[runtime_key] = np.array([0.0])
-
-    @staticmethod
-    def _to_bool(value: Any) -> bool:
-        if isinstance(value, (bool, np.bool_)):
-            return bool(value)
-        if isinstance(value, str):
-            normalized = value.strip().lower()
-            if normalized in {"true", "1", "yes", "on"}:
-                return True
-            if normalized in {"false", "0", "no", "off", ""}:
-                return False
-        if isinstance(value, (int, float, np.integer, np.floating)):
-            if np.isnan(value):
-                return False
-            return bool(value)
-        return bool(value)
 
     def calc_reward(self) -> float:
         """
