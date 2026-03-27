@@ -6,7 +6,7 @@
         "norm_wrapper_reward": false
     },
     "paths": {
-        "scenarios_relpath": "../..",
+        "scenarios_relpath": "data/",
         "results_relpath": "results/",
         "state_file_relpath": "environment/state_variables/LiveStateVar_MAS.csv"
     },

@@ -8,11 +8,7 @@ from eta_ctrl.util import log_add_filehandler
 SECONDS_PER_HOUR = 60 * 60
 SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
 
-# Aligned with ppo_sweep.config_experiment_1_play
 CONFIG_EXPERIMENT_PLAY = {
-    "paths": {
-        "scenarios_relpath": "../..",
-    },
     "settings": {
         "scenario_time_begin": "2025-09-01 01:00",
         "scenario_time_end": "2025-12-01 00:00",

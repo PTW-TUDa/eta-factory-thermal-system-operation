@@ -130,17 +130,13 @@ class EpisodeEvaluator:
         sampling_time_in_hours = self.sampling_time / SECONDS_PER_HOUR
         episode_duration_in_hours = self.episode_duration / SECONDS_PER_HOUR
 
-        expected_steps = round(self.episode_duration / self.sampling_time)
-        actual_rows = len(self.episode_df)
-        episode_truncated = actual_rows < expected_steps
-
         hnht_only_system_data = self._load_system_data()
         energy_totals = self._calculate_energy_consumption_totals(sampling_time_in_hours)
         cost_totals = self._calculate_cost_totals(hnht_only_system_data)
         thermal_totals = self._calculate_thermal_energy_totals(sampling_time_in_hours, cost_totals["costs_total"])
         supply_security = self._calculate_supply_security(episode_duration_in_hours, sampling_time_in_hours)
-        vsi_diag = self._calculate_vsi_diagnostics()
         runtime_metrics = self._calculate_runtime_metrics(hnht_only_system_data)
+        episode_completion = self._episode_progress()
 
         evaluation_dict = self._build_episode_evaluation_dict(
             energy_totals=energy_totals,
@@ -148,10 +144,7 @@ class EpisodeEvaluator:
             cost_totals=cost_totals,
             supply_security=supply_security,
             runtime_metrics=runtime_metrics,
-            expected_steps=expected_steps,
-            actual_rows=actual_rows,
-            episode_truncated=episode_truncated,
-            vsi_diag=vsi_diag,
+            episode_completion=episode_completion,
         )
 
         self._save_dict_if_requested(evaluation_dict, save_name)
@@ -161,6 +154,19 @@ class EpisodeEvaluator:
         system_json = Path(__file__).resolve().parent.parent / "data" / "eta_hnht_only_system.json"
         with system_json.open("r") as file:
             return json.load(file)
+
+    def _episode_progress(self) -> dict:
+        terminated = (
+            int(self.episode_df["terminate_step"].iloc[-1])
+            if "terminate_step" in self.episode_df and not self.episode_df.empty
+            else 0
+        )
+
+        expected_steps = self.episode_duration / self.sampling_time
+        actual_steps = len(self.episode_df) - 2  # remove first and last reset call
+        completed_fraction = actual_steps / expected_steps * 100
+
+        return {"terminated": terminated, "completed_fraction": completed_fraction}
 
     def _calculate_energy_consumption_totals(self, sampling_time_in_hours: float) -> dict[str, float]:
         electrical = float(round((self.episode_df["hnht_electricity_consumption"] * sampling_time_in_hours).sum(), 2))
@@ -280,23 +286,6 @@ class EpisodeEvaluator:
             "rmse": rmse,
         }
 
-    def _calculate_vsi_diagnostics(self) -> dict[str, float]:
-        n_steps = len(self.episode_df)
-        col_vsi_on = "HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm"
-        col_vsi_loading = "HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm"
-
-        if n_steps > 0 and col_vsi_on in self.episode_df.columns:
-            vsi_cmd_on_rate = float((self.episode_df[col_vsi_on] > 0.5).sum() / n_steps)
-        else:
-            vsi_cmd_on_rate = -1.0
-
-        if n_steps > 0 and col_vsi_loading in self.episode_df.columns:
-            vsi_cmd_charge_rate = float((self.episode_df[col_vsi_loading] > 0.5).sum() / n_steps)
-        else:
-            vsi_cmd_charge_rate = -1.0
-
-        return {"vsi_cmd_on_rate": vsi_cmd_on_rate, "vsi_cmd_charge_rate": vsi_cmd_charge_rate}
-
     def _calculate_runtime_metrics(self, hnht_only_system_data: dict) -> dict[str, float]:
         n_runtime_violation_chp1 = metrics.check_runtime_violation(
             self.episode_df["HNHT_CHP1System_CHP_bStatusOn"],
@@ -334,10 +323,7 @@ class EpisodeEvaluator:
         cost_totals: dict[str, float],
         supply_security: dict[str, float],
         runtime_metrics: dict[str, float],
-        expected_steps: int,
-        actual_rows: int,
-        episode_truncated: bool,
-        vsi_diag: dict[str, float],
+        episode_completion: dict[str, float],
     ) -> dict:
         energy_efficiency = (
             -1.0
@@ -404,14 +390,9 @@ class EpisodeEvaluator:
                 "chp2_mean_runtime": {"value": float(round(runtime_metrics["chp2_mean_runtime"], 2)), "unit": "hours"},
                 "chp_mean_runtime": {"value": float(round(runtime_metrics["chp_mean_runtime"], 2)), "unit": "hours"},
             },
-            "episode_completeness": {
-                "expected_steps": {"value": int(expected_steps), "unit": "-"},
-                "actual_rows": {"value": int(actual_rows), "unit": "-"},
-                "truncated": {"value": bool(episode_truncated), "unit": "-"},
-            },
-            "vsi_diagnostics": {
-                "vsi_cmd_on_rate": {"value": float(round(vsi_diag["vsi_cmd_on_rate"], 4)), "unit": "-"},
-                "vsi_cmd_charge_rate": {"value": float(round(vsi_diag["vsi_cmd_charge_rate"], 4)), "unit": "-"},
+            "episode_progress": {
+                "terminated": {"value": int(episode_completion["terminated"]), "unit": "-"},
+                "completed_fraction": {"value": float(round(episode_completion["completed_fraction"], 2)), "unit": "%"},
             },
         }
 
