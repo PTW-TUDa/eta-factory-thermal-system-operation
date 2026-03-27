@@ -235,8 +235,8 @@ class RewardCalculator:
         self._calc_electricity_costs(state)
         self._calc_gas_costs(state)
         self._calc_maintenance_costs(state)
-        self._calc_switch_on_costs(state)
-        self._calc_switching_costs(state, previous_state, n_steps)
+        self._calc_switch_on_costs(state, previous_state, n_steps)
+        self._calc_temperature_costs(state)
         self._runtime_violation_costs(state, previous_state, n_steps)
         self._calc_termination_costs(state)
 
