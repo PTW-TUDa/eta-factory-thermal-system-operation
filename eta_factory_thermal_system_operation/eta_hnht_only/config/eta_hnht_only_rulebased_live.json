@@ -24,6 +24,7 @@
     },
     "environment_specific": {
         "action_space_map":"AutomaticActionMap",
+        "config_name" : "live_config/glt_hnht_only",
         "vol_flow_corr_factor":1.453,
         "consider_algorithm_permission":false,
         "reward_settings":{
