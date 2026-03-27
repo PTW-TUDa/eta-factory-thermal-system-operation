@@ -24,6 +24,8 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
     AutomaticActionMap,
     BaseActionMap,
     DRLAgentMultiDiscreteActionMap,
+    MASActionMap,
+    MASDirectActionMap,
     RuleBasedActionMap,
 )
 
@@ -120,6 +122,8 @@ class HeatingNetworkHighTemperature(SimEnv):
             "AutomaticActionMap": AutomaticActionMap,
             "RuleBasedActionMap": RuleBasedActionMap,
             "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
+            "MASActionMap": MASActionMap,
+            "MASDirectActionMap": MASDirectActionMap,
         }
 
         if action_space_map in available_action_maps:
@@ -242,6 +246,11 @@ class HeatingNetworkHighTemperature(SimEnv):
         self._update_runtime(
             "HNHT_CHP2System_CHP_bStatusOn",
             "HNHT_CHP2System_CHP_runtime",
+        )
+
+        self._update_runtime(
+            "HNHT_VSIStorageSystem_controlState_bStatusOn",
+            "HNHT_VSIStorageSystem_runtime",
         )
 
     def _update_runtime(self, status_key: str, runtime_key: str) -> None:

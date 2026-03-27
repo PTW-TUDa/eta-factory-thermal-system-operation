@@ -93,6 +93,32 @@ class Plotter:
         self.episode_duration = episode_duration
         self.episode_datetime_begin = episode_datetime_begin
 
+    _REWARD_AND_COST_COLUMNS = frozenset(
+        {
+            "electricity_costs",
+            "remuneration_feed_in",
+            "remuneration_self_consumption",
+            "gas_costs",
+            "temperature_costs",
+            "switching_costs",
+            "runtime_violation_costs",
+            "maintenance_costs",
+            "reward_total",
+        }
+    )
+
+    @classmethod
+    def _ensure_reward_cost_columns(cls, episode_df: pd.DataFrame) -> pd.DataFrame:
+        """Fill missing reward/cost columns with zeros so plotting survives incomplete episode logs."""
+        missing = [c for c in cls._REWARD_AND_COST_COLUMNS if c not in episode_df.columns]
+        if not missing:
+            return episode_df
+        out = episode_df.copy()
+        zeros = pd.Series(0.0, index=out.index, dtype=float)
+        for col in missing:
+            out[col] = zeros
+        return out
+
     def render_hnht_only_sim_episode(self, save_name: Path):  # noqa: PLR0915
         # --- Setup Figure and Subplots ---
         fig, axes = plt.subplots(
@@ -108,7 +134,7 @@ class Plotter:
 
         # --- Prepare Data ---
         x = self.episode_df.index.to_numpy()
-        y = self.episode_df
+        y = self._ensure_reward_cost_columns(self.episode_df)
         dt_begin = self.episode_datetime_begin.replace(microsecond=0, second=0, minute=0)
 
         # --- Helper: Configure Time Ticks ---
@@ -372,7 +398,7 @@ class Plotter:
 
         # --- Prepare Data ---
         x = self.episode_df.index.to_numpy()
-        y = self.episode_df
+        y = self._ensure_reward_cost_columns(self.episode_df)
         dt_begin_str = self.episode_df["time"].iloc[0]
         dt_begin = datetime.strptime(dt_begin_str, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
 
@@ -585,8 +611,8 @@ class Plotter:
         # --- Prepare Data ---
         df_real = pd.read_csv(real_scenario_path, sep=";", decimal=",")
         x = self.episode_df.index.to_numpy()
-        y1 = self.episode_df
-        y2 = df_real
+        y1 = self._ensure_reward_cost_columns(self.episode_df)
+        y2 = self._ensure_reward_cost_columns(df_real)
         episode_datetime_begin = pd.to_datetime(df_real["time"][0])
         dt_begin = episode_datetime_begin.replace(microsecond=0, second=0, minute=0)
 
@@ -1040,8 +1066,8 @@ class Plotter:
         # --- Prepare Data ---
         df_real = pd.read_csv(real_scenario_path, sep=";", decimal=",")
         x = self.episode_df.index.to_numpy()
-        y1 = self.episode_df
-        y2 = df_real
+        y1 = self._ensure_reward_cost_columns(self.episode_df)
+        y2 = self._ensure_reward_cost_columns(df_real)
 
         # --- Helper: Configure Time Ticks ---
         episode_duration = len(df_real)

@@ -23,6 +23,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
     AutomaticActionMap,
     BaseActionMap,
     DRLAgentMultiDiscreteActionMap,
+    MASActionMap,
     RuleBasedActionMap,
 )
 
@@ -89,6 +90,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
             "AutomaticActionMap": AutomaticActionMap,
             "RuleBasedActionMap": RuleBasedActionMap,
             "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
+            "MASActionMap": MASActionMap,
         }
 
         if action_space_map in available_action_maps:

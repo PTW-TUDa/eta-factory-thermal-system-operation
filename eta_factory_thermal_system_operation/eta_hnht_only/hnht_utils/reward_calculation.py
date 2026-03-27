@@ -3,6 +3,8 @@ import logging
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.evaluation import EpisodeEvaluator
 
 logger = logging.getLogger(__name__)
@@ -35,8 +37,6 @@ class RewardCalculator:
             "HNHT_VSIStorageSystem_localState_bLoading",
             "absolute_temperature_error",
             "Strategy_localState_bAlgorithmPermission_HNHT",
-            "HNHT_CHP1System_CHP_runtime",
-            "HNHT_CHP2System_CHP_runtime",
         }
     )
 
@@ -47,8 +47,6 @@ class RewardCalculator:
             "temperature_costs",
             "chp1_switching_costs",
             "chp2_switching_costs",
-            "chp1_runtime_violation_costs",
-            "chp2_runtime_violation_costs",
             "CondensingBoiler_switching_costs",
             "vsi_storage_switching_costs",
             "termination_costs",
@@ -156,27 +154,43 @@ class RewardCalculator:
     def _runtime_violation_costs(self, state: dict, previous_state: dict, n_steps: int) -> None:
         """
         Calculates the runtime violation costs. Runtime is given in hours.
+        Optional settings chp{1,2}_runtime_violation_costs default to 0 (e.g. MAS configs).
+        If CHP runtime is not in previous_state, violation terms are skipped (e.g. DRL keeps full state).
         """
         if n_steps == 0:
+            state["runtime_violation_costs"] = 0.0
+            return
+
+        chp1_runtime_violation_costs = float(self.reward_settings.get("chp1_runtime_violation_costs", 0.0))
+        chp2_runtime_violation_costs = float(self.reward_settings.get("chp2_runtime_violation_costs", 0.0))
+        if chp1_runtime_violation_costs == 0.0 and chp2_runtime_violation_costs == 0.0:
             state["runtime_violation_costs"] = 0.0
             return
 
         chp1_min_runtime = self.hnht_only_system_data["chp1"]["min_runtime"]["value"]
         chp2_min_runtime = self.hnht_only_system_data["chp2"]["min_runtime"]["value"]
 
+        def _scalar(d: dict, key: str) -> float:
+            return float(np.asarray(d[key]).squeeze())
+
         runtime_violation_costs = 0.0
-        # chp runtime is already overwritten in state, therefore use previous state
         if (
-            state["HNHT_CHP1System_CHP_bStatusOn"] < previous_state["HNHT_CHP1System_CHP_bStatusOn"]
-            and previous_state["HNHT_CHP1System_CHP_runtime"] < chp1_min_runtime
+            chp1_runtime_violation_costs > 0.0
+            and "HNHT_CHP1System_CHP_runtime" in previous_state
+            and _scalar(state, "HNHT_CHP1System_CHP_bStatusOn")
+            < _scalar(previous_state, "HNHT_CHP1System_CHP_bStatusOn")
+            and _scalar(previous_state, "HNHT_CHP1System_CHP_runtime") < chp1_min_runtime
         ):
-            runtime_violation_costs += self.reward_settings["chp1_runtime_violation_costs"]
+            runtime_violation_costs += chp1_runtime_violation_costs
 
         if (
-            state["HNHT_CHP2System_CHP_bStatusOn"] < previous_state["HNHT_CHP2System_CHP_bStatusOn"]
-            and previous_state["HNHT_CHP2System_CHP_runtime"] < chp2_min_runtime
+            chp2_runtime_violation_costs > 0.0
+            and "HNHT_CHP2System_CHP_runtime" in previous_state
+            and _scalar(state, "HNHT_CHP2System_CHP_bStatusOn")
+            < _scalar(previous_state, "HNHT_CHP2System_CHP_bStatusOn")
+            and _scalar(previous_state, "HNHT_CHP2System_CHP_runtime") < chp2_min_runtime
         ):
-            runtime_violation_costs += self.reward_settings["chp2_runtime_violation_costs"]
+            runtime_violation_costs += chp2_runtime_violation_costs
 
         state["runtime_violation_costs"] = runtime_violation_costs
 
@@ -252,4 +266,5 @@ class RewardCalculator:
             + state["termination_costs"]
         )
 
-        return float(-state["reward_total"])
+        val = state["reward_total"]
+        return float(-np.asarray(val).reshape(-1)[0])

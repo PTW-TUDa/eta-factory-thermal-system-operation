@@ -41,6 +41,7 @@ classifiers = [
 ruff = "0.15.5"
 pre-commit = "^4.0.0"
 ipykernel = "^7.1.0"
+pytest = "^9.0.2"
 
 [tool.ruff]
 include = ["pyproject.toml", "eta_factory_thermal_system_operation/**/*.py"]
