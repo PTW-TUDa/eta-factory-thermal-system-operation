@@ -43,7 +43,6 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
     # set info
     version = "v0"
     description = "Heating Network High Temperature Live Environment"
-    config_name = "live_config/glt_hnht_only"
 
     def __init__(  # noqa: PLR0913
         self,
@@ -57,12 +56,14 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         sampling_time: TimeStep,
         action_space_map: str,
         state_config: StateConfig,
+        config_name: str,
         scenario_time_begin: datetime | str,
         vol_flow_corr_factor: float = 1.0,
         consider_algorithm_permission: bool = False,
         reward_settings,
         **kwargs: Any,
     ):
+        self._config_name = config_name  # live config name
         super().__init__(
             env_id=env_id,
             config_run=config_run,
@@ -105,6 +106,23 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
             sampling_time=self.sampling_time,
             reward_settings=self.reward_settings,
         )
+
+    @property
+    def config_name(self) -> str:
+        return self._config_name
+
+    def _reset(
+        self,
+        *,
+        seed: int | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+
+        info = super()._reset(seed=seed, options=options)
+
+        self.state["eta_without_hnht_electric_power"] = self.state["eta_total_electric_power"]
+
+        return info
 
     def _step(self) -> StepResult:
         """Perform one time step and return its results.

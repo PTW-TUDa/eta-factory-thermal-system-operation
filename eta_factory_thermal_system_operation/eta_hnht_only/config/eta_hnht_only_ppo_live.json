@@ -29,6 +29,7 @@
     },
     "environment_specific": {
         "action_space_map":"DRLAgentMultiDiscreteActionMap",
+        "config_name" : "live_config/glt_hnht_only_actions",
         "vol_flow_corr_factor":1.453,
         "reward_settings":{
             "chp1_switching_costs": 0.4,
