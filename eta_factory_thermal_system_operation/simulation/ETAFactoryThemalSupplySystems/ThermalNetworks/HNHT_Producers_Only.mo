@@ -334,7 +334,9 @@ equation
   VSIStorageSystem.fSetPointAutomatic = 30;
   VSIStorageSystem.bLoadingAutomatic = controlAutomatic.bLoading_VSIStorage;
   VSIStorageSystem.fTemperatureBufferStorage = BufferStorage.localState.fMidTemperature;
-  VSIStorageSystem.fTemperatureBufferStorageSetPoint = controlAutomatic.fTargetTemperature - 273.15;
+  VSIStorageSystem.fTemperatureBufferStorageSetPoint = controlAutomatic.fTargetTemperature;
+
+  VSIStorageSystem.T_ambient = ambientState.fOutsideTemperature;
 
   connect(localState.thermalNetworkState1, localState1) annotation (Line(points={{79,90},{50,90},{50,110}},    color={0,0,0}));
   connect(pipe.port_a, CHP1System.port_b) annotation (Line(points={{0,20},{0,10}}, color={0,127,255}));

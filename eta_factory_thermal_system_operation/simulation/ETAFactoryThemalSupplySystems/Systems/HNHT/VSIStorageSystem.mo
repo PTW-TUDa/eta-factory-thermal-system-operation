@@ -91,6 +91,7 @@ model VSIStorageSystem
   replaceable package Medium = Modelica.Media.Water.ConstantPropertyLiquidWater annotation (choicesAllMatching=true);
   parameter Integer n_Seg_per_Valve=3 "Number of volume segments per feeding valve";
   parameter Integer n_Valve=7 "Number of feeding valves";
+  Modelica.Blocks.Interfaces.RealInput T_ambient annotation (Placement(transformation(extent={{-140,120},{-100,160}})));
 equation
   connect(PU305.port_a, port_a2) annotation (Line(points={{100,-100},{100,-100}}, color={0,127,255}));
   connect(port_a1,PU306. port_a) annotation (Line(points={{60,100},{80,100}}, color={0,127,255}));
@@ -168,6 +169,7 @@ equation
   connect(lessThreshold_SV305.y, and_discharge.u1) annotation (Line(points={{23,188},{18,188},{18,216},{8,216}}, color={255,0,255}));
   connect(greaterThreshold_SV306.y, and_discharge.u2) annotation (Line(points={{23,224},{8,224}}, color={255,0,255}));
   connect(selectControlMode.bSetStatusOn, bStatusOn) annotation (Line(points={{-59,70},{-50,70},{-50,110}}, color={255,0,255}));
+  connect(VSIStorage.T_ambient, T_ambient) annotation (Line(points={{78,0},{70,0},{70,-54},{-94,-54},{-94,-24},{-120,-24},{-120,140}}, color={0,0,127}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false, grid={2,2},
         extent={{-100,-120},{100,100}})),                        Diagram(coordinateSystem(preserveAspectRatio=false, grid={2,2},
         extent={{-100,-100},{100,100}})),
