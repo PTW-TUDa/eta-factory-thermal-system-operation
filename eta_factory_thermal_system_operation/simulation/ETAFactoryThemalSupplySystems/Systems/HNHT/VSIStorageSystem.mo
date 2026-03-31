@@ -91,6 +91,8 @@ model VSIStorageSystem
   replaceable package Medium = Modelica.Media.Water.ConstantPropertyLiquidWater annotation (choicesAllMatching=true);
   parameter Integer n_Seg_per_Valve=3 "Number of volume segments per feeding valve";
   parameter Integer n_Valve=7 "Number of feeding valves";
+  Modelica.Blocks.Interfaces.RealInput T_ambient annotation (Placement(transformation(extent={{-140,120},{-100,160}})));
+  Modelica.Blocks.Math.Max max1 annotation (Placement(transformation(extent={{-172,-6},{-152,14}})));
 equation
   connect(PU305.port_a, port_a2) annotation (Line(points={{100,-100},{100,-100}}, color={0,127,255}));
   connect(port_a1,PU306. port_a) annotation (Line(points={{60,100},{80,100}}, color={0,127,255}));
@@ -131,7 +133,6 @@ equation
   connect(and2.y,PU306. bSetStatusOnAutomatic) annotation (Line(points={{41,110},{46,110},{46,80},{52,80},{52,81},{58,81}}, color={255,0,255}));
   connect(or1.u1,PU306. bStatusOn) annotation (Line(points={{42,150},{65,150},{65,79}}, color={255,0,255}));
   connect(PU305.bStatusOn, or1.u2) annotation (Line(points={{85,-79},{85,-78},{194,-78},{194,158},{42,158}}, color={255,0,255}));
-  connect(PU306.fOperatingPoint, selectSetPoint.fOperatingPoint) annotation (Line(points={{70,79},{70,0},{-70,0},{-70,18}}, color={0,0,127}));
   connect(PU306.fThermalPowerExternal, WMZ305.fHeatFlowRate) annotation (Line(points={{75,102},{75,92},{79,92},{79,30}}, color={0,0,127}));
   connect(PU305.fThermalPowerExternal, WMZ305.fHeatFlowRate) annotation (Line(points={{95,-102},{95,-100},{79,-100},{79,30}}, color={0,0,127}));
   connect(selectSetPoint.fSetPoint,PU306. fSetPointAutomatic) annotation (Line(points={{-59,30},{50,30},{50,90},{58,90},{58,89}}, color={0,0,127}));
@@ -148,7 +149,6 @@ equation
   connect(selectLocalControlModeBoolean.bLoading, SV305.bSetStatusOnAutomatic) annotation (Line(points={{-59,-70},{-22,-70},{-22,-51},{78,-51}}, color={255,0,255}));
   connect(greaterThreshold_SV306.u, SV306.fOperatingPoint) annotation (Line(points={{46,224},{52,224},{52,244},{176,244},{176,49},{90,49}}, color={0,0,127}));
   connect(or1.y, systemFlowControl.bStatusOn_Components[2]) annotation (Line(points={{19,150},{-30,150},{-30,81}}, color={255,0,255}));
-  connect(fOperatingPoint,PU306. fOperatingPoint) annotation (Line(points={{0,110},{0,0},{70,0},{70,79}}, color={0,0,127}));
   connect(VSIStorage.mode, selectLocalControlModeBoolean.bLoading) annotation (Line(points={{101.8,0},{-22,0},{-22,-70},{-59,-70}}, color={255,0,255}));
   connect(ControlMode2.y, integerSwitch.u1) annotation (Line(points={{-45,-18},{-38,-18}}, color={255,127,0}));
   connect(ControlMode1.y, integerSwitch.u3) annotation (Line(points={{-45,-34},{-38,-34}}, color={255,127,0}));
@@ -168,6 +168,10 @@ equation
   connect(lessThreshold_SV305.y, and_discharge.u1) annotation (Line(points={{23,188},{18,188},{18,216},{8,216}}, color={255,0,255}));
   connect(greaterThreshold_SV306.y, and_discharge.u2) annotation (Line(points={{23,224},{8,224}}, color={255,0,255}));
   connect(selectControlMode.bSetStatusOn, bStatusOn) annotation (Line(points={{-59,70},{-50,70},{-50,110}}, color={255,0,255}));
+  connect(VSIStorage.T_ambient, T_ambient) annotation (Line(points={{78,0},{70,0},{70,-54},{-94,-54},{-94,-24},{-120,-24},{-120,140}}, color={0,0,127}));
+  connect(max1.y, selectSetPoint.fOperatingPoint) annotation (Line(points={{-151,4},{-70,4},{-70,18}}, color={0,0,127}));
+  connect(PU305.fOperatingPoint, max1.u2) annotation (Line(points={{90,-79},{116,-79},{116,-166},{-184,-166},{-184,-2},{-174,-2}}, color={0,0,127}));
+  connect(PU306.fOperatingPoint, max1.u1) annotation (Line(points={{70,79},{70,54},{68,54},{68,-40},{-10,-40},{-10,-42},{-40,-42},{-40,-50},{-90,-50},{-90,-20},{-186,-20},{-186,10},{-174,10}}, color={0,0,127}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false, grid={2,2},
         extent={{-100,-120},{100,100}})),                        Diagram(coordinateSystem(preserveAspectRatio=false, grid={2,2},
         extent={{-100,-100},{100,100}})),

@@ -36,7 +36,7 @@ equation
   hnhtControl.fTargetTemperature = strategyState.fTargetTemperature_HNHT_Heating;
 
   //chp prioritization
-  Controller_CHP_Prioritization.u = 273.15+15;
+  Controller_CHP_Prioritization.u = 15;
   Controller_CHP_Prioritization.reference = ambientState.fOutsideTemperature_Mean;
   if Controller_CHP_Prioritization.y then
     fOffset_TargetTemperature_CHP1 = 1;
