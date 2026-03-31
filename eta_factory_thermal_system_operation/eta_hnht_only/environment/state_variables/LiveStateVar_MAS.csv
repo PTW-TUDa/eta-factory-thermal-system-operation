@@ -10,7 +10,7 @@ HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm;True;;glt_hnht_only_a
 time;;;;;;;;;;
 T_ambient;;True;glt_hnht_only_actions.Ambient.localState.fOutsideTemperature;;True;;;;;
 eta_total_electric_power;;;glt_hnht_only_actions.LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fPower;;True;;;;;
-eta_without_hnht_electric_power;;True;;;;;;;;
+eta_without_hnht_electric_power;;True;;;;True;eta_without_hnht_electric_power;;;
 Strategy_localState_aTemperatureLimits_HNHT;;;glt_hnht_only_actions.Strategy.localState.aTemperatureLimits_HNHT;;True;;;;;
 HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate;;True;glt_hnht_only_actions.HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate;;True;;;;;
 HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate;;True;glt_hnht_only_actions.HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate;;True;;;;;
