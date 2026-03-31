@@ -218,7 +218,7 @@
                     "capacity_model": "demand_prescribed",
                     "pricing_model": "demand_pricing",
                     "model_parameters": {
-                        "min_acceptance_ratio": 0,
+                        "min_acceptance_ratio": 0.1,
                         "product_allocation": [[1], [1, 1, 1]],
                         "demand": "ETAFactory_HNHT_ScenarioData.csv",
                         "demand_signal": "static_heating_thermal_load",
