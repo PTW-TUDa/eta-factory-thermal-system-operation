@@ -32,7 +32,7 @@ def get_experiment_config_from_live_experiment(
         decimal=",",
     )
     # add tzinfo
-    dt_start = datetime.strptime(experiment_scenario["time"].iloc[0], "%Y-%m-%d %H:%M:%S")  # noqa: DTZ007
+    dt_start = datetime.strptime(experiment_scenario["time"].iloc[1], "%Y-%m-%d %H:%M:%S")  # noqa: DTZ007
     dt_end = datetime.strptime(experiment_scenario["time"].iloc[-1], "%Y-%m-%d %H:%M:%S")  # noqa: DTZ007
 
     # get full minutes for ETACtrl
