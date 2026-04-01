@@ -28,7 +28,7 @@ def _make_storage(experiment_config: dict) -> StorageAgent:
                 "market_limit_ratio": 1.0,
                 "sell_product_allocation": [[1], [0, 0, 0]],
                 "min_acceptance_ratio": 0,
-                "temperature_limits": [333.15, 343.15],
+                "temperature_limits": [60.0, 70.0],
                 "heat_capacity": 29260,
             },
         },

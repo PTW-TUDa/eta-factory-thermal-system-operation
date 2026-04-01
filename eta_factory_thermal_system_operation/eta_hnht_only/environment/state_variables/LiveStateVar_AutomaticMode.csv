@@ -1,8 +1,7 @@
 name;is_agent_action;is_agent_observation;ext_id;is_ext_input;is_ext_output;from_scenario;scenario_id;ext_scale_mult
 time;;;;;;;;
 T_ambient;;True;glt_hnht_only.Ambient.localState.fOutsideTemperature;;True;;;
-eta_total_electric_power;;;glt_hnht_only.LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fPower;;True;;;
-eta_without_hnht_electric_power;;;;;;;;
+eta_without_hnht_electric_power;;True;;;True;eta_without_hnht_electric_power;
 Strategy_localState_aTemperatureLimits_HNHT;;;glt_hnht_only.Strategy.localState.aTemperatureLimits_HNHT;;True;;;
 HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate;;;glt_hnht_only.HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate;;True;;;
 HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate;;;glt_hnht_only.HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate;;True;;;

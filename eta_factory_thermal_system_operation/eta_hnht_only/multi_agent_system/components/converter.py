@@ -5,6 +5,9 @@ from pathlib import Path
 from typing import Any
 
 from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.base.dynamic_object import DynamicObject
+from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.components.consumer import (
+    _heat_flow_from_observation,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.components.trader import TraderAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.models.pricing_models import (
     heat_producer_pricing,
@@ -18,31 +21,37 @@ class ConverterAgent(TraderAgent):
         self._electricity_price_forecast: DynamicObject | None = None
         self._fuel_price_forecast: DynamicObject | None = None
         self._feed_in_tariff_forecast: DynamicObject | None = None
-        csv_path = self.experiment_config.get("cost_electricity_csv") or self.experiment_config.get("cost_fuel_csv")
-        if not csv_path:
+        exp = self.experiment_config
+        if "cost_electricity_csv" in exp:
+            csv_path = exp["cost_electricity_csv"]
+        elif "cost_fuel_csv" in exp:
+            csv_path = exp["cost_fuel_csv"]
+        else:
             return
-        base = self.experiment_config.get("scenario_data_dir") or os.environ.get("MAS_SCENARIO_DATA_DIR")
         path = Path(csv_path)
-        if not path.is_absolute() and base:
-            path = Path(base) / csv_path
+        if not path.is_absolute():
+            if "scenario_data_dir" in exp:
+                path = Path(exp["scenario_data_dir"]) / csv_path
+            elif "MAS_SCENARIO_DATA_DIR" in os.environ:
+                path = Path(os.environ["MAS_SCENARIO_DATA_DIR"]) / csv_path
         if not path.exists():
             return
+        elec_signal = exp["electricity_price_signal"]
+        fuel_signal = exp["fuel_price_signal"]
+        feed_in_signal = exp["feed_in_tariff_signal"]
         try:
-            elec_signal = self.experiment_config.get("electricity_price_signal", "electricity_price_euro_per_kWh")
             self._electricity_price_forecast = DynamicObject(
                 filename=str(path), sheet_name="electricity_price", signal_name=elec_signal
             )
         except Exception:
             self._electricity_price_forecast = None
         try:
-            fuel_signal = self.experiment_config.get("fuel_price_signal", "gas_price_euro_per_kWh")
             self._fuel_price_forecast = DynamicObject(
                 filename=str(path), sheet_name="fuel_price", signal_name=fuel_signal
             )
         except Exception:
             self._fuel_price_forecast = None
         try:
-            feed_in_signal = self.experiment_config.get("feed_in_tariff_signal", "feed_in_tariff_euro_per_kWh")
             self._feed_in_tariff_forecast = DynamicObject(
                 filename=str(path), sheet_name="feed_in_tariff", signal_name=feed_in_signal
             )
@@ -55,7 +64,9 @@ class ConverterAgent(TraderAgent):
         last_observation = self.observations[-1 - control_step]
         current_observation = self.observations[-1]
         energy_key = env_inputs["fHeatEnergy"]
-        energy_difference = current_observation.get(energy_key, 0.0) - last_observation.get(energy_key, 0.0)
+        energy_difference = _heat_flow_from_observation(
+            current_observation, energy_key, self.experiment_config
+        ) - _heat_flow_from_observation(last_observation, energy_key, self.experiment_config)
         if energy_difference < 0:
             self.trading_table[0]["real_energy_neg"] = abs(energy_difference)
         else:
@@ -72,32 +83,39 @@ class ConverterAgent(TraderAgent):
             self.trading_table_longtime[-1]["cleared_energy_pos"] != 0 if self.trading_table_longtime else False
         )
         obs = self.observations[-1]
-        scenario_time = obs.get("scenario_time", obs.get("time", 0.0))
+        scenario_time = obs["scenario_time"]
         start_time = scenario_time + product["lead_time"]
         end_time = start_time + product["product_type"]
         if getattr(self, "_electricity_price_forecast", None) is not None:
             df = self._electricity_price_forecast.get_values(start_time=start_time, end_time=end_time)
-            pricing["model_inputs"]["electricity_price"] = (
-                float(df["value"].mean())
-                if not df.empty and "value" in df.columns
-                else obs.get("price_electricity_00h", 0.2)
-            )
+            if df.empty or "value" not in df.columns:
+                raise ValueError(f"Electricity price forecast has no values for start={start_time} end={end_time}")
+            pricing["model_inputs"]["electricity_price"] = float(df["value"].mean())
         else:
-            pricing["model_inputs"]["electricity_price"] = obs.get("price_electricity_00h", 0.2)
+            pricing["model_inputs"]["electricity_price"] = obs["price_electricity_00h"]
         if getattr(self, "_fuel_price_forecast", None) is not None:
             df = self._fuel_price_forecast.get_values(start_time=start_time, end_time=end_time)
-            pricing["model_inputs"]["fuel_price"] = (
-                float(df["value"].mean()) if not df.empty and "value" in df.columns else obs.get("price_gas_00h", 0.08)
-            )
+            if df.empty or "value" not in df.columns:
+                raise ValueError(f"Fuel price forecast has no values for start={start_time} end={end_time}")
+            pricing["model_inputs"]["fuel_price"] = float(df["value"].mean())
         else:
-            pricing["model_inputs"]["fuel_price"] = obs.get("price_gas_00h", 0.08)
-        pricing["model_inputs"]["electricity_demand"] = obs.get("eta_without_hnht_electric_power", 0.0)
-        feed_in_fallback = obs.get("feed_in_tariff", self.experiment_config.get("chp_remuneration_constant", 0.0))
+            pricing["model_inputs"]["fuel_price"] = obs["price_gas_00h"]
+        pricing["model_inputs"]["electricity_demand"] = obs["eta_without_hnht_electric_power"]
         if getattr(self, "_feed_in_tariff_forecast", None) is not None:
             df = self._feed_in_tariff_forecast.get_values(start_time=start_time, end_time=end_time)
-            pricing["model_inputs"]["chp_renumeration"] = (
-                float(df["value"].mean()) if not df.empty and "value" in df.columns else feed_in_fallback
-            )
+            if df.empty or "value" not in df.columns:
+                raise ValueError(f"Feed-in tariff forecast has no values for start={start_time} end={end_time}")
+            pricing["model_inputs"]["chp_renumeration"] = float(df["value"].mean())
+        elif "feed_in_tariff" in obs:
+            pricing["model_inputs"]["chp_renumeration"] = obs["feed_in_tariff"]
+        elif "chp_remuneration_self_consumption" in obs:
+            pricing["model_inputs"]["chp_renumeration"] = obs["chp_remuneration_self_consumption"]
+        elif "chp_remuneration_constant" in self.experiment_config:
+            pricing["model_inputs"]["chp_renumeration"] = self.experiment_config["chp_remuneration_constant"]
         else:
-            pricing["model_inputs"]["chp_renumeration"] = feed_in_fallback
+            raise KeyError(
+                "No CHP / feed-in remuneration: add feed_in_tariff or chp_remuneration_self_consumption "
+                "to the observation, or chp_remuneration_constant to experiment_config, or enable "
+                "feed-in tariff forecast data"
+            )
         return heat_producer_pricing(pricing)

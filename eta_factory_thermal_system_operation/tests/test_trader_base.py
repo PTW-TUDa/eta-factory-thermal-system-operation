@@ -26,7 +26,7 @@ def _make_trader(experiment_config: dict) -> ConverterAgent:
                 "cost_ramp_up": 0.22,
                 "min_acceptance_ratio": 1,
                 "product_allocation": [[0], [1, 1, 1]],
-                "thermal_efficiencies": [[303.15, 333.15], [0.68, 0.55]],
+                "thermal_efficiencies": [[30.0, 60.0], [0.68, 0.55]],
                 "electric_efficiencies": [[0.5, 1], [0.2, 0.27]],
                 "nominal_fuel_power": 22.2,
                 "minimal_load": 0.55,

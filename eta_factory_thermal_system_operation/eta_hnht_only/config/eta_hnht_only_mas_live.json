@@ -1,9 +1,7 @@
 {
     "setup": {
         "environment_import": "environment.eta_hnht_only_live.HeatingNetworkHighTemperatureLive",
-        "agent_import": "controller.mas_controller.MASController",
-        "norm_wrapper_obs": false,
-        "norm_wrapper_reward": false
+        "agent_import": "controller.mas_controller.MASController"
     },
     "paths": {
         "scenarios_relpath": "data/",
@@ -12,22 +10,16 @@
     },
     "settings": {
         "sampling_time": 180,
-        "save_model_every_x_episodes": 1,
-        "episode_duration": 262800,
+        "episode_duration": 86400,
         "n_episodes_play": 1,
-        "scenario_time_begin": "2025-02-19 15:38",
-        "scenario_time_end": "2025-02-19 15:40",
-        "n_environments": 1,
-        "plot_interval": 1,
-        "verbose": 2,
-        "seed": 123,
-        "sim_steps_per_sample": 1
+        "scenario_time_begin": "2026-01-01 00:00",
+        "scenario_time_end": "2026-01-04 00:00"
     },
     "environment_specific": {
-        "action_space_map": "MASActionMap",
-        "config_name" : "live_config/glt_hnht_only_actions",
+        "action_space_map": "DRLAgentMultiDiscreteActionMap",
+        "scenario_time_begin": "2026-01-01 00:00",
+        "config_name": "live_config/glt_hnht_only_actions",
         "vol_flow_corr_factor": 1.453,
-        "consider_algorithm_permission": false,
         "reward_settings": {
             "chp1_switching_costs": 0.4,
             "chp2_switching_costs": 0.4,
@@ -40,13 +32,14 @@
             "termination_costs": 200,
             "temperature_costs": 0.004
         },
-        "scenario_files":
-            [{
+        "scenario_files": [
+            {
                 "path": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
                 "interpolation_method": "ffill",
                 "time_conversion_str": "%Y-%m-%d %H:%M:%S",
                 "scale_factors": {}
-            }]
+            }
+        ]
     },
     "agent_specific": {}
 }

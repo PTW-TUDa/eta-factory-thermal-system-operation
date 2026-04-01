@@ -19,11 +19,17 @@ def _make_consumer(
     model_parameters: dict[str, object] = {
         "min_acceptance_ratio": 0,
         "product_allocation": [[1], [1, 1, 1]],
+        "short_product_forecast_mode": "max_mean_p95",
+        "short_product_forecast_margin": 0.05,
+        "short_product_forecast_std_factor": 1.0,
+        "short_product_volatility_threshold": 0.25,
     }
     if demand is not None:
         model_parameters["demand"] = demand
     if demand_signal is not None:
         model_parameters["demand_signal"] = demand_signal
+    elif demand is not None:
+        model_parameters["demand_signal"] = "static_heating_thermal_load"
     if short_product_forecast_mode is not None:
         model_parameters["short_product_forecast_mode"] = short_product_forecast_mode
     if short_product_forecast_margin is not None:

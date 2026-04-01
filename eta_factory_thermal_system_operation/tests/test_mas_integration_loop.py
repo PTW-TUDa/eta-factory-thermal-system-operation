@@ -38,16 +38,16 @@ def test_full_mas_loop_executes(agents_config):
     products = dict(zip(exp["products"][0], exp["products"][1], strict=False))
     obs = make_observation(time=0, heat_energy=0.0)
     for name in [
-        "HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy",
-        "HNHT_CHP2System_WMZ32x_sensorState_fHeatEnergy",
-        "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatEnergy",
+        "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate",
+        "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate",
+        "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate",
         "fHeatEnergy_StaticHeating",
         "fHeatEnergy_CentralMachineHeating",
         "fHeatEnergy_HeatExchanger1",
         "HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature",
         "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature",
     ]:
-        obs.setdefault(name, 338.15 if "Temperature" in name else 0.0)
+        obs.setdefault(name, 65.0 if "Temperature" in name else 0.0)
     for trader in traders.values():
         trader.get_state(obs, 0)
     for product in sorted(products.keys(), reverse=True):
@@ -95,12 +95,12 @@ def test_two_agent_mas_consumer_buys_converter_sells_clearing(agents_config, tmp
 
     obs0 = make_observation(time=0, scenario_time=0)
     obs0["fHeatEnergy_StaticHeating"] = 100.0
-    obs0["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatEnergy"] = 0.0
-    obs0["HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"] = 338.15
-    obs0["HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"] = 328.15
+    obs0["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate"] = 0.0
+    obs0["HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"] = 65.0
+    obs0["HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"] = 55.0
     for k in (
-        "HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy",
-        "HNHT_CHP2System_WMZ32x_sensorState_fHeatEnergy",
+        "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate",
+        "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate",
         "fHeatEnergy_CentralMachineHeating",
         "fHeatEnergy_HeatExchanger1",
     ):
@@ -110,12 +110,12 @@ def test_two_agent_mas_consumer_buys_converter_sells_clearing(agents_config, tmp
 
     obs1 = make_observation(time=30, scenario_time=30)
     obs1["fHeatEnergy_StaticHeating"] = 50.0
-    obs1["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatEnergy"] = 0.0
-    obs1["HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"] = 338.15
-    obs1["HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"] = 328.15
+    obs1["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate"] = 0.0
+    obs1["HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"] = 65.0
+    obs1["HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"] = 55.0
     for k in (
-        "HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy",
-        "HNHT_CHP2System_WMZ32x_sensorState_fHeatEnergy",
+        "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate",
+        "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate",
         "fHeatEnergy_CentralMachineHeating",
         "fHeatEnergy_HeatExchanger1",
     ):

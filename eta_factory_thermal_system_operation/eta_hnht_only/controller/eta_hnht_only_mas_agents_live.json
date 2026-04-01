@@ -1,9 +1,10 @@
 {
     "environment_specific": {
+        "mas_observation_mode": "live",
         "products": [[900, 3600], [[0], [0, 3600, 7200]]],
         "sampling_time": 180,
-        "positive_market_limit": 0.3,
-        "negative_market_limit": -0.3,
+        "positive_market_limit": 0.25,
+        "negative_market_limit": -0.25,
         "is_power_controlled": true,
         "cost_electricity_csv": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
         "cost_fuel_csv": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
@@ -48,9 +49,7 @@
                         "fLowerTemperature": "HNHT_localState_fLowerTemperature",
                         "bProductionModeActivated": "bProductionModeActivated"
                     },
-                    "env_outputs": {},
-                    "observation_temperature_unit": "celsius",
-                    "env_inputs_temperature_keys": ["fUpperTemperature", "fLowerTemperature"]
+                    "env_outputs": {}
                 },
                 "model_config": {
                     "capacity_model": "thermal_network",
@@ -60,10 +59,10 @@
                         "buy_product_allocation": [[1], [0.0, 0.0, 0.0]],
                         "sell_product_allocation": [[1], [0.0, 0.0, 0.0]],
                         "min_acceptance_ratio": 0.1,
-                        "target_temperature": 338.15,
-                        "target_temperature_heating": 329.15,
-                        "target_temperature_production": 339.15,
-                        "temperature_limits": [333.15, 343.15],
+                        "target_temperature": 65.0,
+                        "target_temperature_heating": 56.0,
+                        "target_temperature_production": 66.0,
+                        "temperature_limits": [60.0, 70.0],
                         "heat_capacity": 4180
                     }
                 }
@@ -83,21 +82,20 @@
                     "env_outputs": {
                         "bSetStatusOn": "HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm",
                         "bLoading": "HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm"
-                    },
-                    "observation_temperature_unit": "celsius",
-                    "env_inputs_temperature_keys": ["fUpperTemperature", "fLowerTemperature"]
+                    }
                 },
                 "model_config": {
                     "capacity_model": "storage",
                     "pricing_model": "storage_pricing",
                     "model_parameters": {
                         "is_heat_storage": true,
+                        "orientation_storage_mode": false,
                         "soc_range": [0, 1],
                         "buy_product_allocation": [[0], [0.5, 0.5, 0.5]],
                         "market_limit_ratio": 0.5,
                         "sell_product_allocation": [[1], [0, 0, 0]],
                         "min_acceptance_ratio": 0.1,
-                        "temperature_limits": [333.15, 343.15],
+                        "temperature_limits": [60.0, 70.0],
                         "heat_capacity": 29260
                     }
                 }
@@ -127,7 +125,7 @@
                         "cost_ramp_up": 0.22,
                         "min_acceptance_ratio": 0.9,
                         "product_allocation": [[0], [1, 1, 1]],
-                        "thermal_efficiencies": [[303.15, 313.15, 323.15, 333.15, 338.15], [0.68, 0.66, 0.59, 0.55, 0.53]],
+                        "thermal_efficiencies": [[30.0, 40.0, 50.0, 60.0, 65.0], [0.68, 0.66, 0.59, 0.55, 0.53]],
                         "electric_efficiencies": [[0.5, 0.75, 1], [0.2, 0.23, 0.27]],
                         "nominal_fuel_power": 22.2,
                         "minimal_load": 0.5,
@@ -160,7 +158,7 @@
                         "cost_ramp_up": 0.26,
                         "min_acceptance_ratio": 1,
                         "product_allocation": [[0], [1, 1, 1]],
-                        "thermal_efficiencies": [[303.15, 313.15, 323.15, 333.15, 338.15], [0.68, 0.66, 0.59, 0.55, 0.53]],
+                        "thermal_efficiencies": [[30.0, 40.0, 50.0, 60.0, 65.0], [0.68, 0.66, 0.59, 0.55, 0.53]],
                         "electric_efficiencies": [[0.5, 0.75, 1], [0.24, 0.27, 0.28]],
                         "nominal_fuel_power": 30.1,
                         "minimal_load": 0.5,
@@ -191,13 +189,13 @@
                     "model_parameters": {
                         "cost_operating_hours": 0.3,
                         "cost_ramp_up": 0.09,
-                        "min_acceptance_ratio": 0.9,
+                        "min_acceptance_ratio": 1,
                         "product_allocation": [[1], [1, 1, 1]],
-                        "thermal_efficiencies": [[283.15, 303.15, 333.15], [1, 1, 0.95]],
+                        "thermal_efficiencies": [[10.0, 30.0, 60.0], [1, 1, 0.95]],
                         "electric_efficiencies": [[0, 1], [0, 0]],
                         "nominal_fuel_power": 26.0,
-                        "minimal_load": 0.22,
-                        "bid_discretization": 20
+                        "minimal_load": 0.3,
+                        "bid_discretization": 10
                     }
                 }
             }
@@ -218,7 +216,7 @@
                     "capacity_model": "demand_prescribed",
                     "pricing_model": "demand_pricing",
                     "model_parameters": {
-                        "min_acceptance_ratio": 0,
+                        "min_acceptance_ratio": 0.1,
                         "product_allocation": [[1], [1, 1, 1]],
                         "demand": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
                         "demand_signal": "static_heating_thermal_load",

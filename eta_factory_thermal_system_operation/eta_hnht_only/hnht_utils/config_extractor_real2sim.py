@@ -9,7 +9,7 @@ import pandas as pd
 def get_experiment_config_from_live_experiment(
     root_path: pathlib.Path,
     result_folder: str,
-    scenario_name_for_sim: str = "experiment_1_000-01_episode_real2sim.csv",
+    scenario_name_for_sim: str = "experiment_1_000-01_episode_real2sim_UTC.csv",
     scenario_name_for_plotter: str = "experiment_1_000-01_episode.csv",
     config_name: str = "experiment_1_info.json",
 ) -> dict:
