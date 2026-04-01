@@ -2,10 +2,7 @@ from __future__ import annotations
 
 import pathlib
 
-import torch as th
-from eta_ctrl.common import LinearSchedule
-from eta_ctrl.core import EtaCtrl
-
+from eta_factory_thermal_system_operation.drl_utils.action_masks import MaskableEtaCtrl
 from eta_factory_thermal_system_operation.drl_utils.wandb_functions import EtaCtrlWandbCallback
 
 SECONDS_PER_HOUR = 60 * 60
@@ -29,33 +26,19 @@ def main() -> None:
             "policy_class": "MultiInputPolicy",
         },
         "settings": {
-            "n_environments": 1,
-            "n_episodes_learn": 1,
+            "n_environments": 16,
+            "n_episodes_learn": 1000,
             "n_episodes_play": 1,
             "episode_duration": SECONDS_PER_DAY * 7,  # 7 days,
             "sampling_time": 60 * 3,  # 3 min
-            "plot_interval": 1,
+            "plot_interval": 100,
             "scenario_time_begin": "2024-08-10 01:00",
             "scenario_time_end": "2025-08-30 00:00",
         },
         "environment_specific": {},
-        "agent_specific": {
-            "gamma": 0.99,
-            "n_steps": 512,
-            "ent_coef": 0.02,
-            "learning_rate": LinearSchedule(0.0002, 0.00002).value,
-            "vf_coef": 0.8,
-            "max_grad_norm": 0.5,
-            "gae_lambda": 0.8,
-            "batch_size": 2048,
-            "n_epochs": 20,
-            "clip_range": 0.3,
-            "verbose": 1,
-            "policy_kwargs": {"net_arch": [500, 400, 300], "activation_fn": th.nn.ReLU},
-        },
     }
 
-    experiment_1 = EtaCtrl(
+    experiment_1 = MaskableEtaCtrl(
         root_path=root_path,
         config_name="eta_hnht_only_ppo",
         config_overwrite=config,
@@ -116,30 +99,16 @@ def main() -> None:
             "vsi_storage_mid_init_range": [60, 60],
             "vsi_storage_lower_init_range": [45, 45],
         },
-        "agent_specific": {
-            "gamma": 0.99,
-            "n_steps": 512,
-            "ent_coef": 0.02,
-            "learning_rate": LinearSchedule(0.0002, 0.00002).value,
-            "vf_coef": 0.8,
-            "max_grad_norm": 0.5,
-            "gae_lambda": 0.8,
-            "batch_size": 2048,
-            "n_epochs": 20,
-            "clip_range": 0.3,
-            "verbose": 1,
-            "policy_kwargs": {"net_arch": [500, 400, 300], "activation_fn": th.nn.ReLU},
-        },
     }
 
-    experiment_1 = EtaCtrl(
+    experiment_1 = MaskableEtaCtrl(
         root_path=root_path,
         config_name="eta_hnht_only_ppo",
         config_overwrite=config,
         config_relpath="config/",
     )
 
-    series_name = "ppo_mask_seed123_new_reward"
+    series_name = "ppo_mask"
     run_name = "experiment_1_play"
 
     experiment_1.play(series_name=series_name, run_name=run_name)

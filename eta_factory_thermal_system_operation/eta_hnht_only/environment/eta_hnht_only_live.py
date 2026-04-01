@@ -112,6 +112,22 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
     def config_name(self) -> str:
         return self._config_name
 
+    def _reset(
+        self,
+        *,
+        seed: int | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+
+        info = super()._reset(seed=seed, options=options)
+
+        # define value for observations for first timestep
+        self.state["HNHT_CHP1System_CHP_runtime"] = np.array([0.0])
+        self.state["HNHT_CHP2System_CHP_runtime"] = np.array([0.0])
+        self.state["total_thermal_load"] = np.array([0.0])
+
+        return info
+
     def _step(self) -> StepResult:
         """Perform one time step and return its results.
 
@@ -194,6 +210,12 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         target_temperature = 70 if self.state["bProductionModeActivated"] else 55
         self.state["absolute_temperature_error"] = metrics.abs_temperature_error_heating_network(
             temperature=self.state["HNHT_localState_fUpperTemperature"], target_temperature=target_temperature
+        )
+
+        self.state["total_thermal_load"] = (
+            self.state["HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate"]
+            + self.state["HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate"]
+            + self.state["HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate"]
         )
 
         # calculate volume flow in m^3/h

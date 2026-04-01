@@ -236,6 +236,12 @@ class HeatingNetworkHighTemperature(SimEnv):
             temperature=self.state["HNHT_localState_fUpperTemperature"], target_temperature=target_temperature
         )
 
+        self.state["total_thermal_load"] = (
+            self.state["HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate"]
+            + self.state["HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate"]
+            + self.state["HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate"]
+        )
+
         # calulcate chp runtime
         self._update_runtime(
             "HNHT_CHP1System_CHP_bStatusOn",
@@ -291,6 +297,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         # calulcate chp runtime as it is needed as agent observation
         self.state["HNHT_CHP1System_CHP_runtime"] = np.array([0.0])
         self.state["HNHT_CHP2System_CHP_runtime"] = np.array([0.0])
+        self.state["total_thermal_load"] = np.array([0.0])
 
         # Evaluate previous episode from state_log_longtime if evaluation should be happening on rollouts
         if self.n_episodes > 0 and self.evaluate_rollouts:  # skip first initial reset

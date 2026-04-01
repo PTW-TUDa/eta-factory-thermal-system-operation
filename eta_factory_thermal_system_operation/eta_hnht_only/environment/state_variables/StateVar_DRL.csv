@@ -19,9 +19,9 @@ MassFlow_CentralMachineHeating;;;fVolumeFlow_CentralMachineHeating;True;;True;ce
 MassFlow_HeatExchanger1;;;fVolumeFlow_HeatExchanger1;True;;True;hex1_volume_flow_hnht;;;;;;
 MassFlow_StaticHeating;;;fVolumeFlow_StaticHeating;True;;True;static_heating_volume_flow;;;;;;
 eta_without_hnht_electric_power;;True;eta_without_hnht_electric_power;;;True;eta_without_hnht_electric_power;;;;;;
-HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate;;True;HNHT.StaticHeatingSystem.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;;
-HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate;;True;HNHT.CentralMachineHeatingSystem.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;;
-HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate;;True;HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;;
+HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate;;;HNHT.StaticHeatingSystem.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;;
+HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate;;;HNHT.CentralMachineHeatingSystem.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;;
+HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate;;;HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;;
 price_electricity_00h;;True;;;;True;electricity_price_euro_per_kWh;;;-1000;1000;;
 feed_in_tariff;;True;;;;True;feed_in_tariff_euro_per_kWh;;;;;;
 chp_remuneration_self_consumption;;;;;;True;chp_remuneration_self_consumption_euro_per_kWh;;;;;;
@@ -69,3 +69,4 @@ hnht_gas_consumption;;;;;;;;;;;;;
 reward_total;;;;;;;;;;;;;
 HNHT_CHP1System_CHP_runtime;;True;;;;;;;;;;;
 HNHT_CHP2System_CHP_runtime;;True;;;;;;;;;;;
+total_thermal_load;;True;;;;;;;;;;;

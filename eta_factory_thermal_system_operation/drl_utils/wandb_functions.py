@@ -13,12 +13,14 @@ from pathlib import Path
 from typing import Any
 
 import torch as th
-import wandb
 import yaml
 from eta_ctrl import EtaCtrl
 from eta_ctrl.common import LinearSchedule
 from eta_ctrl.config import Config
 from wandb.integration.sb3 import WandbCallback
+
+import wandb
+from eta_factory_thermal_system_operation.drl_utils.action_masks import MaskableEtaCtrl
 
 log = logging.getLogger(__name__)
 
@@ -233,6 +235,8 @@ class WandbSweep:
     :param hyperparameter_naming: If True, the run names will include hyperparameter values instead of numbers.
     """
 
+    ctrl_class = EtaCtrl
+
     def __init__(  # noqa: PLR0913
         self,
         *,
@@ -357,7 +361,7 @@ class WandbSweep:
             wandb.run.name = f"{self.series_name}/{run_name}"
 
             # Instantiate a eta ctrl and call learn/play with the trial overwrite
-            experiment_learn = EtaCtrl(
+            experiment_learn = self.ctrl_class(
                 root_path=self.root_path,
                 config_name=self.ctrl_config_name,
                 config_overwrite=self.ctrl_config_overwrite_learn,
@@ -369,7 +373,7 @@ class WandbSweep:
             # overwrite number of envs for evaluation
             self.ctrl_config_overwrite_play["settings"]["n_environments"] = 1
 
-            experiment_play = EtaCtrl(
+            experiment_play = self.ctrl_class(
                 root_path=self.root_path,
                 config_name=self.ctrl_config_name,
                 config_overwrite=self.ctrl_config_overwrite_play,
@@ -448,3 +452,7 @@ class WandbSweep:
         """
         sweep_id = self.create_sweep()
         self.run_sweep(sweep_id=sweep_id, count=count, callbacks=callbacks)
+
+
+class WandbSweepMasked(WandbSweep):
+    ctrl_class = MaskableEtaCtrl

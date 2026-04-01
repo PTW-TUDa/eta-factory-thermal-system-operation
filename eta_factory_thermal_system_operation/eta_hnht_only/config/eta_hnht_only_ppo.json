@@ -33,7 +33,7 @@
     },
     "environment_specific": {
         "action_space_map":"DRLAgentMultiDiscreteActionMap",
-        "fmu_parameters_path" : "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_baseline.json",
+        "fmu_parameters_path" : "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_identified.json",
         "buffer_storage_upper_init_range": [60,70],
         "buffer_storage_mid_init_range": [55,60],
         "buffer_storage_lower_init_range": [45,55],
