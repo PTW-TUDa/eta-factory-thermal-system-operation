@@ -13,13 +13,13 @@ from pathlib import Path
 from typing import Any
 
 import torch as th
+import wandb
 import yaml
 from eta_ctrl import EtaCtrl
 from eta_ctrl.common import LinearSchedule
 from eta_ctrl.config import Config
 from wandb.integration.sb3 import WandbCallback
 
-import wandb
 from eta_factory_thermal_system_operation.drl_utils.action_masks import MaskableEtaCtrl
 
 log = logging.getLogger(__name__)
