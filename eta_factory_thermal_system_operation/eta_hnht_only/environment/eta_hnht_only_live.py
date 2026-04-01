@@ -23,8 +23,10 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
     AutomaticActionMap,
     BaseActionMap,
     DRLAgentMultiDiscreteActionMap,
-    MASActionMap,
     RuleBasedActionMap,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.plot_bidding_log import (
+    maybe_render_mas_bidding_plots_after_episode,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -91,7 +93,6 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
             "AutomaticActionMap": AutomaticActionMap,
             "RuleBasedActionMap": RuleBasedActionMap,
             "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
-            "MASActionMap": MASActionMap,
         }
 
         if action_space_map in available_action_maps:
@@ -110,19 +111,6 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
     @property
     def config_name(self) -> str:
         return self._config_name
-
-    def _reset(
-        self,
-        *,
-        seed: int | None = None,
-        options: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-
-        info = super()._reset(seed=seed, options=options)
-
-        self.state["eta_without_hnht_electric_power"] = self.state["eta_total_electric_power"]
-
-        return info
 
     def _step(self) -> StepResult:
         """Perform one time step and return its results.
@@ -206,10 +194,6 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         target_temperature = 70 if self.state["bProductionModeActivated"] else 55
         self.state["absolute_temperature_error"] = metrics.abs_temperature_error_heating_network(
             temperature=self.state["HNHT_localState_fUpperTemperature"], target_temperature=target_temperature
-        )
-
-        self.state["eta_without_hnht_electric_power"] = (
-            self.state["eta_total_electric_power"] - self.state["hnht_electricity_consumption"]
         )
 
         # calculate volume flow in m^3/h
@@ -326,6 +310,11 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
             episode_datetime_begin=self.scenario_time_begin,
         )
         plotter.render_hnht_only_live_episode(save_name=self.plot_file_name)
+        maybe_render_mas_bidding_plots_after_episode(
+            series_results_path=self.series_results_path,
+            config_run=self.config_run,
+            file_name_prefix=file_name_prefix,
+        )
 
     def _evaluate_episode(self):
         epsidoe_evaluater = EpisodeEvaluator(

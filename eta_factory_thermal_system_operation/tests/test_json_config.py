@@ -44,8 +44,8 @@ def test_json_config_has_expected_agent_names(agents_config):
     assert names == expected
 
 
-def test_json_config_sampling_time_is_30(agents_config):
-    assert agents_config["environment_specific"]["sampling_time"] == 30
+def test_json_config_sampling_time_is_180(agents_config):
+    assert agents_config["environment_specific"]["sampling_time"] == 180
 
 
 def test_json_config_power_controlled(agents_config):

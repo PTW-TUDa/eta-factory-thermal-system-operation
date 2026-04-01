@@ -1,3 +1,5 @@
+"""Quantity models expect temperatures in degrees Celsius (observations and model_parameters)."""
+
 from __future__ import annotations
 
 from typing import Any

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
 import os
 import pathlib
 from typing import TYPE_CHECKING
@@ -31,6 +32,12 @@ AGENT_CLASSES: dict[str, type] = {
     "consumer": ConsumerAgent,
     "system_operator": SystemOperatorAgent,
 }
+logger = logging.getLogger(__name__)
+
+# Not loaded from agents JSON (keys are absent in shipped configs); change here if needed.
+PROJECTION_HIGH_THRESHOLD_C = 70.0
+PROJECTION_LOW_SETPOINT_C = 59.0
+FEED_TEMPERATURE_HNHT_DEFAULT_C = 65.0
 
 
 class MASController(RuleBased):
@@ -45,11 +52,19 @@ class MASController(RuleBased):
         if configured_agents_path:
             agents_config_path = pathlib.Path(configured_agents_path)
         else:
-            agents_config_path = pathlib.Path(__file__).parents[1] / "config" / "eta_hnht_only_mas_agents.json"
+            agents_config_path = pathlib.Path(__file__).parent / "eta_hnht_only_mas_agents.json"
+        self._validate_expected_config_mode(os.environ.get("MAS_EXPECT_MODE"), agents_config_path)
         with agents_config_path.open() as f:
             self.config = json.load(f)
+        logger.info("Loaded MAS agents config: %s", agents_config_path.resolve())
         if "scenario_data_dir" not in self.config["environment_specific"]:
             self.config["environment_specific"]["scenario_data_dir"] = str(agents_config_path.resolve().parents[3])
+
+        _env = self.config["environment_specific"]
+        if "mas_observation_mode" not in _env:
+            _env["mas_observation_mode"] = (
+                "live" if os.environ.get("MAS_EXPECT_MODE", "").strip().lower() == "live" else "sim"
+            )
 
         self.products = dict(
             zip(
@@ -59,16 +74,11 @@ class MASController(RuleBased):
             )
         )
         self.sampling_time = int(self.config["environment_specific"]["sampling_time"])
-        self.projection_high_threshold = float(
-            self.config["environment_specific"].get("projection_high_threshold", 70.0)
-        )
-        self.projection_low_setpoint = float(self.config["environment_specific"].get("projection_low_setpoint", 59.0))
-        self.projection_high_setpoint = float(self.config["environment_specific"].get("projection_high_setpoint", 74.0))
-        self.direct_setpoint_mode = bool(self.config["environment_specific"].get("direct_setpoint_mode", False))
-        self.continuous_feed_setpoint_mode = bool(
-            self.config["environment_specific"].get("continuous_feed_setpoint_mode", False)
-        )
-        self.feed_temperature_hnht = float(self.config["environment_specific"].get("feed_temperature_hnht", 65.0))
+        self.projection_high_threshold = PROJECTION_HIGH_THRESHOLD_C
+        self.projection_low_setpoint = PROJECTION_LOW_SETPOINT_C
+        self.direct_setpoint_mode = False
+        self.continuous_feed_setpoint_mode = False
+        self.feed_temperature_hnht = FEED_TEMPERATURE_HNHT_DEFAULT_C
         self.min_product = min(self.products.keys())
         self.num_trading_steps = int(max(self.products.keys()) / self.min_product)
         self.num_control_steps = int(self.min_product / self.sampling_time)
@@ -96,6 +106,25 @@ class MASController(RuleBased):
         self._bidding_log_path = os.environ.get("MAS_BIDDING_LOG_PATH")
         self._bidding_log_file = None
         self._bidding_log_writer = None
+
+    @staticmethod
+    def _validate_expected_config_mode(expected_mode: str | None, agents_config_path: pathlib.Path) -> None:
+        if not expected_mode:
+            return
+
+        mode = expected_mode.strip().lower()
+        filename = agents_config_path.name.lower()
+
+        if mode == "live" and "_live" not in filename:
+            raise ValueError(
+                f"Expected LIVE MAS agents config, got {agents_config_path.name!r}. "
+                "Set MAS_AGENTS_CONFIG_PATH to a *_live.json config or start via mas_mode_live."
+            )
+        if mode == "sim" and "_live" in filename:
+            raise ValueError(
+                f"Expected SIM MAS agents config, got {agents_config_path.name!r}. "
+                "Set MAS_AGENTS_CONFIG_PATH to a simulation config or start via mas_mode_sim."
+            )
 
     def control_rules(self, observation: np.ndarray | dict[str, object]) -> np.ndarray:  # noqa: PLR0912
         obs = self._observation_to_dict(observation)

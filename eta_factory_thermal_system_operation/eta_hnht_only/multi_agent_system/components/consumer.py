@@ -13,11 +13,56 @@ from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.model
     demand_prescribed,
 )
 
-LIVE_DEMAND_FALLBACKS = {
+# Agents JSON may use scenario-style cumulative keys; WMZ sensors (plant or FMU) publish under these names.
+HEAT_FLOW_SCENARIO_KEY_TO_WMZ = {
     "fHeatEnergy_StaticHeating": "HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate",
     "fHeatEnergy_CentralMachineHeating": "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate",
     "fHeatEnergy_HeatExchanger1": "HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate",
 }
+
+# Simulation FMU / observation vector may name the same quantity differently than live GLT paths.
+SIM_HEAT_FLOW_ALIASES: dict[str, str] = {}
+
+
+def _mas_observation_mode(experiment_config: dict[str, Any]) -> str:
+    if "mas_observation_mode" in experiment_config:
+        mode = str(experiment_config["mas_observation_mode"]).strip().lower()
+        if mode in ("live", "sim"):
+            return mode
+        raise ValueError(f"mas_observation_mode must be 'live' or 'sim', not {mode!r}")
+    if os.environ.get("MAS_EXPECT_MODE", "").strip().lower() == "live":
+        return "live"
+    return "sim"
+
+
+def _heat_flow_from_observation(
+    observation: dict[str, float],
+    energy_key: str,
+    experiment_config: dict[str, Any],
+) -> float:
+    mode = _mas_observation_mode(experiment_config)
+    if energy_key in observation:
+        return observation[energy_key]
+    if mode == "live":
+        if energy_key in HEAT_FLOW_SCENARIO_KEY_TO_WMZ:
+            alt = HEAT_FLOW_SCENARIO_KEY_TO_WMZ[energy_key]
+            if alt in observation:
+                return observation[alt]
+    elif mode == "sim":
+        if energy_key in SIM_HEAT_FLOW_ALIASES:
+            alt = SIM_HEAT_FLOW_ALIASES[energy_key]
+            if alt in observation:
+                return observation[alt]
+        if energy_key in HEAT_FLOW_SCENARIO_KEY_TO_WMZ:
+            alt = HEAT_FLOW_SCENARIO_KEY_TO_WMZ[energy_key]
+            if alt in observation:
+                return observation[alt]
+    detail = ""
+    if energy_key in HEAT_FLOW_SCENARIO_KEY_TO_WMZ:
+        detail = f" (or WMZ alias {HEAT_FLOW_SCENARIO_KEY_TO_WMZ[energy_key]!r})"
+    elif mode == "sim" and energy_key in SIM_HEAT_FLOW_ALIASES:
+        detail = f" (or sim alias {SIM_HEAT_FLOW_ALIASES[energy_key]!r})"
+    raise KeyError(f"Observation missing heat flow for {energy_key!r} in {mode!r} mode{detail}")
 
 
 class ConsumerAgent(TraderAgent):
@@ -27,20 +72,26 @@ class ConsumerAgent(TraderAgent):
         self.has_demand = False
         self.demands: DynamicObject | None = None
         model_parameters = self.agent_config["model_config"]["model_parameters"]
-        self.short_product_forecast_mode = str(model_parameters.get("short_product_forecast_mode", "max_mean_p95"))
-        self.short_product_forecast_margin = float(model_parameters.get("short_product_forecast_margin", 0.05))
-        self.short_product_forecast_std_factor = float(model_parameters.get("short_product_forecast_std_factor", 1.0))
-        self.short_product_volatility_threshold = float(
-            model_parameters.get("short_product_volatility_threshold", 0.25)
-        )
-        demand_file = model_parameters.get("demand")
-        demand_signal = model_parameters.get("demand_signal")
-        if demand_file:
+        self.short_product_forecast_mode = str(model_parameters["short_product_forecast_mode"])
+        self.short_product_forecast_margin = float(model_parameters["short_product_forecast_margin"])
+        self.short_product_forecast_std_factor = float(model_parameters["short_product_forecast_std_factor"])
+        self.short_product_volatility_threshold = float(model_parameters["short_product_volatility_threshold"])
+        if model_parameters.get("demand"):
+            demand_file = model_parameters["demand"]
+            demand_signal = model_parameters["demand_signal"]
             try:
                 path = Path(demand_file)
                 if not path.is_absolute():
-                    base = self.experiment_config.get("scenario_data_dir") or os.environ.get("MAS_SCENARIO_DATA_DIR")
-                    path = Path(base) / demand_file if base else Path(__file__).resolve().parents[4] / demand_file
+                    if "scenario_data_dir" in self.experiment_config:
+                        base = self.experiment_config["scenario_data_dir"]
+                    elif "MAS_SCENARIO_DATA_DIR" in os.environ:
+                        base = os.environ["MAS_SCENARIO_DATA_DIR"]
+                    else:
+                        raise KeyError(
+                            "Relative demand path requires scenario_data_dir in experiment_config "
+                            "or MAS_SCENARIO_DATA_DIR in the environment"
+                        )
+                    path = Path(base) / demand_file
                 demand_path = str(path)
                 self.demands = DynamicObject(filename=demand_path, sheet_name=self.name, signal_name=demand_signal)
                 self.has_demand = True
@@ -80,10 +131,9 @@ class ConsumerAgent(TraderAgent):
         super().get_state(observation, control_step)
         env_inputs = self.agent_config["base_config"]["env_inputs"]
         energy_key = env_inputs["fHeatEnergy"]
-        fallback_key = LIVE_DEMAND_FALLBACKS.get(energy_key, energy_key)
         last_observation = self.observations[-1 - control_step]
-        current_val = observation.get(energy_key, observation.get(fallback_key, 0.0))
-        last_val = last_observation.get(energy_key, last_observation.get(fallback_key, 0.0))
+        current_val = _heat_flow_from_observation(observation, energy_key, self.experiment_config)
+        last_val = _heat_flow_from_observation(last_observation, energy_key, self.experiment_config)
         energy_difference = current_val - last_val
         if energy_difference > 0:
             self.trading_table[0]["real_energy_neg"] = abs(energy_difference)
@@ -98,7 +148,7 @@ class ConsumerAgent(TraderAgent):
         if abs(self.min_demand) > abs(cleared):
             cleared = -self.min_demand
             outputs = self.agent_config["base_config"]["env_outputs"]
-            if self.experiment_config.get("is_power_controlled", True):
+            if self.experiment_config["is_power_controlled"]:
                 action[outputs["bSetStatusOn"]] = 1.0 if cleared != 0 else 0.0
                 action[outputs["fSetPoint"]] = abs(cleared) * 3600 / self.trading_time
             else:

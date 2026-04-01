@@ -24,9 +24,10 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
     AutomaticActionMap,
     BaseActionMap,
     DRLAgentMultiDiscreteActionMap,
-    MASActionMap,
-    MASDirectActionMap,
     RuleBasedActionMap,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.plot_bidding_log import (
+    maybe_render_mas_bidding_plots_after_episode,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -46,7 +47,7 @@ class HeatingNetworkHighTemperature(SimEnv):
 
     # set info
     version = "v0"
-    description = "Heating Network High Temperature Live Environment"
+    description = "Heating Network High Temperature Simulation Environment"
     fmu_name = "eta_hnht_only"
 
     def __init__(  # noqa: PLR0913
@@ -122,8 +123,6 @@ class HeatingNetworkHighTemperature(SimEnv):
             "AutomaticActionMap": AutomaticActionMap,
             "RuleBasedActionMap": RuleBasedActionMap,
             "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
-            "MASActionMap": MASActionMap,
-            "MASDirectActionMap": MASDirectActionMap,
         }
 
         if action_space_map in available_action_maps:
@@ -460,6 +459,12 @@ class HeatingNetworkHighTemperature(SimEnv):
         )
         plotter.render_hnht_only_sim_episode(save_name=self.plot_name_ep)
 
+        maybe_render_mas_bidding_plots_after_episode(
+            series_results_path=self.series_results_path,
+            config_run=self.config_run,
+            file_name_prefix=self.file_name_prefix,
+        )
+
         if self.real_scenario_path is not None:
             plotter.render_hnht_only_real2sim(
                 save_name=self.plot_name_sim2real, real_scenario_path=self.real_scenario_path
@@ -467,11 +472,10 @@ class HeatingNetworkHighTemperature(SimEnv):
             plotter.render_minimal_hnht_only_real2sim(
                 save_name=self.plot_name_sim2real_min, real_scenario_path=self.real_scenario_path
             )
-            if hasattr(self, "episode_sim2real_gap_dict"):
-                metric_render.render_hnht_only_evaluation_metrics(
-                    save_name=self.render_name_sim2real_metrics,
-                    episode_evaluation_dict=episode_sim2real_gap_dict,
-                )
+            metric_render.render_hnht_only_evaluation_metrics(
+                save_name=self.render_name_sim2real_metrics,
+                episode_evaluation_dict=episode_sim2real_gap_dict,
+            )
 
     def _get_and_save_state_log(self) -> pd.DataFrame:
         """

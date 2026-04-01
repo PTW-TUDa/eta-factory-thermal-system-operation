@@ -19,11 +19,13 @@ class SystemOperatorAgent(TraderAgent):
     def get_state(self, observation: dict[str, float], control_step: int) -> None:
         super().get_state(observation, control_step)
         env_inputs = self.agent_config["base_config"]["env_inputs"]
-        upper = observation.get(env_inputs["fUpperTemperature"], 333.15)
-        lower = observation.get(env_inputs["fLowerTemperature"], 323.15)
+        upper_key = env_inputs["fUpperTemperature"]
+        lower_key = env_inputs["fLowerTemperature"]
+        upper = observation[upper_key]
+        lower = observation[lower_key]
         last = self.observations[-1 - control_step] if len(self.observations) > control_step else observation
-        last_upper = last.get(env_inputs["fUpperTemperature"], upper)
-        last_lower = last.get(env_inputs["fLowerTemperature"], lower)
+        last_upper = last[upper_key]
+        last_lower = last[lower_key]
         energy_diff = (
             self.agent_config["model_config"]["model_parameters"]["heat_capacity"]
             / 3600

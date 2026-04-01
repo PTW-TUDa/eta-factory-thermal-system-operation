@@ -113,12 +113,10 @@ class TraderAgent(BaseAgent):
         inputs["trading_time"] = self.trading_time
         inputs["product_type"] = product["product_type"]
         inputs["shorttime_product"] = product["product_type"] == self.shorttime_product
-        base = self.agent_config["base_config"]
-        if base.get("observation_temperature_unit") == "celsius":
-            for key in base.get("env_inputs_temperature_keys", []):
-                if key in inputs:
-                    inputs[key] = inputs[key] + 273.15
-        return {"model_parameters": self.agent_config["model_config"]["model_parameters"], "model_inputs": inputs}
+        return {
+            "model_parameters": self.agent_config["model_config"]["model_parameters"],
+            "model_inputs": inputs,
+        }
 
     def _build_pricing_parameters(self, product: dict[str, int], quantities: dict[str, Any]) -> dict[str, Any]:
         observation = self.observations[-1]
@@ -153,7 +151,7 @@ class TraderAgent(BaseAgent):
         if not outputs:
             return {}
         cleared = self.trading_table[0]["cleared_energy_pos"] - self.trading_table[0]["cleared_energy_neg"]
-        if self.experiment_config.get("is_power_controlled", True):
+        if self.experiment_config["is_power_controlled"]:
             b_set = 1.0 if cleared != 0 else 0.0
             f_set = abs(cleared) * 3600 / self.trading_time
         else:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import MASActionMap
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import DRLAgentMultiDiscreteActionMap
 
 
 def test_mas_action_map_chp_off_setpoint_zero() -> None:
@@ -16,7 +16,7 @@ def test_mas_action_map_chp_off_setpoint_zero() -> None:
         "HNHT_CHP2System_setSetPoint_fSetPointAlgorithm",
         "HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm",
     ]
-    mapper = MASActionMap(state_actions)
+    mapper = DRLAgentMultiDiscreteActionMap(state_actions)
     mapped = mapper.map_action(np.array([0, 1, 1, 1]))
     assert mapped[0] == 0
     assert mapped[5] == 0
@@ -35,7 +35,7 @@ def test_mas_action_map_vsi_modes() -> None:
         "HNHT_CHP2System_setSetPoint_fSetPointAlgorithm",
         "HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm",
     ]
-    mapper = MASActionMap(state_actions)
+    mapper = DRLAgentMultiDiscreteActionMap(state_actions)
     discharge = mapper.map_action(np.array([0, 0, 0, 0]))
     idle = mapper.map_action(np.array([0, 0, 0, 1]))
     charge = mapper.map_action(np.array([0, 0, 0, 2]))

@@ -8,8 +8,7 @@ HNHT_CHP1System_setSetPoint_fSetPointAlgorithm;True;;glt_hnht_only_actions.HNHT.
 HNHT_CHP2System_setSetPoint_fSetPointAlgorithm;True;;glt_hnht_only_actions.HNHT.CHP2System.setSetPoint.fSetPointAlgorithm;True;;;;;0;100
 HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm;True;;glt_hnht_only_actions.HNHT.CondensingBoilerSystem.setSetPoint.fSetPointAlgorithm;True;;;;;0;100
 time;;;;;;;;;;
-T_ambient;;True;glt_hnht_only_actions.Ambient.localState.fOutsideTemperature;;True;;;;;
-eta_total_electric_power;;;glt_hnht_only_actions.LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fPower;;True;;;;;
+T_ambient;;;glt_hnht_only_actions.Ambient.localState.fOutsideTemperature;;True;;;;;
 eta_without_hnht_electric_power;;True;;;;True;eta_without_hnht_electric_power;;;
 Strategy_localState_aTemperatureLimits_HNHT;;;glt_hnht_only_actions.Strategy.localState.aTemperatureLimits_HNHT;;True;;;;;
 HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate;;True;glt_hnht_only_actions.HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate;;True;;;;;
@@ -17,7 +16,7 @@ HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate;;True;glt_hnht
 HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate;;True;glt_hnht_only_actions.HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate;;True;;;;;
 HNHT_HNLT_HeatExchanger1System_PU315_localState_fTemperatureExternal;;;glt_hnht_only_actions.HNHT_HNLT.HeatExchanger1System.PU315.localState.fTemperatureExternal;;True;;;;;
 HNHT_HNLT_HeatExchanger1System_PU315_localState_fVolumeFlowRate;;;glt_hnht_only_actions.HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate;;True;;;;;
-bHeatingModeActivated;;True;glt_hnht_only_actions.Strategy.localState.bHeatingMode;;True;;;;;
+bHeatingModeActivated;;;glt_hnht_only_actions.Strategy.localState.bHeatingMode;;True;;;;;
 Strategy_localState_bAlgorithmPermission_HNHT;;;glt_hnht_only_actions.Strategy.localState.bAlgorithmPermission_HNHT;;True;;;;;
 price_electricity_00h;;True;;;;True;electricity_price_euro_per_kWh;;;
 price_gas_00h;;True;;;;True;gas_price_euro_per_kWh;;;
@@ -26,10 +25,10 @@ chp_remuneration_self_consumption;;;;;;True;chp_remuneration_self_consumption_eu
 CO2_intensity_gCO2_per_kWh;;;;;;True;CO2_intensity_gCO2_per_kWh;;;
 bProductionModeActivated;;True;glt_hnht_only_actions.Strategy.localSetParameters.bProductionModeActivated;;True;;;;;
 HNHT_localState_fLowerTemperature;;True;glt_hnht_only_actions.HNHT.localState.fLowerTemperature;;True;;;;;
-HNHT_localState_fMidTemperature;;True;glt_hnht_only_actions.HNHT.localState.fMidTemperature;;True;;;;;
+HNHT_localState_fMidTemperature;;;glt_hnht_only_actions.HNHT.localState.fMidTemperature;;True;;;;;
 HNHT_localState_fUpperTemperature;;True;glt_hnht_only_actions.HNHT.localState.fUpperTemperature;;True;;;;;
 HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature;;True;glt_hnht_only_actions.HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature;;True;;;;;
-HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature;;True;glt_hnht_only_actions.HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature;;True;;;;;
+HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature;;;glt_hnht_only_actions.HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature;;True;;;;;
 HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature;;True;glt_hnht_only_actions.HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature;;True;;;;;
 HNHT_CHP1System_CHP_bStatusOn;;True;glt_hnht_only_actions.HNHT.CHP1System.controlState.bStatusOn;;True;;;;;
 HNHT_CHP2System_CHP_bStatusOn;;True;glt_hnht_only_actions.HNHT.CHP2System.controlState.bStatusOn;;True;;;;;

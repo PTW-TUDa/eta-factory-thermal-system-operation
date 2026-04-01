@@ -36,13 +36,20 @@ class MarketAgent(BaseAgent):
         for o in order_book:
             sid = o["sender_id"]
             if o["order_type"] == "buy":
-                buy_by_sender[sid] = buy_by_sender.get(sid, 0.0) + o["quantity"]
+                if sid not in buy_by_sender:
+                    buy_by_sender[sid] = 0.0
+                buy_by_sender[sid] += o["quantity"]
             else:
-                sell_by_sender[sid] = sell_by_sender.get(sid, 0.0) + o["quantity"]
+                if sid not in sell_by_sender:
+                    sell_by_sender[sid] = 0.0
+                sell_by_sender[sid] += o["quantity"]
 
+        pricing_cfg = self.agent_config["pricing_config"]
+        if "model_parameters" not in pricing_cfg:
+            raise KeyError("pricing_config must include model_parameters")
         trades = double_auction_uniform_pricing(
             {
-                "model_parameters": self.agent_config["pricing_config"].get("model_parameters", {}),
+                "model_parameters": pricing_cfg["model_parameters"],
                 "model_inputs": {"order_book": order_book, "market_id": self.name},
             }
         )
@@ -60,9 +67,13 @@ class MarketAgent(BaseAgent):
             rid = t["reciever_id"]
             q = t["quantity"]
             if t["trade_type"] == "sell":
-                cleared_by_seller[rid] = cleared_by_seller.get(rid, 0.0) + q
+                if rid not in cleared_by_seller:
+                    cleared_by_seller[rid] = 0.0
+                cleared_by_seller[rid] += q
             else:
-                cleared_by_buyer[rid] = cleared_by_buyer.get(rid, 0.0) + q
+                if rid not in cleared_by_buyer:
+                    cleared_by_buyer[rid] = 0.0
+                cleared_by_buyer[rid] += q
 
         self.trading_table_longtime.append(
             {

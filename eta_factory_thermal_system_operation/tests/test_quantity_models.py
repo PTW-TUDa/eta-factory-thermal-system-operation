@@ -13,14 +13,14 @@ from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.model
 def test_heating_utility_returns_positive_thermal_energy():
     params = {
         "model_parameters": {
-            "thermal_efficiencies": [[303.15, 333.15], [0.68, 0.55]],
+            "thermal_efficiencies": [[30.0, 60.0], [0.68, 0.55]],
             "electric_efficiencies": [[0.5, 1], [0.2, 0.27]],
             "nominal_fuel_power": 22.2,
             "minimal_load": 0.55,
             "bid_discretization": 1,
         },
         "model_inputs": {
-            "fReturnTemperature": 323.15,
+            "fReturnTemperature": 50.0,
             "cleared_energy_pos": [0],
             "cleared_energy_neg": [0],
             "trading_time": 900,
@@ -41,12 +41,12 @@ def test_storage_soc_within_bounds():
     params = {
         "model_parameters": {
             "heat_capacity": 29260,
-            "temperature_limits": [333.15, 343.15],
+            "temperature_limits": [60.0, 70.0],
             "is_heat_storage": True,
         },
         "model_inputs": {
-            "fUpperTemperature": 338.15,
-            "fLowerTemperature": 333.15,
+            "fUpperTemperature": 65.0,
+            "fLowerTemperature": 60.0,
             "cleared_energy_pos": [0],
             "cleared_energy_neg": [0],
             "shorttime_product": False,
@@ -79,14 +79,14 @@ def test_demand_prescribed_returns_thermal_energy():
 def test_thermal_network_production_mode_uses_higher_target():
     base = {
         "model_parameters": {
-            "target_temperature_production": 341.15,
-            "target_temperature_heating": 329.15,
-            "temperature_limits": [328.15, 342.15],
+            "target_temperature_production": 68.0,
+            "target_temperature_heating": 56.0,
+            "temperature_limits": [55.0, 69.0],
             "heat_capacity": 4180,
         },
         "model_inputs": {
-            "fUpperTemperature": 335.0,
-            "fLowerTemperature": 330.0,
+            "fUpperTemperature": 65.0,
+            "fLowerTemperature": 60.0,
             "bProductionModeActivated": 1.0,
             "product_type": 900,
             "buy_product_allocation": 1.0,
