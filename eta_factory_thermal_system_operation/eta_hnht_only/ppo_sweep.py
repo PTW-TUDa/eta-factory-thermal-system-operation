@@ -66,6 +66,11 @@ def main() -> None:
             "vsi_storage_mid_init_range": [55, 55],
             "vsi_storage_lower_init_range": [45, 55],
         },
+        "agent_specific": {  # all parameters which are not part of the sweep
+            "vf_coef": 0.5,
+            "learning_rate": LinearSchedule(0.0004, 0.00002).value,
+            "policy_kwargs": {"net_arch": [256, 128, 64], "activation_fn": th.nn.ReLU},
+        },
     }
 
     sweeper = WandbSweepMasked(
