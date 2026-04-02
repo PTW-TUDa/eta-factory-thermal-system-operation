@@ -289,7 +289,7 @@
           "name": "HNHT.CHP1System.setSetPoint.fSetPointAlgorithm",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.setSetPoint.fSetPointAlgorithm",
-          "dtype": "bool"
+          "dtype": "float"
         },
         {
           "name": "HNHT.CHP2System.control.bAlgorithmModeActivated",
@@ -307,7 +307,7 @@
           "name": "HNHT.CHP2System.setSetPoint.fSetPointAlgorithm",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.setSetPoint.fSetPointAlgorithm",
-          "dtype": "bool"
+          "dtype": "float"
         },
         {
           "name": "HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated",
@@ -325,7 +325,7 @@
           "name": "HNHT.CondensingBoilerSystem.setSetPoint.fSetPointAlgorithm",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.CondensingBoilerSystem.setSetPoint.fSetPointAlgorithm",
-          "dtype": "bool"
+          "dtype": "float"
         },
         {
           "name": "HNHT.VSIStorageSystem.control.bAlgorithmModeActivated",
