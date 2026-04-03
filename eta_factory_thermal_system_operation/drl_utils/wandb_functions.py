@@ -13,13 +13,13 @@ from pathlib import Path
 from typing import Any
 
 import torch as th
-import wandb
 import yaml
 from eta_ctrl import EtaCtrl
 from eta_ctrl.common import LinearSchedule
 from eta_ctrl.config import Config
 from wandb.integration.sb3 import WandbCallback
 
+import wandb
 from eta_factory_thermal_system_operation.drl_utils.action_masks import MaskableEtaCtrl
 
 log = logging.getLogger(__name__)
@@ -331,12 +331,15 @@ class WandbSweep:
 
     def _make_train_func(self, callbacks: Any = None) -> Callable:
         def train_func() -> None:
-            wandb_dir = self.root_path / "results" / self.series_name
+            trial_idx = getattr(self, "_trial_counter", 0)
+            custom_series_name = f"{self.series_name}_{trial_idx:03d}"
+            self._trial_counter = trial_idx + 1
+            wandb_dir = self.root_path / "results" / custom_series_name
 
-            run_name = "temp_name"
+            run_name = "agent"
             _ = wandb.init(
                 sync_tensorboard=True,
-                name=f"{self.series_name}/{run_name}",
+                name=f"{custom_series_name}/{run_name}",
                 dir=str(wandb_dir),
                 save_code=False,
                 reinit="finish_previous",
@@ -352,13 +355,8 @@ class WandbSweep:
             # Create a descriptive trial name
             if self.hyperparameter_naming:
                 run_name = "_".join([f"{k.split('.')[-1]}-{self.sanitize_value(v)}" for k, v in sweep_params.items()])
-            else:
-                trial_idx = getattr(self, "_trial_counter", 0)
-                run_name = f"agent_{trial_idx:03d}"
-                self._trial_counter = trial_idx + 1
-
-            # rename wandb run as now the hyperparameters are known
-            wandb.run.name = f"{self.series_name}/{run_name}"
+                # rename wandb run as now the hyperparameters are known
+                wandb.run.name = f"{custom_series_name}/{run_name}"
 
             # Instantiate a eta ctrl and call learn/play with the trial overwrite
             experiment_learn = self.ctrl_class(
@@ -368,7 +366,7 @@ class WandbSweep:
                 config_relpath=self.relpath_config,
             )
 
-            experiment_learn.learn(series_name=self.series_name, run_name=run_name, callbacks=callbacks)
+            experiment_learn.learn(series_name=custom_series_name, run_name=run_name, callbacks=callbacks)
 
             # overwrite number of envs for evaluation
             self.ctrl_config_overwrite_play["settings"]["n_environments"] = 1
@@ -379,7 +377,7 @@ class WandbSweep:
                 config_overwrite=self.ctrl_config_overwrite_play,
                 config_relpath=self.relpath_config,
             )
-            experiment_play.play(series_name=self.series_name, run_name=run_name)
+            experiment_play.play(series_name=custom_series_name, run_name=run_name)
 
             # make sure we only have one eval env for clean logging
             assert experiment_play.config.settings.n_environments == 1
