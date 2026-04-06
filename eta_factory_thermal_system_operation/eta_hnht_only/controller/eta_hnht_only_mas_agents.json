@@ -3,8 +3,8 @@
         "mas_observation_mode": "sim",
         "products": [[900, 3600], [[0], [0, 3600, 7200]]],
         "sampling_time": 180,
-        "positive_market_limit": 0.25,
-        "negative_market_limit": -0.25,
+        "positive_market_limit": 0.3,
+        "negative_market_limit": -0.3,
         "is_power_controlled": true,
         "cost_electricity_csv": "ETAFactory_HNHT_ScenarioData.csv",
         "cost_fuel_csv": "ETAFactory_HNHT_ScenarioData.csv",
@@ -58,7 +58,7 @@
                         "soc_range": [0, 1],
                         "buy_product_allocation": [[1], [0.0, 0.0, 0.0]],
                         "sell_product_allocation": [[1], [0.0, 0.0, 0.0]],
-                        "min_acceptance_ratio": 0.1,
+                        "min_acceptance_ratio": 0,
                         "target_temperature": 65.0,
                         "target_temperature_heating": 56.0,
                         "target_temperature_production": 66.0,
@@ -94,7 +94,7 @@
                         "buy_product_allocation": [[0], [0.5, 0.5, 0.5]],
                         "market_limit_ratio": 0.5,
                         "sell_product_allocation": [[1], [0, 0, 0]],
-                        "min_acceptance_ratio": 0.1,
+                        "min_acceptance_ratio": 0.2,
                         "temperature_limits": [60.0, 70.0],
                         "heat_capacity": 29260
                     }
@@ -121,15 +121,15 @@
                     "capacity_model": "heating_utility",
                     "pricing_model": "heat_producer_pricing",
                     "model_parameters": {
-                        "cost_operating_hours": 0.4,
-                        "cost_ramp_up": 0.22,
-                        "min_acceptance_ratio": 0.9,
+                        "cost_operating_hours": 0.26,
+                        "cost_ramp_up": 0.13,
+                        "min_acceptance_ratio": 0.1,
                         "product_allocation": [[0], [1, 1, 1]],
                         "thermal_efficiencies": [[30.0, 40.0, 50.0, 60.0, 65.0], [0.68, 0.66, 0.59, 0.55, 0.53]],
                         "electric_efficiencies": [[0.5, 0.75, 1], [0.2, 0.23, 0.27]],
                         "nominal_fuel_power": 22.2,
                         "minimal_load": 0.5,
-                        "bid_discretization": 1
+                        "bid_discretization": 20
                     }
                 }
             }
@@ -154,15 +154,15 @@
                     "capacity_model": "heating_utility",
                     "pricing_model": "heat_producer_pricing",
                     "model_parameters": {
-                        "cost_operating_hours": 0.4,
-                        "cost_ramp_up": 0.26,
-                        "min_acceptance_ratio": 1,
+                        "cost_operating_hours": 0.22,
+                        "cost_ramp_up": 0.2,
+                        "min_acceptance_ratio": 0.2,
                         "product_allocation": [[0], [1, 1, 1]],
                         "thermal_efficiencies": [[30.0, 40.0, 50.0, 60.0, 65.0], [0.68, 0.66, 0.59, 0.55, 0.53]],
                         "electric_efficiencies": [[0.5, 0.75, 1], [0.24, 0.27, 0.28]],
                         "nominal_fuel_power": 30.1,
                         "minimal_load": 0.5,
-                        "bid_discretization": 1
+                        "bid_discretization": 16
                     }
                 }
             }
@@ -187,15 +187,15 @@
                     "capacity_model": "heating_utility",
                     "pricing_model": "heat_producer_pricing",
                     "model_parameters": {
-                        "cost_operating_hours": 0.3,
-                        "cost_ramp_up": 0.09,
-                        "min_acceptance_ratio": 1,
+                        "cost_operating_hours": 0.56,
+                        "cost_ramp_up": 0.28,
+                        "min_acceptance_ratio": 0.3,
                         "product_allocation": [[1], [1, 1, 1]],
                         "thermal_efficiencies": [[10.0, 30.0, 60.0], [1, 1, 0.95]],
                         "electric_efficiencies": [[0, 1], [0, 0]],
                         "nominal_fuel_power": 26.0,
                         "minimal_load": 0.3,
-                        "bid_discretization": 10
+                        "bid_discretization": 28
                     }
                 }
             }
