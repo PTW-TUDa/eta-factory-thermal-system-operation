@@ -10,7 +10,7 @@
     },
     "settings": {
         "sampling_time": 180,
-        "episode_duration": 7776000,
+        "episode_duration": 2592000,
         "n_episodes_play": 1,
         "scenario_time_begin": "2025-09-01 01:00",
         "scenario_time_end": "2025-12-01 00:00",
@@ -18,7 +18,7 @@
     },
     "environment_specific": {
         "action_space_map": "DRLAgentMultiDiscreteActionMap",
-        "fmu_parameters_path": "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_baseline.json",
+        "fmu_parameters_path": "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_identified.json",
         "buffer_storage_upper_init_range": [60, 60],
         "buffer_storage_mid_init_range": [50, 50],
         "buffer_storage_lower_init_range": [45, 45],

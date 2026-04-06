@@ -10,17 +10,16 @@ SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
 
 CONFIG_EXPERIMENT_PLAY = {
     "settings": {
-        "scenario_time_begin": "2025-09-01 01:00",
+        "scenario_time_begin": "2025-09-26 00:00",
         "scenario_time_end": "2025-12-01 00:00",
         "use_random_time_slice": False,
         "n_environments": 1,
         "n_episodes_play": 1,
-        "episode_duration": SECONDS_PER_DAY * 90,  # 90 days
+        "episode_duration": SECONDS_PER_DAY * 30,  # 30 days
         "sampling_time": 60 * 3,  # 3 min
         "plot_interval": 1,
     },
     "environment_specific": {
-        "save_wandb_summary_on_render": True,
         "consider_algorithm_permission": False,
         "buffer_storage_upper_init_range": [60, 60],
         "buffer_storage_mid_init_range": [50, 50],
@@ -44,7 +43,7 @@ def main() -> None:
         config_relpath="config/",
     )
 
-    experiment.play(series_name="automatic_mode", run_name="experiment_1")
+    experiment.play(series_name="sim_benchmark_automatic_mode", run_name="experiment_1")
 
 
 if __name__ == "__main__":
