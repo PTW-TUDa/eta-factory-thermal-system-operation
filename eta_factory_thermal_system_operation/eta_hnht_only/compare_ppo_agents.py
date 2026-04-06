@@ -14,7 +14,7 @@ results_to_compare = {
 }
 
 metric_to_compare = {
-    "energy_efficiency": "max",
+    "overall_energy_efficiency": "max",
     "costs_of_thermal_energy": "min",
     "rmse": "min",
     "chp_mean_runtime": "max",

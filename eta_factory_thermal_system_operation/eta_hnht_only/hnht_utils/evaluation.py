@@ -134,6 +134,7 @@ class EpisodeEvaluator:
         energy_totals = self._calculate_energy_consumption_totals(sampling_time_in_hours)
         cost_totals = self._calculate_cost_totals(hnht_only_system_data)
         thermal_totals = self._calculate_thermal_energy_totals(sampling_time_in_hours, cost_totals["costs_total"])
+        efficiency = self._calculate_efficiency(energy_totals, thermal_totals)
         supply_security = self._calculate_supply_security(episode_duration_in_hours, sampling_time_in_hours)
         runtime_metrics = self._calculate_runtime_metrics(hnht_only_system_data)
         episode_completion = self._episode_progress()
@@ -141,6 +142,7 @@ class EpisodeEvaluator:
         evaluation_dict = self._build_episode_evaluation_dict(
             energy_totals=energy_totals,
             thermal_totals=thermal_totals,
+            efficiency=efficiency,
             cost_totals=cost_totals,
             supply_security=supply_security,
             runtime_metrics=runtime_metrics,
@@ -149,6 +151,31 @@ class EpisodeEvaluator:
 
         self._save_dict_if_requested(evaluation_dict, save_name)
         return evaluation_dict
+
+    def _calculate_efficiency(self, energy_totals, thermal_totals) -> dict[str, float]:
+        el_energy_consumption = energy_totals["energy_electrical_consumption"]
+        el_energy_production = energy_totals["energy_electrical_production"]
+        gas_energy_consumption = energy_totals["energy_gas_consumption"]
+        thermal_consumption = thermal_totals["energy_thermal_consumed"]
+        thermal_stored = thermal_totals["energy_thermal_stored"]
+
+        if gas_energy_consumption + el_energy_consumption == 0:
+            thermal_energy_efficiency = -1
+            overall_energy_efficiency = -1
+        else:
+            thermal_energy_efficiency = (
+                (thermal_consumption + thermal_stored) / (gas_energy_consumption + el_energy_consumption) * 100
+            )
+            overall_energy_efficiency = (
+                (thermal_consumption + thermal_stored + el_energy_production)
+                / (gas_energy_consumption + el_energy_consumption)
+                * 100
+            )
+
+        return {
+            "thermal_energy_efficiency": thermal_energy_efficiency,
+            "overall_energy_efficiency": overall_energy_efficiency,
+        }
 
     def _load_system_data(self) -> dict:
         system_json = Path(__file__).resolve().parent.parent / "data" / "eta_hnht_only_system.json"
@@ -169,12 +196,23 @@ class EpisodeEvaluator:
         return {"terminated": terminated, "completed_fraction": completed_fraction}
 
     def _calculate_energy_consumption_totals(self, sampling_time_in_hours: float) -> dict[str, float]:
-        electrical = float(round((self.episode_df["hnht_electricity_consumption"] * sampling_time_in_hours).sum(), 2))
-        gas = float(round((self.episode_df["hnht_gas_consumption"] * sampling_time_in_hours).sum(), 2))
+        electrical_production = abs(
+            (self.episode_df["HNHT_CHP1System_P_el"] + self.episode_df["HNHT_CHP2System_P_el"]) * sampling_time_in_hours
+        ).sum()
+        electrical_consumption = abs(
+            (
+                self.episode_df["HNHT_CHP1System_PU32x_P_el"]
+                + self.episode_df["HNHT_CHP2System_PU32x_P_el"]
+                + self.episode_df["HNHT_VSIStorageSystem_PU305_P_el"]
+                + self.episode_df["HNHT_VSIStorageSystem_PU306_P_el"]
+            )
+            * sampling_time_in_hours
+        ).sum()
+        gas = (self.episode_df["hnht_gas_consumption"] * sampling_time_in_hours).sum()
         return {
-            "energy_consumption_electrical": electrical,
-            "energy_consumption_gas": gas,
-            "energy_consumption_total": electrical + gas,
+            "energy_electrical_consumption": electrical_consumption,
+            "energy_electrical_production": electrical_production,
+            "energy_gas_consumption": gas,
         }
 
     def _calculate_electrical_cost_components(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -320,29 +358,25 @@ class EpisodeEvaluator:
         *,
         energy_totals: dict[str, float],
         thermal_totals: dict[str, float],
+        efficiency: dict[str, float],
         cost_totals: dict[str, float],
         supply_security: dict[str, float],
         runtime_metrics: dict[str, float],
         episode_completion: dict[str, float],
     ) -> dict:
-        energy_efficiency = (
-            -1.0
-            if energy_totals["energy_consumption_total"] == 0
-            else thermal_totals["energy_thermal_produced"] / energy_totals["energy_consumption_total"] * 100
-        )
 
         return {
             "energy_efficiency": {
-                "energy_consumption_electrical": {
-                    "value": float(round(energy_totals["energy_consumption_electrical"], 2)),
+                "energy_electrical_consumption": {
+                    "value": float(round(energy_totals["energy_electrical_consumption"], 2)),
                     "unit": "kWh",
                 },
-                "energy_consumption_gas": {
-                    "value": float(round(energy_totals["energy_consumption_gas"], 2)),
+                "energy_electrical_production": {
+                    "value": float(round(energy_totals["energy_electrical_production"], 2)),
                     "unit": "kWh",
                 },
-                "energy_consumption_total": {
-                    "value": float(round(energy_totals["energy_consumption_total"], 2)),
+                "energy_gas_consumption": {
+                    "value": float(round(energy_totals["energy_gas_consumption"], 2)),
                     "unit": "kWh",
                 },
                 "energy_thermal_produced": {
@@ -357,7 +391,14 @@ class EpisodeEvaluator:
                     "value": float(round(thermal_totals["energy_thermal_stored"], 2)),
                     "unit": "kWh",
                 },
-                "energy_efficiency": {"value": float(round(energy_efficiency, 2)), "unit": "%"},
+                "thermal_energy_efficiency": {
+                    "value": float(round(efficiency["thermal_energy_efficiency"], 2)),
+                    "unit": "%",
+                },
+                "overall_energy_efficiency": {
+                    "value": float(round(efficiency["overall_energy_efficiency"], 2)),
+                    "unit": "%",
+                },
             },
             "costs": {
                 "costs_energy_electrical": {

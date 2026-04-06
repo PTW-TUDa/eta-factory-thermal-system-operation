@@ -120,7 +120,7 @@ if __name__ == "__main__":
     cv_df = std_df / mean_df.abs()
 
     columns_to_plot = {
-        "energy_efficiency.energy_efficiency[%]": MetricConfig("Energy Efficiency in %"),
+        "energy_efficiency.overall_energy_efficiency[%]": MetricConfig("Energy Efficiency in %"),
         "security_of_supply.rmse[Kelvin]": MetricConfig("RMSE in Kelvin"),
         "wear_and_tear.chp_mean_runtime[hours]": MetricConfig("CHP Mean Runtime in hours"),
         "costs.costs_of_thermal_energy[Euro/kWh]": MetricConfig("Costs in Euro/kWh", ymin=0, ymax=0.3),
