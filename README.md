@@ -1,6 +1,6 @@
 # ETA Factory Thermal System Operation
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17399211.svg)](https://doi.org/10.5281/zenodo.17399211)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17399210.svg)](https://doi.org/10.5281/zenodo.17399210)
 
 The energy- and cost-efficient operation of industrial energy supply systems is challenging for conventional control strategies. Control strategies, such as Deep Reinforcement Learning or Model Predictive Control, can optimize the operation, but are often benchmarked in simulation without the transfer to the real world. The **ETA Factory Thermal System Operation** framework is suitable for the development, benchmarking and simulation-to-real (Sim2Real) transfer of optimized control strategies. We implement the Heating Network High Temperature (HNHT) of the ETA Research Factory as a real, industrial use case.
 
