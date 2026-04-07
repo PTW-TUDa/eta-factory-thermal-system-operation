@@ -1,10 +1,12 @@
 # ETA Factory Thermal System Operation
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17399211.svg)](https://doi.org/10.5281/zenodo.17399211)
+
 The energy- and cost-efficient operation of industrial energy supply systems is challenging for conventional control strategies. Control strategies, such as Deep Reinforcement Learning or Model Predictive Control, can optimize the operation, but are often benchmarked in simulation without the transfer to the real world. The **ETA Factory Thermal System Operation** framework is suitable for the development, benchmarking and simulation-to-real (Sim2Real) transfer of optimized control strategies. We implement the Heating Network High Temperature (HNHT) of the ETA Research Factory as a real, industrial use case.
 
 ## Framework Structure
 
-The framework consists of the following main packages:
+The framework consists of the following main modules:
 - **common**: Contains use case independent functions and helpers.
 - **eta_hnht_only**: Implements the HNHT use case, including the live and simulation environment.
 - **parameter_identification**: Provides generic functionality for parameter identification of FMU models, independent of any use case.
@@ -19,11 +21,11 @@ If you want to perform experiments or development work, you have to install Poet
 
 To install the project along with its development dependencies, navigate to the project folder and execute the following command:
 
-    poetry install
+   poetry sync
 
 Followed by
 
-    poetry run pre-commit install
+   poetry run pre-commit install
 
 After this you are ready to perform the first commits to the repository.
 

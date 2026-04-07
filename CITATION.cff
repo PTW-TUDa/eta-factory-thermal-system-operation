@@ -1,0 +1,65 @@
+# This CITATION.cff file was generated with cffinit.
+# Visit https://bit.ly/cffinit to generate yours today!
+
+cff-version: 1.2.0
+title: ETA Factory Thermal Systems Operation
+message: >-
+  If you use this software, please cite it using the
+  metadata from this file.
+type: software
+authors:
+  - given-names: Tobias
+    family-names: Lademann
+    email: t.lademann@ptw.tu-darmstadt.de
+    orcid: 'https://orcid.org/0009-0001-9430-3912'
+    affiliation: >-
+      Institute for Production Management, Technology and
+      Machine Tools (PTW), Technical University of Darmstadt
+  - given-names: Andreas
+    family-names: Clement
+    email: a.clement@ptw.tu-darmstadt.de
+    orcid: 'https://orcid.org/0009-0005-6675-1223'
+    affiliation: >-
+      Institute for Production Management, Technology and
+      Machine Tools (PTW), Technical University of Darmstadt
+  - given-names: Jan-Niklas
+    family-names: Witt
+    email: j.witt@ptw.tu-darmstadt.de
+    orcid: 'https://orcid.org/0009-0004-7312-4220'
+    affiliation: >-
+      Institute for Production Management, Technology and
+      Machine Tools (PTW), Technical University of Darmstadt
+  - given-names: Michael
+    family-names: Frank
+    email: m.frank@ptw.tu-darmstadt.de
+    orcid: 'https://orcid.org/0000-0002-8614-2231'
+    affiliation: >-
+      Institute for Production Management, Technology and
+      Machine Tools (PTW), Technical University of Darmstadt
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.17399211
+    description: repository
+repository-code: >-
+  https://github.com/PTW-TUDa/eta-factory-thermal-system-operation
+url: 'https://www.ptw.tu-darmstadt.de'
+abstract: >-
+  The energy- and cost-efficient operation of industrial
+  energy supply systems is challenging for conventional
+  control strategies. Control strategies, such as Deep
+  Reinforcement Learning or Model Predictive Control, can
+  optimize the operation, but are often benchmarked in
+  simulation without the transfer to the real world. The ETA
+  Factory Thermal System Operation framework is suitable for
+  the development, benchmarking and simulation-to-real
+  (Sim2Real) transfer of optimized control strategies.
+keywords:
+  - control optimization
+  - reinforcement learning
+  - model predictive control
+  - multi-agent system
+  - simulation
+  - parameter identification
+license: BSD-2-Clause
+version: v1.0.0
+date-released: '2025-10-02'
