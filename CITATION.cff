@@ -2,40 +2,36 @@
 # Visit https://bit.ly/cffinit to generate yours today!
 
 cff-version: 1.2.0
-title: ETA Factory Thermal Systems Operation
+title: ETA Factory Thermal System Operation
 message: >-
-  If you use this software, please cite it using the
-  metadata from this file.
+  "Please cite this software using the metadata from 'preferred-citation'."
 type: software
 authors:
   - given-names: Tobias
     family-names: Lademann
     email: t.lademann@ptw.tu-darmstadt.de
     orcid: 'https://orcid.org/0009-0001-9430-3912'
-    affiliation: >-
-      Institute for Production Management, Technology and
-      Machine Tools (PTW), Technical University of Darmstadt
+    affiliation: Technical University of Darmstadt
   - given-names: Andreas
     family-names: Clement
     email: a.clement@ptw.tu-darmstadt.de
     orcid: 'https://orcid.org/0009-0005-6675-1223'
-    affiliation: >-
-      Institute for Production Management, Technology and
-      Machine Tools (PTW), Technical University of Darmstadt
+    affiliation: Technical University of Darmstadt
   - given-names: Jan-Niklas
     family-names: Witt
     email: j.witt@ptw.tu-darmstadt.de
     orcid: 'https://orcid.org/0009-0004-7312-4220'
-    affiliation: >-
-      Institute for Production Management, Technology and
-      Machine Tools (PTW), Technical University of Darmstadt
+    affiliation: Technical University of Darmstadt
   - given-names: Michael
     family-names: Frank
     email: m.frank@ptw.tu-darmstadt.de
     orcid: 'https://orcid.org/0000-0002-8614-2231'
-    affiliation: >-
-      Institute for Production Management, Technology and
-      Machine Tools (PTW), Technical University of Darmstadt
+    affiliation: Technical University of Darmstadt
+  - given-names: Matthias
+    family-names: Weigold
+    email: m.weigold@ptw.tu-darmstadt.de
+    orcid: 'https://orcid.org/0000-0002-7820-8544'
+    affiliation: Technical University of Darmstadt
 identifiers:
   - type: doi
     value: 10.5281/zenodo.17399211
@@ -43,6 +39,39 @@ identifiers:
 repository-code: >-
   https://github.com/PTW-TUDa/eta-factory-thermal-system-operation
 url: 'https://www.ptw.tu-darmstadt.de'
+preferred-citation:
+  authors:
+    - given-names: Tobias
+      family-names: Lademann
+      email: t.lademann@ptw.tu-darmstadt.de
+      orcid: 'https://orcid.org/0009-0001-9430-3912'
+      affiliation: Technical University of Darmstadt
+    - given-names: Andreas
+      family-names: Clement
+      email: a.clement@ptw.tu-darmstadt.de
+      orcid: 'https://orcid.org/0009-0005-6675-1223'
+      affiliation: Technical University of Darmstadt
+    - given-names: Jan-Niklas
+      family-names: Witt
+      email: j.witt@ptw.tu-darmstadt.de
+      orcid: 'https://orcid.org/0009-0004-7312-4220'
+      affiliation: Technical University of Darmstadt
+    - given-names: Michael
+      family-names: Frank
+      email: m.frank@ptw.tu-darmstadt.de
+      orcid: 'https://orcid.org/0000-0002-8614-2231'
+      affiliation: Technical University of Darmstadt
+    - given-names: Stefan
+      family-names: Niessen
+      orcid: 'https://orcid.org/0000-0003-3357-6789'
+      affiliation: Technical University of Darmstadt
+    - given-names: Matthias
+      family-names: Weigold
+      email: m.weigold@ptw.tu-darmstadt.de
+      orcid: 'https://orcid.org/0000-0002-7820-8544'
+      affiliation: Technical University of Darmstadt
+  title: "Benchmarking Operational Control Strategies in Real-World Industrial Energy Supply Systems"
+  type: article
 abstract: >-
   The energy- and cost-efficient operation of industrial
   energy supply systems is challenging for conventional

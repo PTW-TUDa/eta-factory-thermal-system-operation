@@ -112,3 +112,11 @@ For large-scale parallel sweeps:
    - Call `run_sweep()` with providing the sweep id from the init process.
    - Run the script on each worker: Each acts as an independent agent, pulling and executing trials in parallel.
    - Workers will continue until the sweep completes (all trials done).
+
+## Citing this work
+
+See [CITATION.cff](CITATION.cff) for information on how to cite this repository.
+
+The authors further acknowledge contributions to this repository by:
+  - Giovanna Bottini Ehrmann Fusco
+  - Jonas Klingelhöfer
