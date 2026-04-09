@@ -432,7 +432,8 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
                 "electricity_price_euro_per_kWh": self.episode_df["price_electricity_00h"],
                 "feed_in_tariff_euro_per_kWh": self.episode_df["feed_in_tariff"],
                 "chp_remuneration_self_consumption_euro_per_kWh": self.episode_df["chp_remuneration_self_consumption"],
-                "CO2_intensity_gCO2_per_kWh": self.episode_df["CO2_intensity_gCO2_per_kWh"],
+                "electricity_CO2_intensity_gCO2_per_kWh": self.episode_df["electricity_CO2_intensity_gCO2_per_kWh"],
+                "gas_CO2_intensity_gCO2_per_kWh": self.episode_df["gas_CO2_intensity_gCO2_per_kWh"],
                 "gas_price_euro_per_kWh": self.episode_df["price_gas_00h"],
             }
         )

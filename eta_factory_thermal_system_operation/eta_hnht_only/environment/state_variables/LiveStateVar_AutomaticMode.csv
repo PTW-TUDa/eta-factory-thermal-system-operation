@@ -1,7 +1,7 @@
 name;is_agent_action;is_agent_observation;ext_id;is_ext_input;is_ext_output;from_scenario;scenario_id;ext_scale_mult
 time;;;;;;;;
 T_ambient;;True;glt_hnht_only.Ambient.localState.fOutsideTemperature;;True;;;
-eta_without_hnht_electric_power;;True;;;True;eta_without_hnht_electric_power;
+eta_without_hnht_electric_power;;;;;;True;eta_without_hnht_electric_power;
 Strategy_localState_aTemperatureLimits_HNHT;;;glt_hnht_only.Strategy.localState.aTemperatureLimits_HNHT;;True;;;
 HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate;;;glt_hnht_only.HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate;;True;;;
 HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate;;;glt_hnht_only.HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate;;True;;;
@@ -14,7 +14,8 @@ price_electricity_00h;;;;;;True;electricity_price_euro_per_kWh;
 price_gas_00h;;;;;;True;gas_price_euro_per_kWh;
 feed_in_tariff;;;;;;True;feed_in_tariff_euro_per_kWh;
 chp_remuneration_self_consumption;;;;;;True;chp_remuneration_self_consumption_euro_per_kWh;
-CO2_intensity_gCO2_per_kWh;;;;;;True;CO2_intensity_gCO2_per_kWh;
+electricity_CO2_intensity_gCO2_per_kWh;;;;;;True;electricity_CO2_intensity_gCO2_per_kWh;
+gas_CO2_intensity_gCO2_per_kWh;;;;;;True;gas_CO2_intensity_gCO2_per_kWh;
 bProductionModeActivated;;;glt_hnht_only.Strategy.localSetParameters.bProductionModeActivated;;True;;;
 HNHT_localState_fLowerTemperature;;;glt_hnht_only.HNHT.localState.fLowerTemperature;;True;;;
 HNHT_localState_fMidTemperature;;;glt_hnht_only.HNHT.localState.fMidTemperature;;True;;;

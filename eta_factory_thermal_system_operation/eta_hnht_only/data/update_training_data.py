@@ -33,6 +33,9 @@ VOL_FLOW_CORR_FACTOR = 1.453
 EL_BASE_PRICE_EURO_PER_KWH = 0.1466
 GAS_PRICE_EURO_PER_KWH = 0.08
 
+# CO2 intensity gas
+GAS_CO2_INTENSITY_GCO2_PER_KWH = 202.4388  # gCO2 per kWh
+
 # CHP remuneration
 CHP_REMUNERATION_SELF_CONSUMPTION_EURO_PER_KWH = 0.04
 CHP_REMUNERATION_FEED_IN_EURO_PER_KWH = 0.0885
@@ -258,7 +261,8 @@ def add_electricity_price_and_co2(df: pd.DataFrame, price_df: pd.DataFrame) -> p
     price_df = price_df.reindex(df.index, method="ffill")
 
     df["electricity_price_euro_per_kWh"] = (price_df["Strompreis"] / MWH_TO_KWH) + EL_BASE_PRICE_EURO_PER_KWH
-    df["CO2_intensity_gCO2_per_kWh"] = price_df["CO₂-Emissionsfaktor des Strommix"]
+    df["electricity_CO2_intensity_gCO2_per_kWh"] = price_df["CO₂-Emissionsfaktor des Strommix"]
+    df["gas_CO2_intensity_gCO2_per_kWh"] = GAS_CO2_INTENSITY_GCO2_PER_KWH
     return df
 
 
