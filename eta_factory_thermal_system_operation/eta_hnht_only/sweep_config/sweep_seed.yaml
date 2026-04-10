@@ -1,0 +1,9 @@
+program: ppo_sweep.py  # Your script (for CLI runs)
+name: hnht_sweep_seed  # Name of the sweep
+method: grid  # 'grid' for exhaustive, 'bayes' for optimized search or random for random search
+metric:
+  name: eval/reward_total  # Optimize for total episode reward in play()
+  goal: minimize
+parameters:
+  settings.seed:
+    values: [123, 124, 125, 125, 127, 128]

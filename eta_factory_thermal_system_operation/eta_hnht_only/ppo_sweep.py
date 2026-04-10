@@ -15,15 +15,9 @@ def main() -> None:
     root_path = pathlib.Path(__file__).parent
 
     # Path to a sweep config bundled in the repo (YAML)
-    sweep_yaml = root_path / "sweep_config" / "sweep_selected_params.yaml"
+    sweep_yaml = root_path / "sweep_config" / "sweep_seed.yaml"
 
     config_experiment_1_learn = {
-        "setup": {
-            "agent_package": "sb3_contrib.ppo_mask",
-            "agent_class": "MaskablePPO",
-            "policy_package": "sb3_contrib.ppo_mask",
-            "policy_class": "MultiInputPolicy",
-        },
         "settings": {
             "scenario_time_begin": "2024-08-10 01:00",
             "scenario_time_end": "2025-08-30 00:00",
@@ -31,21 +25,14 @@ def main() -> None:
             "episode_duration": SECONDS_PER_DAY * 7,  # 7 days
             "sampling_time": 60 * 3,  # 3 min
             "plot_interval": 9999,
-        },  # n_environments and n_episodes_learn are set via sweep config
-        "agent_specific": {  # all parameters which are not part of the sweep
-            "vf_coef": 0.5,
+        },
+        "agent_specific": {
             "learning_rate": LinearSchedule(0.0004, 0.00002).value,
             "policy_kwargs": {"net_arch": [256, 128, 64], "activation_fn": th.nn.ReLU},
         },
     }
 
     config_experiment_1_play = {
-        "setup": {
-            "agent_package": "sb3_contrib.ppo_mask",
-            "agent_class": "MaskablePPO",
-            "policy_package": "sb3_contrib.ppo_mask",
-            "policy_class": "MultiInputPolicy",
-        },
         "settings": {
             "scenario_time_begin": "2025-09-01 01:00",
             "scenario_time_end": "2025-12-01 00:00",
@@ -66,8 +53,7 @@ def main() -> None:
             "vsi_storage_mid_init_range": [55, 55],
             "vsi_storage_lower_init_range": [45, 55],
         },
-        "agent_specific": {  # all parameters which are not part of the sweep
-            "vf_coef": 0.5,
+        "agent_specific": {
             "learning_rate": LinearSchedule(0.0004, 0.00002).value,
             "policy_kwargs": {"net_arch": [256, 128, 64], "activation_fn": th.nn.ReLU},
         },
@@ -75,14 +61,14 @@ def main() -> None:
 
     sweeper = WandbSweepMasked(
         root_path=root_path,
-        ctrl_config_name="eta_hnht_only_ppo",
+        ctrl_config_name="eta_hnht_only_masked_ppo",
         ctrl_config_overwrite_learn=config_experiment_1_learn,
         ctrl_config_overwrite_play=config_experiment_1_play,
         sweep_config=sweep_yaml,
         project="eta_hnht_only",
         entity="ETA-Research-Factory",
-        series_name="aae_sweep_selected_params",
-        tags=["aae", "sweep"],
+        series_name="aae_sweep_seed",
+        tags=["aae", "sweep", "seed"],
     )
 
     # Create and run the sweep agent
