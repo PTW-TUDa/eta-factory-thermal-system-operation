@@ -137,6 +137,7 @@ class EpisodeEvaluator:
         efficiency = self._calculate_efficiency(energy_totals, thermal_totals)
         supply_security = self._calculate_supply_security(episode_duration_in_hours, sampling_time_in_hours)
         runtime_metrics = self._calculate_runtime_metrics(hnht_only_system_data)
+        emission_metrics = self._calculate_emission_metrics(sampling_time_in_hours)
         episode_completion = self._episode_progress()
 
         evaluation_dict = self._build_episode_evaluation_dict(
@@ -146,6 +147,7 @@ class EpisodeEvaluator:
             cost_totals=cost_totals,
             supply_security=supply_security,
             runtime_metrics=runtime_metrics,
+            emission_metrics=emission_metrics,
             episode_completion=episode_completion,
         )
 
@@ -324,6 +326,32 @@ class EpisodeEvaluator:
             "rmse": rmse,
         }
 
+    def _calculate_emission_metrics(self, sampling_time_in_hours) -> dict[str, float]:
+
+        co2_emissions_electrical = float(
+            (
+                self.episode_df["hnht_electricity_consumption"]
+                * sampling_time_in_hours
+                * self.episode_df["electricity_CO2_intensity_gCO2_per_kWh"]
+            ).sum()
+            / 1000  # convert from gCO2 to kgCO2
+        )
+        co2_emissions_gas = float(
+            (
+                self.episode_df["hnht_gas_consumption"]
+                * sampling_time_in_hours
+                * self.episode_df["gas_CO2_intensity_gCO2_per_kWh"]
+            ).sum()
+            / 1000  # convert from gCO2 to kgCO2
+        )
+        co2_emissions_sum = co2_emissions_electrical + co2_emissions_gas
+
+        return {
+            "CO2_emissions_electrical_kg": co2_emissions_electrical,
+            "CO2_emissions_gas_kg": co2_emissions_gas,
+            "CO2_emissions_sum_kg": co2_emissions_sum,
+        }
+
     def _calculate_runtime_metrics(self, hnht_only_system_data: dict) -> dict[str, float]:
         n_runtime_violation_chp1 = metrics.check_runtime_violation(
             self.episode_df["HNHT_CHP1System_CHP_bStatusOn"],
@@ -362,6 +390,7 @@ class EpisodeEvaluator:
         cost_totals: dict[str, float],
         supply_security: dict[str, float],
         runtime_metrics: dict[str, float],
+        emission_metrics: dict[str, float],
         episode_completion: dict[str, float],
     ) -> dict:
 
@@ -430,6 +459,29 @@ class EpisodeEvaluator:
                 "chp1_mean_runtime": {"value": float(round(runtime_metrics["chp1_mean_runtime"], 2)), "unit": "hours"},
                 "chp2_mean_runtime": {"value": float(round(runtime_metrics["chp2_mean_runtime"], 2)), "unit": "hours"},
                 "chp_mean_runtime": {"value": float(round(runtime_metrics["chp_mean_runtime"], 2)), "unit": "hours"},
+            },
+            "CO2_emissions": {
+                "CO2_emissions_electrical": {
+                    "value": float(round(emission_metrics["CO2_emissions_electrical_kg"], 2)),
+                    "unit": "kg CO2",
+                },
+                "CO2_emissions_gas": {
+                    "value": float(round(emission_metrics["CO2_emissions_gas_kg"], 2)),
+                    "unit": "kg CO2",
+                },
+                "CO2_emissions_sum": {
+                    "value": float(round(emission_metrics["CO2_emissions_sum_kg"], 2)),
+                    "unit": "kg CO2",
+                },
+                "CO2_of_thermal_energy": {
+                    "value": float(
+                        round(
+                            emission_metrics["CO2_emissions_sum_kg"] / thermal_totals["energy_thermal_produced"],
+                            4,
+                        )
+                    ),
+                    "unit": "kg CO2/kWh",
+                },
             },
             "episode_progress": {
                 "terminated": {"value": int(episode_completion["terminated"]), "unit": "-"},
