@@ -1,9 +1,12 @@
 {
     "setup": {
         "environment_import": "environment.eta_hnht_only_live.HeatingNetworkHighTemperatureLive",
-        "agent_import": "stable_baselines3.ppo.ppo.PPO",
-        "vectorizer_import": "stable_baselines3.common.vec_env.SubprocVecEnv",
-        "policy_import": "stable_baselines3.ppo.MlpPolicy",
+        "agent_package": "stable_baselines3.ppo",
+        "agent_class": "PPO",
+        "vectorizer_package": "stable_baselines3.common.vec_env",
+        "vectorizer_class": "SubprocVecEnv",
+        "policy_package": "stable_baselines3.ppo",
+        "policy_class": "MultiInputPolicy",
         "tensorboard_log": true,
         "monitor_wrapper": true,
         "norm_wrapper_obs": true,

@@ -137,7 +137,7 @@ class EpisodeEvaluator:
         efficiency = self._calculate_efficiency(energy_totals, thermal_totals)
         supply_security = self._calculate_supply_security(episode_duration_in_hours, sampling_time_in_hours)
         runtime_metrics = self._calculate_runtime_metrics(hnht_only_system_data)
-        emission_metrics = self._calculate_emission_metrics(sampling_time_in_hours)
+        emission_metrics = self._calculate_emission_metrics(thermal_totals, sampling_time_in_hours)
         episode_completion = self._episode_progress()
 
         evaluation_dict = self._build_episode_evaluation_dict(
@@ -326,7 +326,7 @@ class EpisodeEvaluator:
             "rmse": rmse,
         }
 
-    def _calculate_emission_metrics(self, sampling_time_in_hours) -> dict[str, float]:
+    def _calculate_emission_metrics(self, thermal_totals, sampling_time_in_hours) -> dict[str, float]:
 
         co2_emissions_electrical = float(
             (
@@ -346,10 +346,16 @@ class EpisodeEvaluator:
         )
         co2_emissions_sum = co2_emissions_electrical + co2_emissions_gas
 
+        if thermal_totals["energy_thermal_produced"] > 0:
+            co2_of_thermal_energy = co2_emissions_sum / thermal_totals["energy_thermal_produced"]
+        else:
+            co2_of_thermal_energy = -1.0
+
         return {
             "CO2_emissions_electrical_kg": co2_emissions_electrical,
             "CO2_emissions_gas_kg": co2_emissions_gas,
             "CO2_emissions_sum_kg": co2_emissions_sum,
+            "CO2_of_thermal_energy": co2_of_thermal_energy,
         }
 
     def _calculate_runtime_metrics(self, hnht_only_system_data: dict) -> dict[str, float]:
@@ -474,12 +480,7 @@ class EpisodeEvaluator:
                     "unit": "kg CO2",
                 },
                 "CO2_of_thermal_energy": {
-                    "value": float(
-                        round(
-                            emission_metrics["CO2_emissions_sum_kg"] / thermal_totals["energy_thermal_produced"],
-                            4,
-                        )
-                    ),
+                    "value": float(round(emission_metrics["CO2_of_thermal_energy"], 4)),
                     "unit": "kg CO2/kWh",
                 },
             },
