@@ -44,6 +44,76 @@ MODEL_PARAMETERS = {
     "VSIStorageSystem_T_start_lower": {"name": "vsi_storage_lower_temperature", "add": 273.15, "multiply": 1},
 }
 
+HNHT_SIM2REAL_CVRMSE_GROUPS = {
+    "buffer_cvrmse": {
+        "kind": "columns",
+        "columns": [
+            ("HNHT.localState.fUpperTemperature", "HNHT_localState_fUpperTemperature", 1.0),
+            ("HNHT.localState.fMidTemperature", "HNHT_localState_fMidTemperature", 1.0),
+            ("HNHT.localState.fLowerTemperature", "HNHT_localState_fLowerTemperature", 1.0),
+        ],
+    },
+    "vsi_cvrmse": {
+        "kind": "columns",
+        "columns": [
+            (
+                "HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature",
+                "HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature",
+                1.0,
+            ),
+            (
+                "HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature",
+                "HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature",
+                1.0,
+            ),
+            (
+                "HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature",
+                "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature",
+                1.0,
+            ),
+        ],
+    },
+    "el_cvrmse": {
+        "kind": "sum",
+        "real_column": "hnht_electricity_consumption",
+        "energy_relative_error": "el_energy_relative_error",
+        "columns": [
+            ("HNHT.CHP1System.P_el", "HNHT_CHP1System_P_el", 1.0),
+            (
+                "HNHT.CHP1System.PU32x.pump_Physical.InterpolationTable_Power.y",
+                "HNHT_CHP1System_PU32x_P_el",
+                1e-3,
+            ),
+            ("HNHT.CHP2System.P_el", "HNHT_CHP2System_P_el", 1.0),
+            (
+                "HNHT.CHP2System.PU32x.pump_Physical.InterpolationTable_Power.y",
+                "HNHT_CHP2System_PU32x_P_el",
+                1e-3,
+            ),
+            (
+                "HNHT.VSIStorageSystem.PU305.pump_Physical.InterpolationTable_Power.y",
+                "HNHT_VSIStorageSystem_PU305_P_el",
+                1e-3,
+            ),
+            (
+                "HNHT.VSIStorageSystem.PU306.pump_Physical.InterpolationTable_Power.y",
+                "HNHT_VSIStorageSystem_PU306_P_el",
+                1e-3,
+            ),
+        ],
+    },
+    "gas_cvrmse": {
+        "kind": "sum",
+        "real_column": "hnht_gas_consumption",
+        "energy_relative_error": "gas_energy_relative_error",
+        "columns": [
+            ("HNHT.CHP1System.P_gas", "HNHT_CHP1System_P_gas", 1.0),
+            ("HNHT.CHP2System.P_gas", "HNHT_CHP2System_P_gas", 1.0),
+            ("HNHT.CondensingBoilerSystem.P_gas", "HNHT_CondensingBoilerSystem_P_gas", 1.0),
+        ],
+    },
+}
+
 EXPERIMENT_LIST = [
     {
         "fmu_output_to_scenario_target": {
@@ -178,6 +248,7 @@ def run_parameter_identification() -> None:
                 scenario_to_fmu_inputs=CSV_TO_FMU_INPUTS,
                 fmu_output_to_scenario_target=fmu_output_to_scenario_target,
                 run_name=run_name,
+                sim2real_cvrmse_groups=HNHT_SIM2REAL_CVRMSE_GROUPS,
             )
 
 
@@ -213,7 +284,8 @@ def validate_results() -> None:
             episode_duration=episode_duration,
             scenario_to_fmu_inputs=CSV_TO_FMU_INPUTS,
             fmu_output_to_scenario_target=fmu_output_to_scenario_target,
-            run_name="baseline_parameters",
+            run_name="baseline_parameters_cvrmse",
+            sim2real_cvrmse_groups=HNHT_SIM2REAL_CVRMSE_GROUPS,
         )
         parameter_identificator.simulate_single_episode(
             model_parameters=MODEL_PARAMETERS,
@@ -235,7 +307,8 @@ def validate_results() -> None:
             episode_duration=episode_duration,
             scenario_to_fmu_inputs=CSV_TO_FMU_INPUTS,
             fmu_output_to_scenario_target=fmu_output_to_scenario_target,
-            run_name="identified_parameters",
+            run_name="identified_parameters_cvrmse",
+            sim2real_cvrmse_groups=HNHT_SIM2REAL_CVRMSE_GROUPS,
         )
 
 
