@@ -18,12 +18,12 @@ def main() -> None:
 
     series_name = "eta_hnht_only_live_xxx"
     run_name = "experiment_1"
-    episode_duration = SECONDS_PER_DAY * 1  # 1 day
+    episode_duration = SECONDS_PER_DAY * 3  # 3 days
 
     ## --- start live env --- ##
 
     scenario_time_begin = "2026-01-01 00:00"  # start time of live scenario data
-    scenario_time_end = "2026-01-04 00:00"
+    scenario_time_end = "2026-01-04 23:00"
 
     config_overwrite = {
         "settings": {

@@ -23,6 +23,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
     AutomaticActionMap,
     BaseActionMap,
     DRLAgentMultiDiscreteActionMap,
+    MPCActionMapLive,
     RuleBasedActionMap,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.plot_bidding_log import (
@@ -93,6 +94,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
             "AutomaticActionMap": AutomaticActionMap,
             "RuleBasedActionMap": RuleBasedActionMap,
             "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
+            "MPCActionMapLive": MPCActionMapLive,
         }
 
         if action_space_map in available_action_maps:
@@ -249,12 +251,12 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
     def _update_runtime(self, status_key: str, runtime_key: str) -> None:
         """Update runtime since last start (in hours)."""
 
-        previous_runtime = self.previous_state.get(runtime_key, 0.0)
+        previous_runtime = self.previous_state.get(runtime_key, np.array([0.0]))
 
-        if self.state[status_key]:
+        if self.state[status_key][0]:
             self.state[runtime_key] = previous_runtime + self.sampling_time / SECONDS_PER_HOUR
         else:
-            self.state[runtime_key] = 0.0
+            self.state[runtime_key] = np.array([0.0])
 
     def _convert_temp_limits_from_str_to_float(self):
         if isinstance(self.state["Strategy_localState_aTemperatureLimits_HNHT"].item(), str):

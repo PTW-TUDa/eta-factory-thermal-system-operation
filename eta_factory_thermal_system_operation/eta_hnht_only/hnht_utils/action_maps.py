@@ -173,3 +173,180 @@ class DRLAgentMultiDiscreteActionMap(BaseActionMap):
             mapped_actions["HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm"] = 1
         else:
             raise ValueError(f"Invalid VSI action: {vsi}")
+
+
+class MPCActionMapLive(BaseActionMap):
+    def __init__(self, state_config_actions: list[str]) -> None:
+        """
+        Defines default action for chp1, chp2 and boiler, while vsi is operated with one action [-1, 0, 1]
+        """
+        super().__init__(state_config_actions)
+
+        # MpcAgent requires a Box action space.
+        # Action vector order: [u_chp1, u_chp2, u_cb, q_vsi, cb_target_temp]
+        self._action_space = spaces.Box(
+            low=np.array([0.0, 0.0, 0.0, -200.0, -1.0], dtype=np.float32),
+            high=np.array([1.0, 1.0, 10.0, 200.0, 200.0], dtype=np.float32),
+            shape=(5,),
+            dtype=np.float32,
+        )
+
+    @property
+    def action_space(self) -> Space:
+        """
+        Return the action space.
+
+        :return: gymnasium.spaces.MultiDiscrete
+        """
+        return self._action_space
+
+    def map_action(self, action: np.array) -> np.array:
+        """
+        Map action to control signals: [chp1, chp2, boiler_on, bsetstatuson, bloading, boiler_temp]
+
+        :param action: List or np.array with values: [0/1, 0/1, 0/1, float, float]
+        :return: List of control values.
+        """
+        chp1, chp2, cb, vsi_power, cb_target_temp = action
+
+        # First switch on the system, then open the RV (Regelventil), then switch on the CHP and change its mode to %
+        # This is also done in config
+        if chp1 >= 0.5:
+            chp1_system_on = 1
+            chp1_on = 1
+            chp1_set_point = chp1 * 100
+        else:
+            chp1_system_on = 0
+            chp1_on = 0
+            chp1_set_point = 0
+
+        # First switch on the system, then open the RV (Regelventil), then switch on the CHP and change its mode to %
+        # This is also done in config
+        if chp2 >= 0.5:
+            chp2_system_on = 1
+            chp2_on = 1
+            chp2_set_point = chp2 * 100
+        else:
+            chp2_system_on = 0
+            chp2_on = 0
+            chp2_set_point = 0
+
+        # condensing boiler only on/off
+        boiler = 1 if cb > 0 else 0
+
+        # vsi one of three states off, on/loading, on/discharging
+        if vsi_power > 0.5:  # discharge
+            bsetstatuson, bloading = 1, 0
+        elif vsi_power < -0.5:  # charge
+            bsetstatuson, bloading = 1, 1
+        else:  # idle
+            bsetstatuson, bloading = 0, 0
+
+        return {
+            "HNHT_CHP1System_control_bSetStatusOnAlgorithm": chp1_system_on,
+            "HNHT_CHP1System_CHP_control_bSetStatusOnAlgorithm": chp1_on,
+            "HNHT_CHP1System_CHP_setSetPoint_fSetPointAlgorithm": float(chp1_set_point),
+            "HNHT_CHP2System_control_bSetStatusOnAlgorithm": chp2_system_on,
+            "HNHT_CHP2System_CHP_control_bSetStatusOnAlgorithm": chp2_on,
+            "HNHT_CHP2System_CHP_setSetPoint_fSetPointAlgorithm": float(chp2_set_point),
+            "HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm": boiler,
+            "HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm": float(cb_target_temp),
+            "HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm": bsetstatuson,
+            "HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm": bloading,
+        }
+
+
+class MPCActionMapSim(BaseActionMap):
+    # This code is close to the MPCLive above but different actions are needed for the simulation
+    # The difference is that in the SIM the RVs need to be switched on via an action
+    # which is done for the live environment in the live_config
+    def __init__(self, state_config_actions: list[str]) -> None:
+        """
+        Defines default action for chp1, chp2 and boiler, while vsi is operated with one action [-1, 0, 1]
+        """
+        super().__init__(state_config_actions)
+
+        # MpcAgent requires a Box action space.
+        # Action vector order: [chp1, chp2, cb, vsi_power, cb_target_temp]
+        self._action_space = spaces.Box(
+            low=np.array([0.0, 0.0, 0.0, -200.0, -1.0], dtype=np.float32),
+            high=np.array([1.0, 1.0, 10.0, 200.0, 200.0], dtype=np.float32),
+            shape=(5,),
+            dtype=np.float32,
+        )
+
+    @property
+    def action_space(self) -> Space:
+        """
+        Return the action space.
+
+        :return: gymnasium.spaces.MultiDiscrete
+        """
+        return self._action_space
+
+    def map_action(self, action: np.array) -> np.array:
+        """
+        Map action to control signals: [chp1, chp2, boiler_on, bsetstatuson, bloading, boiler_temp]
+
+        :param action: List or np.array with values: [0/1, 0/1, 0/1, float, float]
+        :return: List of control values.
+        """
+        chp1, chp2, cb, vsi_power, cb_target_temp = action
+
+        # First switch on the system, then open the RV (Regelventil), then switch on the CHP and change its mode to %
+        if chp1 >= 0.5:
+            chp1_system_on = 1
+            chp1_on = 1
+            chp1_set_point = chp1 * 100
+        else:
+            chp1_system_on = 0
+            chp1_on = 0
+            chp1_set_point = 0
+
+        # First switch on the system, then open the RV (Regelventil), then switch on the CHP and change its mode to %
+        if chp2 >= 0.5:
+            chp2_system_on = 1
+            chp2_on = 1
+            chp2_set_point = chp2 * 100
+        else:
+            chp2_system_on = 0
+            chp2_on = 0
+            chp2_set_point = 0
+
+        # RV always open and parameter set to 0
+        rv1_on = 1
+        rv1_set_point = 100
+        chp1_parameters = 0
+        rv2_on = 1
+        rv2_set_point = 100
+        chp2_parameters = 0
+
+        # condensing boiler only on/off
+        boiler = 1 if cb > 0 else 0
+
+        # vsi one of three states: off, on/loading, on/discharging
+        if vsi_power > 0.5:  # discharge
+            bsetstatuson, bloading = 1, 0
+        elif vsi_power < -0.5:  # charge
+            bsetstatuson, bloading = 1, 1
+        else:  # idle
+            bsetstatuson, bloading = 0, 0
+
+        return {
+            "HNHT_CHP1System_control_bSetStatusOnAlgorithm": chp1_system_on,
+            "HNHT_CHP2System_control_bSetStatusOnAlgorithm": chp2_system_on,
+            "HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm": boiler,
+            "HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm": bsetstatuson,
+            "HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm": bloading,
+            "HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm": float(cb_target_temp),
+            "HNHT_CHP1System_RV32x_control_bSetStatusOnAlgorithm": rv1_on,
+            "HNHT_CHP1System_RV32x_setSetPoint_fSetPointAlgorithm": rv1_set_point,
+            "HNHT_CHP1System_CHP_control_bSetStatusOnAlgorithm": chp1_on,
+            "HNHT_CHP1System_CHP_localSetParameters_nControlModeAlgorithm": chp1_parameters,
+            "HNHT_CHP1System_CHP_setSetPoint_fSetPointAlgorithm": float(chp1_set_point),
+            "HNHT_CHP2System_RV32x_control_bSetStatusOnAlgorithm": rv2_on,
+            "HNHT_CHP2System_RV32x_setSetPoint_fSetPointAlgorithm": rv2_set_point,
+            "HNHT_CHP2System_CHP_control_bSetStatusOnAlgorithm": chp2_on,
+            "HNHT_CHP2System_CHP_localSetParameters_nControlModeAlgorithm": chp2_parameters,
+            "HNHT_CHP2System_CHP_setSetPoint_fSetPointAlgorithm": float(chp2_set_point),
+        }

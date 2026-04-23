@@ -15,8 +15,8 @@
         "episode_duration": 262800,
         "sim_steps_per_sample": 1,
         "n_episodes_play": 1,
-        "scenario_time_begin": "2026-03-13 18:00",
-        "scenario_time_end": "2026-03-17 17:59",
+        "scenario_time_begin": "2026-01-01 00:00",
+        "scenario_time_end": "2026-01-04 23:00",
         "use_random_time_slice" : false,
         "n_environments": 1,
         "verbose": 2,
@@ -25,6 +25,7 @@
     "environment_specific": {
         "action_space_map":"AutomaticActionMap",
         "config_name" : "live_config/glt_hnht_only",
+        "scenario_time_begin": "2026-01-01 00:00",
         "vol_flow_corr_factor":1.453,
         "consider_algorithm_permission":false,
         "reward_settings":{
