@@ -24,6 +24,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
     AutomaticActionMap,
     BaseActionMap,
     DRLAgentMultiDiscreteActionMap,
+    MPCActionMapSim,
     RuleBasedActionMap,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.plot_bidding_log import (
@@ -123,6 +124,7 @@ class HeatingNetworkHighTemperature(SimEnv):
             "AutomaticActionMap": AutomaticActionMap,
             "RuleBasedActionMap": RuleBasedActionMap,
             "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
+            "MPCActionMapSim": MPCActionMapSim,
         }
 
         if action_space_map in available_action_maps:

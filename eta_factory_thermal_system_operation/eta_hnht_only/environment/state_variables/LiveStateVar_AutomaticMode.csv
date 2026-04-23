@@ -54,3 +54,16 @@ HNHT_VSIStorageSystem_PU306_P_el;;;glt_hnht_only.HNHT.VSIStorageSystem.PU306.loc
 hnht_electricity_consumption;;;;;;;;
 hnht_gas_consumption;;;;;;;;
 absolute_temperature_error;;;;;;;;
+HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatEnergy;;;glt_hnht_only.HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatEnergy;;True;;;
+HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatEnergy;;;glt_hnht_only.HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatEnergy;;True;;;
+HNHT_CHP1System_EM32x_sensorState_fWork;;;glt_hnht_only.HNHT.CHP1System.EM32x.sensorState.fWork;;True;;;
+HNHT_CHP1System_GM32x_sensorState_fVolume;;;glt_hnht_only.HNHT.CHP1System.GM32x.sensorState.fVolume;;True;;;
+HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy;;;glt_hnht_only.HNHT.CHP1System.WMZ32x.sensorState.fHeatEnergy;;True;;;
+HNHT_CHP2System_EM32x_sensorState_fWork;;;glt_hnht_only.HNHT.CHP2System.EM32x.sensorState.fWork;;True;;;
+HNHT_CHP2System_GM32x_sensorState_fVolume;;;glt_hnht_only.HNHT.CHP2System.GM32x.sensorState.fVolume;;True;;;
+HNHT_CHP2System_WMZ32x_sensorState_fHeatEnergy;;;glt_hnht_only.HNHT.CHP2System.WMZ32x.sensorState.fHeatEnergy;;True;;;
+HNHT_CondensingBoilerSystem_GM331_sensorState_fPulse;;;glt_hnht_only.HNHT.CondensingBoilerSystem.GM331.sensorState.fPulse;;True;;;
+HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatEnergy;;;glt_hnht_only.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatEnergy;;True;;;
+HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatEnergy;;;glt_hnht_only.HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatEnergy;;True;;;
+HNHT_VSIStorageSystem_WMZ305_sensorState_fHeatEnergy;;;glt_hnht_only.HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatEnergy;;True;;;
+LowVoltageMainDistribution_EM_TotalBuilding_sensorState_fWork;;;glt_hnht_only.LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fWork;;True;;;
