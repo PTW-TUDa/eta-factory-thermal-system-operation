@@ -13,6 +13,8 @@ from fmpy.fmi1 import FMICallException
 from fmpy.fmi2 import FMU2Slave
 from scipy.optimize import curve_fit
 
+from eta_factory_thermal_system_operation.common import metrics
+
 logging.basicConfig(format="%(message)s", level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -66,6 +68,47 @@ class FMUParameterIdentification:
         return float(np.sqrt(np.mean((y_true - y_pred) ** 2)))
 
     @staticmethod
+    def _unique_fmu_outputs_for_groups(groups: dict) -> list[str]:
+        return list(
+            dict.fromkeys(
+                fmu_output for group_config in groups.values() for fmu_output, _, _ in group_config["columns"]
+            )
+        )
+
+    @staticmethod
+    def _prediction_to_dataframe(
+        prediction: np.ndarray,
+        output_names: list[str],
+        output_scaling: dict[str, float] | None = None,
+    ) -> pd.DataFrame:
+        output_scaling = output_scaling or {}
+        prediction_dataframe = pd.DataFrame()
+
+        n_timesteps = int(len(prediction) / len(output_names))
+        for index, output_name in enumerate(output_names):
+            output_slice = slice(index * n_timesteps, (index + 1) * n_timesteps)
+            prediction_dataframe[output_name] = np.asarray(prediction[output_slice], dtype=float) * output_scaling.get(
+                output_name, 1.0
+            )
+
+        return prediction_dataframe
+
+    @staticmethod
+    def _sum_columns(
+        dataframe: pd.DataFrame,
+        column_scaling: list[tuple[str, float]],
+    ) -> np.ndarray:
+        values = np.zeros(len(dataframe))
+        for column_name, scaling in column_scaling:
+            values += dataframe[column_name].to_numpy(dtype=float) * scaling
+
+        return values
+
+    @staticmethod
+    def _flatten_dataframe_outputs(dataframe: pd.DataFrame, output_names: list[str]) -> np.ndarray:
+        return dataframe[output_names].to_numpy(dtype=float).T.flatten()
+
+    @staticmethod
     def _normalize_scenario_to_fmu_inputs(scenario_to_fmu_inputs: dict) -> dict[str, list[str]]:
         normalized_mapping: dict[str, list[str]] = {}
         for scenario_name, fmu_targets in scenario_to_fmu_inputs.items():
@@ -75,6 +118,183 @@ class FMUParameterIdentification:
                 normalized_mapping[scenario_name] = list(dict.fromkeys(fmu_targets))
 
         return normalized_mapping
+
+    def _get_available_sim2real_cvrmse_groups(self) -> dict:
+        sim2real_cvrmse_groups = getattr(self, "sim2real_cvrmse_groups", None)
+        if not hasattr(self, "csv_results") or not sim2real_cvrmse_groups:
+            return {}
+
+        available_groups = {}
+        for metric_name, group_config in sim2real_cvrmse_groups.items():
+            missing_fmu_outputs = [
+                fmu_output for fmu_output, _, _ in group_config["columns"] if fmu_output not in self._model_vars
+            ]
+            if missing_fmu_outputs:
+                logger.debug("Skipping %s, missing FMU outputs: %s", metric_name, missing_fmu_outputs)
+                continue
+
+            real_column = group_config.get("real_column")
+            scenario_columns = [scenario_column for _, scenario_column, _ in group_config["columns"]]
+            if real_column in self.csv_results.columns:
+                available_groups[metric_name] = group_config
+                continue
+
+            missing_scenario_columns = [
+                scenario_column for scenario_column in scenario_columns if scenario_column not in self.csv_results
+            ]
+            if missing_scenario_columns:
+                logger.debug("Skipping %s, missing scenario columns: %s", metric_name, missing_scenario_columns)
+                continue
+
+            available_groups[metric_name] = group_config
+
+        return available_groups
+
+    def _get_output_scaling_for_groups(self, groups: dict) -> dict[str, float]:
+        return {
+            fmu_output: scaling
+            for group_config in groups.values()
+            for fmu_output, _, scaling in group_config["columns"]
+        }
+
+    def _get_outputs_with_sim2real_metrics(self, groups: dict) -> list[str]:
+        return list(dict.fromkeys([*self.target_fmu_outputs, *self._unique_fmu_outputs_for_groups(groups)]))
+
+    def _build_xdata_for_outputs(self, output_names: list[str]) -> np.ndarray:
+        xdata1d = list(range(0, self.episode_duration, self.step_size))
+        return np.tile(xdata1d, len(output_names))
+
+    def _simulate_outputs(
+        self,
+        parameter_values: list[float] | np.ndarray,
+        output_names: list[str],
+    ) -> np.ndarray:
+        prediction = self.model_function(
+            self._build_xdata_for_outputs(output_names),
+            *parameter_values,
+            fmu_outputs=output_names,
+            fmu_parameter_variables=self.fmu_parameter_variables,
+            fmu_input_variables=self.fmu_input_variables,
+            fmu_temp_dir=self.fmu_temp_dir,
+        )
+
+        return np.asarray(prediction, dtype=float)
+
+    def _calculate_sim2real_cvrmse_for_dataframe(
+        self,
+        simulation_dataframe: pd.DataFrame,
+        groups: dict,
+    ) -> dict[str, float]:
+        sim2real_metrics = {}
+
+        for metric_name, group_config in groups.items():
+            simulation_values, real_values = self._get_simulation_and_real_values(
+                simulation_dataframe,
+                group_config,
+            )
+
+            sim2real_metrics[metric_name] = float(metrics.sim2real_cvrmse(simulation_values, real_values))
+
+        return sim2real_metrics
+
+    def _calculate_energy_relative_errors_for_dataframe(
+        self,
+        simulation_dataframe: pd.DataFrame,
+        groups: dict,
+    ) -> dict[str, float]:
+        energy_metrics = {}
+
+        for group_config in groups.values():
+            metric_name = group_config.get("energy_relative_error")
+            if metric_name is None:
+                continue
+
+            simulation_values, real_values = self._get_simulation_and_real_values(
+                simulation_dataframe,
+                group_config,
+            )
+            simulation_energy = metrics.calculate_total_energy_consumption(simulation_values, self.step_size)
+            real_energy = metrics.calculate_total_energy_consumption(real_values, self.step_size)
+            energy_metrics[metric_name] = float(
+                metrics.sim2real_percentage_relative_error(simulation_energy, real_energy)
+            )
+
+        return energy_metrics
+
+    def _get_simulation_and_real_values(
+        self,
+        simulation_dataframe: pd.DataFrame,
+        group_config: dict,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        real_dataframe = self.csv_results.iloc[0 : self.n_timesteps]
+
+        if group_config["kind"] == "columns":
+            simulation_values = simulation_dataframe[
+                [fmu_output for fmu_output, _, _ in group_config["columns"]]
+            ].to_numpy(dtype=float)
+            real_values = real_dataframe[
+                [scenario_column for _, scenario_column, _ in group_config["columns"]]
+            ].to_numpy(dtype=float)
+        elif group_config["kind"] == "sum":
+            simulation_values = self._sum_columns(
+                simulation_dataframe,
+                [(fmu_output, 1.0) for fmu_output, _, _ in group_config["columns"]],
+            )
+
+            real_column = group_config.get("real_column")
+            if real_column in real_dataframe.columns:
+                real_values = real_dataframe[real_column].to_numpy(dtype=float)
+            else:
+                real_values = self._sum_columns(
+                    real_dataframe,
+                    [(scenario_column, 1.0) for _, scenario_column, _ in group_config["columns"]],
+                )
+        else:
+            raise ValueError(f"Unsupported sim2real group kind: {group_config['kind']}")
+
+        return simulation_values, real_values
+
+    def _calculate_sim2real_fit_metrics_for_dataframes(
+        self,
+        simulation_dataframe_before: pd.DataFrame,
+        simulation_dataframe_after: pd.DataFrame,
+        groups: dict,
+    ) -> dict:
+        metrics_before = {
+            **self._calculate_sim2real_cvrmse_for_dataframe(simulation_dataframe_before, groups),
+            **self._calculate_energy_relative_errors_for_dataframe(simulation_dataframe_before, groups),
+        }
+        metrics_after = {
+            **self._calculate_sim2real_cvrmse_for_dataframe(simulation_dataframe_after, groups),
+            **self._calculate_energy_relative_errors_for_dataframe(simulation_dataframe_after, groups),
+        }
+
+        return {
+            metric_name: {
+                "before": metrics_before[metric_name],
+                "after": metrics_after[metric_name],
+                "unit": "%",
+            }
+            for metric_name in metrics_before
+        }
+
+    def _calculate_simulation_sim2real_metrics_for_dataframe(
+        self,
+        simulation_dataframe: pd.DataFrame,
+        groups: dict,
+    ) -> dict:
+        simulation_metrics = {
+            **self._calculate_sim2real_cvrmse_for_dataframe(simulation_dataframe, groups),
+            **self._calculate_energy_relative_errors_for_dataframe(simulation_dataframe, groups),
+        }
+
+        return {
+            metric_name: {
+                "value": metric_value,
+                "unit": "%",
+            }
+            for metric_name, metric_value in simulation_metrics.items()
+        }
 
     def _set_fmu_values(self, fmu: FMU2Slave, values: dict[str, float | int | bool]) -> None:
         refs: dict[str, list[int]] = {"real": [], "int": [], "bool": []}
@@ -156,6 +376,7 @@ class FMUParameterIdentification:
         column_to_overwrite=None,
         column_to_cumulate=None,
         csv_scaling_factors=None,
+        sim2real_cvrmse_groups: dict | None = None,
     ) -> Path | str | pd.DataFrame:
         self.step_size = step_size
         self.episode_duration = episode_duration
@@ -167,6 +388,7 @@ class FMUParameterIdentification:
         self.column_to_overwrite = column_to_overwrite
         self.column_to_cumulate = column_to_cumulate
         self.csv_scaling_factors = csv_scaling_factors
+        self.sim2real_cvrmse_groups = sim2real_cvrmse_groups or {}
 
         self.target_scenario_outputs = list(self.fmu_output_to_scenario_target.values())
         self.target_fmu_outputs = list(self.fmu_output_to_scenario_target.keys())
@@ -247,6 +469,7 @@ class FMUParameterIdentification:
         results_csv_source = self.path_to_scenario_csv if self.path_to_results_csv is None else self.path_to_results_csv
         csv_results = self._load_csv_source(results_csv_source)
         csv_results = csv_results.drop(index=csv_results.index[0:start_csv_index]).copy()
+        self.csv_results = csv_results
         self.ydata = (
             csv_results[self.target_scenario_outputs]
             .iloc[0 : int(self.episode_duration / self.step_size)]
@@ -273,6 +496,7 @@ class FMUParameterIdentification:
         column_to_overwrite=None,
         column_to_cumulate=None,
         csv_scaling_factors=None,
+        sim2real_cvrmse_groups: dict | None = None,
     ):
         """
         Performs parameter identification for a given FMU using scenario data.
@@ -295,6 +519,7 @@ class FMUParameterIdentification:
             column_to_cumulate (str, optional): Name of the CSV column to cumulate
                 (e.g., for energy consumption fitting)
             csv_scaling_factors (dict, optional): Scaling factors for CSV columns, if applicable.
+            sim2real_cvrmse_groups (dict, optional): Additional CVRMSE output groups for post-fit evaluation.
 
         Returns:
             dict: Dictionary containing the identified parameters and their covariance.
@@ -316,6 +541,7 @@ class FMUParameterIdentification:
             column_to_overwrite=column_to_overwrite,
             column_to_cumulate=column_to_cumulate,
             csv_scaling_factors=csv_scaling_factors,
+            sim2real_cvrmse_groups=sim2real_cvrmse_groups,
         )
 
         # Creating the list of tuples again with the updated dictionary
@@ -332,23 +558,28 @@ class FMUParameterIdentification:
             diff_step=diff_step,
         )
 
-        self.prediction_before = self.model_function(
-            self.xdata,
-            *self.initial_guess,
-            fmu_outputs=self.target_fmu_outputs,
-            fmu_parameter_variables=self.fmu_parameter_variables,
-            fmu_input_variables=self.fmu_input_variables,
-            fmu_temp_dir=self.fmu_temp_dir,
+        sim2real_cvrmse_groups = self._get_available_sim2real_cvrmse_groups()
+        post_fit_outputs = self._get_outputs_with_sim2real_metrics(sim2real_cvrmse_groups)
+        prediction_before_all = self._simulate_outputs(self.initial_guess, post_fit_outputs)
+        prediction_after_all = self._simulate_outputs(self.popt, post_fit_outputs)
+        prediction_before_dataframe = self._prediction_to_dataframe(prediction_before_all, post_fit_outputs)
+        prediction_after_dataframe = self._prediction_to_dataframe(prediction_after_all, post_fit_outputs)
+        self.prediction_before = self._flatten_dataframe_outputs(
+            prediction_before_dataframe,
+            self.target_fmu_outputs,
         )
-        self.prediction_after = self.model_function(
-            self.xdata,
-            *self.popt,
-            fmu_outputs=self.target_fmu_outputs,
-            fmu_parameter_variables=self.fmu_parameter_variables,
-            fmu_input_variables=self.fmu_input_variables,
-            fmu_temp_dir=self.fmu_temp_dir,
+        self.prediction_after = self._flatten_dataframe_outputs(
+            prediction_after_dataframe,
+            self.target_fmu_outputs,
         )
         self.fit_metrics = self._calculate_fit_metrics(self.prediction_before, self.prediction_after)
+        if sim2real_cvrmse_groups:
+            output_scaling = self._get_output_scaling_for_groups(sim2real_cvrmse_groups)
+            self.fit_metrics["sim2real_gap"] = self._calculate_sim2real_fit_metrics_for_dataframes(
+                self._prediction_to_dataframe(prediction_before_all, post_fit_outputs, output_scaling),
+                self._prediction_to_dataframe(prediction_after_all, post_fit_outputs, output_scaling),
+                sim2real_cvrmse_groups,
+            )
 
         # create output dict
         output_dict = {
@@ -391,6 +622,7 @@ class FMUParameterIdentification:
         column_to_overwrite=None,
         column_to_cumulate=None,
         csv_scaling_factors=None,
+        sim2real_cvrmse_groups: dict | None = None,
     ) -> dict:
         """
         Simulate exactly one FMU episode with a fixed parameter set and optionally plot the results.
@@ -409,6 +641,7 @@ class FMUParameterIdentification:
             column_to_overwrite (str, optional): Name of the CSV column to overwrite, if applicable.
             column_to_cumulate (str, optional): Name of the CSV column to cumulate.
             csv_scaling_factors (dict, optional): Scaling factors for CSV columns, if applicable.
+            sim2real_cvrmse_groups (dict, optional): Additional CVRMSE output groups for post-simulation evaluation.
 
         Returns:
             dict: Dictionary containing the simulated parameters and RMSE metrics.
@@ -426,18 +659,31 @@ class FMUParameterIdentification:
             column_to_overwrite=column_to_overwrite,
             column_to_cumulate=column_to_cumulate,
             csv_scaling_factors=csv_scaling_factors,
+            sim2real_cvrmse_groups=sim2real_cvrmse_groups,
         )
 
         logger.info("Performing single episode simulation, please wait...")
-        self.simulation_prediction = self.model_function(
-            self.xdata,
-            *simulation_parameters.values(),
-            fmu_outputs=self.target_fmu_outputs,
-            fmu_parameter_variables=self.fmu_parameter_variables,
-            fmu_input_variables=self.fmu_input_variables,
-            fmu_temp_dir=self.fmu_temp_dir,
+        sim2real_cvrmse_groups = self._get_available_sim2real_cvrmse_groups()
+        simulation_outputs = self._get_outputs_with_sim2real_metrics(sim2real_cvrmse_groups)
+        simulation_prediction_all = self._simulate_outputs(
+            list(simulation_parameters.values()),
+            simulation_outputs,
+        )
+        simulation_prediction_dataframe = self._prediction_to_dataframe(
+            simulation_prediction_all,
+            simulation_outputs,
+        )
+        self.simulation_prediction = self._flatten_dataframe_outputs(
+            simulation_prediction_dataframe,
+            self.target_fmu_outputs,
         )
         self.simulation_metrics = self._calculate_simulation_metrics(self.simulation_prediction)
+        if sim2real_cvrmse_groups:
+            output_scaling = self._get_output_scaling_for_groups(sim2real_cvrmse_groups)
+            self.simulation_metrics["sim2real_gap"] = self._calculate_simulation_sim2real_metrics_for_dataframe(
+                self._prediction_to_dataframe(simulation_prediction_all, simulation_outputs, output_scaling),
+                sim2real_cvrmse_groups,
+            )
 
         output_dict = {
             "name": run_name,
@@ -451,6 +697,11 @@ class FMUParameterIdentification:
                 "episode_duration": self.episode_duration,
             },
         }
+
+        file_path_output_dict = self.path_results / self.series_name / f"results_{run_name}.json"
+
+        with Path.open(file_path_output_dict, "w") as json_file:
+            json.dump(output_dict, json_file, indent=4)
 
         if plot_results:
             save_name = f"{run_name}.png"

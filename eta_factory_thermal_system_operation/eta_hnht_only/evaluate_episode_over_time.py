@@ -1,11 +1,55 @@
 import json
-from dataclasses import dataclass
+from copy import deepcopy
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from eta_ctrl.core import EtaCtrl
 from hnht_utils.evaluation import EpisodeEvaluator
+from matplotlib.backends.backend_pdf import PdfPages
+
+SECONDS_PER_HOUR = 60 * 60
+SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
+
+INITIAL_TEMPERATURE_COLUMNS_TO_CONFIG = {
+    "HNHT_localState_fLowerTemperature": "buffer_storage_lower_init_range",
+    "HNHT_localState_fMidTemperature": "buffer_storage_mid_init_range",
+    "HNHT_localState_fUpperTemperature": "buffer_storage_upper_init_range",
+    "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature": "vsi_storage_lower_init_range",
+    "HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature": "vsi_storage_mid_init_range",
+    "HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature": "vsi_storage_upper_init_range",
+}
+
+CONFIG_EXPERIMENT_PLAY = {
+    "settings": {
+        "scenario_time_begin": "2026-01-01 00:00",
+        "scenario_time_end": "2026-01-04 23:00",
+        "use_random_time_slice": False,
+        "n_environments": 1,
+        "n_episodes_play": 1,
+        "episode_duration": SECONDS_PER_DAY * 3,
+        "sampling_time": 60 * 3,
+        "plot_interval": 1,
+    },
+    "environment_specific": {
+        "consider_algorithm_permission": False,
+        "buffer_storage_upper_init_range": [60, 70],
+        "buffer_storage_mid_init_range": [55, 60],
+        "buffer_storage_lower_init_range": [45, 55],
+        "vsi_storage_upper_init_range": [60, 70],
+        "vsi_storage_mid_init_range": [50, 60],
+        "vsi_storage_lower_init_range": [45, 50],
+        "scenario_files": [
+            {
+                "path": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
+                "interpolation_method": "ffill",
+                "time_conversion_str": "%Y-%m-%d %H:%M:%S",
+                "scale_factors": {},
+            }
+        ],
+    },
+}
 
 
 def _flatten_eval_dict(d: dict) -> dict:
@@ -25,155 +69,326 @@ def _flatten_eval_dict(d: dict) -> dict:
     return flat
 
 
-def evaluate_episode_over_time(
-    episode_df: pd.DataFrame,
-    config: dict,
+def _steps_to_evaluate(n_steps: int, every_n_steps: int) -> list[int]:
+    if every_n_steps <= 0:
+        raise ValueError("every_n_steps must be greater than 0.")
+
+    steps = list(range(every_n_steps, n_steps + 1, every_n_steps))
+    if not steps or steps[-1] != n_steps:
+        steps.append(n_steps)
+    return steps
+
+
+def _split_metric_name_and_unit(metric: str) -> tuple[str, str]:
+    if metric.endswith("]") and "[" in metric:
+        name, unit = metric.rsplit("[", maxsplit=1)
+        return name, unit[:-1]
+    return metric, "-"
+
+
+def _y_limits_from_final_values(values: pd.Series, padding_fraction: float = 0.1) -> tuple[float, float] | None:
+    values = values.dropna()
+    if values.empty:
+        return None
+
+    ymin = float(values.min())
+    ymax = float(values.max())
+    padding = max(abs(ymin) * padding_fraction, padding_fraction) if ymin == ymax else (ymax - ymin) * padding_fraction
+    return ymin - padding, ymax + padding
+
+
+def calculate_metrics_over_time(
+    results_dir: Path,
     *,
-    every_n_steps: int = 1,
-    min_steps: int = 1,
-) -> pd.DataFrame:
+    output_csv: Path | None = None,
+    episode_glob: str = "*_episode.csv",
+    info_file_name: str = "experiment_1_info.json",
+    every_n_steps: int = 10,
+) -> Path:
+    """
+    Calculate all episode evaluation metrics over time and save them as CSV.
+
+    The output contains one row per episode and evaluated time step.
+    """
+    results_dir = Path(results_dir)
+    output_csv = output_csv or results_dir / "episode_metrics_over_time.csv"
+
+    with (results_dir / info_file_name).open() as f:
+        config = json.load(f)
     sampling_time = float(config["settings"]["sampling_time"])
+
+    episode_files = sorted(results_dir.glob(episode_glob))
+    if not episode_files:
+        raise FileNotFoundError(f"No episode files found in {results_dir} with pattern {episode_glob!r}.")
+
     rows = []
-    n = len(episode_df)
+    for episode_file in episode_files:
+        episode_df = pd.read_csv(episode_file, sep=";", decimal=",", index_col=0)
+        for end_step in _steps_to_evaluate(len(episode_df), every_n_steps):
+            sub_df = episode_df.iloc[:end_step].copy()
+            evaluator = EpisodeEvaluator(
+                path_results=None,
+                episode_df=sub_df,
+                sampling_time=sampling_time,
+                episode_duration=end_step * sampling_time,
+            )
+            rows.append(
+                {
+                    "episode": episode_file.stem,
+                    "n_steps": end_step,
+                    "time_hours": end_step * sampling_time / 3600,
+                    **_flatten_eval_dict(evaluator.evaluate_hnht_only_episode(save_name=None)),
+                }
+            )
 
-    for end in range(min_steps, n + 1, every_n_steps):
-        sub_df = episode_df.iloc[:end].copy()
-        evaluator = EpisodeEvaluator(
-            path_results=None,
-            episode_df=sub_df,
-            sampling_time=sampling_time,
-            episode_duration=end * sampling_time,
+    output_csv.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).sort_values(["episode", "n_steps"]).to_csv(
+        output_csv,
+        sep=";",
+        decimal=",",
+        index=False,
+    )
+    return output_csv
+
+
+def plot_metrics_over_time(  # noqa: PLR0912, PLR0915
+    metrics_csv: Path,
+    *,
+    output_pdf: Path | None = None,
+    metrics_to_plot: list[str] | dict[str, tuple[float | None, float | None] | None] | None = None,
+    metrics_per_page: int = 99,
+) -> Path:
+    """
+    Load the metrics-over-time CSV and create plots plus a final CV table.
+
+    CV means coefficient of variation: standard deviation / absolute mean.
+    metrics_to_plot can be a list of metric names or a dict of metric names to optional y-axis limits.
+    metrics_per_page controls how many subplot rows are written to each PDF page.
+    """
+    metrics_csv = Path(metrics_csv)
+    output_pdf = output_pdf or metrics_csv.with_name(f"{metrics_csv.stem}_plot.pdf")
+    if metrics_per_page <= 0:
+        raise ValueError("metrics_per_page must be greater than 0.")
+
+    metrics_df = pd.read_csv(metrics_csv, sep=";", decimal=",")
+    required_cols = {"episode", "n_steps", "time_hours"}
+    missing_cols = required_cols - set(metrics_df.columns)
+    if missing_cols:
+        raise ValueError(f"Missing required columns in {metrics_csv}: {sorted(missing_cols)}.")
+
+    available_metric_cols = [col for col in metrics_df.columns if col not in {"episode", "n_steps", "time_hours"}]
+    if metrics_to_plot is None:
+        metric_cols = available_metric_cols
+        y_axis_ranges = {}
+    elif isinstance(metrics_to_plot, dict):
+        metric_cols = list(metrics_to_plot)
+        y_axis_ranges = {
+            metric: y_axis_range for metric, y_axis_range in metrics_to_plot.items() if y_axis_range is not None
+        }
+    else:
+        metric_cols = list(metrics_to_plot)
+        y_axis_ranges = {}
+
+    if not metric_cols:
+        raise ValueError(f"No metric columns found in {metrics_csv}.")
+
+    missing_metrics = sorted(set(metric_cols) - set(available_metric_cols))
+    if missing_metrics:
+        raise ValueError(f"Metrics not found in {metrics_csv}: {missing_metrics}.")
+
+    metrics_df[metric_cols] = metrics_df[metric_cols].apply(pd.to_numeric, errors="coerce")
+
+    grouped_by_time = metrics_df.groupby("time_hours")[metric_cols]
+    mean_df = grouped_by_time.mean()
+    std_df = grouped_by_time.std(ddof=0)
+    cv_df = std_df / mean_df.abs().replace(0, np.nan)
+
+    final_rows = metrics_df.loc[metrics_df.groupby("episode")["n_steps"].idxmax()]
+    final_mean = final_rows[metric_cols].mean()
+    final_std = final_rows[metric_cols].std(ddof=0)
+    final_cv = (final_std / final_mean.abs().replace(0, np.nan)).reindex(metric_cols)
+    final_min = final_rows[metric_cols].min()
+    final_max = final_rows[metric_cols].max()
+    final_max_relative_deviation = (
+        final_rows[metric_cols].sub(final_mean, axis=1).abs().max() / final_mean.abs().replace(0, np.nan)
+    ).reindex(metric_cols)
+    y_limits = {metric: _y_limits_from_final_values(final_rows[metric]) for metric in metric_cols}
+
+    output_pdf.parent.mkdir(parents=True, exist_ok=True)
+    with PdfPages(output_pdf) as pdf:
+        for start in range(0, len(metric_cols), metrics_per_page):
+            page_metrics = metric_cols[start : start + metrics_per_page]
+            fig, axes = plt.subplots(len(page_metrics), 1, figsize=(14, 3 * len(page_metrics)), sharex=True)
+            axes = np.atleast_1d(axes)
+
+            for ax, metric in zip(axes, page_metrics, strict=True):
+                for _, episode_df in metrics_df.groupby("episode"):
+                    ax.plot(episode_df["time_hours"], episode_df[metric], color="0.75", linewidth=0.7, alpha=0.6)
+                ax.plot(mean_df.index, mean_df[metric], color="steelblue", linewidth=1.6, label="mean")
+                metric_name, metric_unit = _split_metric_name_and_unit(metric)
+                ax.set_title(metric_name)
+                ax.set_ylabel(metric_unit)
+                if metric in y_axis_ranges:
+                    ax.set_ylim(y_axis_ranges[metric])
+                elif y_limits[metric] is not None:
+                    ax.set_ylim(y_limits[metric])
+                ax.grid(True, alpha=0.3)
+
+                ax_cv = ax.twinx()
+                ax_cv.plot(cv_df.index, cv_df[metric], color="darkorange", linewidth=1.2, linestyle=":", label="CV")
+                ax_cv.set_ylabel("CV [-]", color="darkorange")
+                ax_cv.tick_params(axis="y", labelcolor="darkorange")
+
+                handles, labels = ax.get_legend_handles_labels()
+                cv_handles, cv_labels = ax_cv.get_legend_handles_labels()
+                ax.legend(handles + cv_handles, labels + cv_labels, loc="best")
+
+            axes[-1].set_xlabel("Time [h]")
+            fig.suptitle("Episode Metrics Over Time")
+            fig.tight_layout()
+            pdf.savefig(fig, bbox_inches="tight")
+            plt.close(fig)
+
+        table_df = final_cv.rename("final_cv").reset_index().rename(columns={"index": "metric"})
+        table_df["final_cv"] = table_df["final_cv"].map(lambda value: "" if pd.isna(value) else f"{value:.4f}")
+
+        fig, ax = plt.subplots(figsize=(14, max(4, 0.35 * len(table_df))))
+        ax.axis("off")
+        ax.table(
+            cellText=table_df.values,
+            colLabels=table_df.columns,
+            loc="center",
+            cellLoc="left",
+            colLoc="left",
         )
-        eval_dict = evaluator.evaluate_hnht_only_episode(save_name=None)
-        flat = _flatten_eval_dict(eval_dict)
-        flat["n_steps"] = end
-        rows.append(flat)
+        fig.suptitle("Coefficient of Variation at Episode End")
+        fig.tight_layout()
+        pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
 
-    return pd.DataFrame(rows).set_index("n_steps").sort_index()
+        deviation_table_df = pd.DataFrame(
+            {
+                "metric": metric_cols,
+                "final_mean": final_mean.reindex(metric_cols).to_numpy(),
+                "final_min": final_min.reindex(metric_cols).to_numpy(),
+                "final_max": final_max.reindex(metric_cols).to_numpy(),
+                "max_relative_deviation": final_max_relative_deviation.to_numpy(),
+            }
+        )
+        for col in ["final_mean", "final_min", "final_max", "max_relative_deviation"]:
+            deviation_table_df[col] = deviation_table_df[col].map(
+                lambda value: "" if pd.isna(value) else f"{value:.4f}"
+            )
+
+        fig, ax = plt.subplots(figsize=(14, max(4, 0.35 * len(deviation_table_df))))
+        ax.axis("off")
+        ax.table(
+            cellText=deviation_table_df.values,
+            colLabels=deviation_table_df.columns,
+            loc="center",
+            cellLoc="left",
+            colLoc="left",
+        )
+        fig.suptitle("Max Relative Deviation from Final Mean")
+        fig.tight_layout()
+        pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+
+    return output_pdf
 
 
-def find_converged_step(
-    mean: pd.Series,
-    std: pd.Series,
-    threshold_cv: float = 0.05,
-) -> int | None:
+def perform_experiment_with_sampled_initial_temperatures(
+    episode_df_path: Path,
+    *,
+    n_episodes: int = 100,
+    series_name: str = "automatic_mode_over_time",
+    run_name_prefix: str = "experiment",
+    start_index: int = 1,
+    root_path: Path | None = None,
+    config_name: str = "eta_hnht_only_rulebased",
+    config_relpath: str = "config/",
+    config_template: dict | None = None,
+    random_state: int | None = None,
+) -> list[str]:
     """
-    Find the first step at which a metric has converged across scenarios.
+    Run one EtaCtrl episode per randomly sampled timestep from an episode CSV.
 
-    Convergence is defined as the coefficient of variation (CV = std / |mean|)
-    dropping below `threshold_cv` and staying there for the remainder of the series.
-    The CV measures relative cross-scenario spread, making it comparable across
-    metrics with different units and scales.
-
-    Args:
-        mean: Mean of the metric across scenarios at each step.
-        std: Standard deviation of the metric across scenarios at each step.
-        threshold_cv: Maximum allowed CV to consider the metric converged (default: 0.05 = 5%).
-
-    Returns:
-        The step index at which the metric converges, or None if it never converges.
+    The six storage temperatures are read from the sampled row and written as exact
+    init ranges, e.g. [temperature, temperature].
     """
+    if n_episodes <= 0:
+        raise ValueError("n_episodes must be greater than 0.")
 
-    cv = std / mean.abs()
+    episode_df_path = Path(episode_df_path)
+    root_path = Path(root_path) if root_path is not None else Path(__file__).parent
 
-    for i in range(len(cv)):
-        if (cv.iloc[i:] < threshold_cv).all():
-            return mean.index[i]
-    return None
+    episode_df = pd.read_csv(episode_df_path, sep=";", decimal=",", index_col=0)
+    missing_cols = sorted(set(INITIAL_TEMPERATURE_COLUMNS_TO_CONFIG) - set(episode_df.columns))
+    if missing_cols:
+        raise ValueError(f"Missing required temperature columns in {episode_df_path}: {missing_cols}.")
+
+    temperature_cols = list(INITIAL_TEMPERATURE_COLUMNS_TO_CONFIG)
+    valid_initial_states = episode_df.dropna(subset=temperature_cols)
+    if len(valid_initial_states) < n_episodes:
+        raise ValueError(
+            f"Only {len(valid_initial_states)} valid timesteps available in {episode_df_path}, "
+            f"but {n_episodes} episodes were requested."
+        )
+
+    sampled_initial_states = valid_initial_states.sample(n=n_episodes, replace=False, random_state=random_state)
+
+    run_names = []
+    for offset, (_, initial_state) in enumerate(sampled_initial_states.iterrows()):
+        run_index = start_index + offset
+        run_name = f"{run_name_prefix}_{run_index}"
+
+        config_overwrite = deepcopy(CONFIG_EXPERIMENT_PLAY if config_template is None else config_template)
+        config_overwrite["settings"]["n_episodes_play"] = 1
+        config_overwrite["settings"]["use_random_time_slice"] = False
+
+        for column, config_key in INITIAL_TEMPERATURE_COLUMNS_TO_CONFIG.items():
+            temperature = float(initial_state[column])
+            config_overwrite["environment_specific"][config_key] = [temperature, temperature]
+
+        experiment = EtaCtrl(
+            root_path=root_path,
+            config_name=config_name,
+            config_overwrite=config_overwrite,
+            config_relpath=config_relpath,
+        )
+        experiment.play(series_name=series_name, run_name=run_name)
+        run_names.append(run_name)
+
+    return run_names
 
 
 if __name__ == "__main__":
-
-    @dataclass
-    class MetricConfig:
-        label: str
-        ymin: float | None = None
-        ymax: float | None = None
-
-    base_dir = Path("eta_factory_thermal_system_operation/eta_hnht_only/results/automatic_mode_live_scenario_over_time")
-    fig_name = "results_LiveScenario.png"
-
-    episode_files = sorted(base_dir.glob("*_episode.csv"))  # find all episode csv files in the directory
-
-    # only use first episode file for sampling time, assuming all episodes have the same config
-    info_file = base_dir / "experiment_1_info.json"
-    with info_file.open() as f:
-        config = json.load(f)
-
-    all_scenario_metrics: list[pd.DataFrame] = []
-    for episode_file in episode_files:
-        episode_df = pd.read_csv(episode_file, sep=";", decimal=",", index_col=0)
-        metrics_df = evaluate_episode_over_time(episode_df=episode_df, config=config, every_n_steps=10)
-        all_scenario_metrics.append(metrics_df)
-
-    # the shape is (n_scenarios, n_steps, n_cols)
-    stacked_array = np.stack([df.to_numpy() for df in all_scenario_metrics], axis=0)
-    metric_columns = all_scenario_metrics[0].columns
-    common_index = all_scenario_metrics[0].index
-
-    mean_df = pd.DataFrame(stacked_array.mean(axis=0), index=common_index, columns=metric_columns)
-    std_df = pd.DataFrame(stacked_array.std(axis=0), index=common_index, columns=metric_columns)
-    min_df = pd.DataFrame(stacked_array.min(axis=0), index=common_index, columns=metric_columns)
-    max_df = pd.DataFrame(stacked_array.max(axis=0), index=common_index, columns=metric_columns)
-
-    # calculate coefficient of variation
-    cv_df = std_df / mean_df.abs()
-
-    columns_to_plot = {
-        "energy_efficiency.overall_energy_efficiency[%]": MetricConfig("Energy Efficiency in %"),
-        "security_of_supply.rmse[Kelvin]": MetricConfig("RMSE in Kelvin"),
-        "wear_and_tear.chp_mean_runtime[hours]": MetricConfig("CHP Mean Runtime in hours"),
-        "costs.costs_of_thermal_energy[Euro/kWh]": MetricConfig("Costs in Euro/kWh", ymin=0, ymax=0.3),
+    base_dir = Path(
+        "eta_factory_thermal_system_operation/eta_hnht_only/results/automatic_mode_over_time_sampled_init_temps"
+    )
+    metrics_to_plot = {
+        "energy_efficiency.overall_energy_efficiency[%]": (65, 75),
+        "costs.costs_of_thermal_energy[Euro/kWh]": (0.05, 0.15),
+        "security_of_supply.rmse[Kelvin]": (0, 5),
+        "wear_and_tear.chp_mean_runtime[hours]": (3, 20),
+        "CO2_emissions.CO2_of_thermal_energy[kg CO2/kWh]": (0.1, 1),
     }
 
-    fig, axes = plt.subplots(len(columns_to_plot), 1, figsize=(14, 18), sharex=True)
+    perform_experiment_with_sampled_initial_temperatures(
+        episode_df_path=base_dir / "experiment_1_000-01_episode.csv",
+        n_episodes=100,
+        series_name="automatic_mode_over_time_sampled_init_temps",
+        run_name_prefix="experiment",
+        start_index=1,
+        random_state=123,
+    )
 
-    for ax, (col, cfg) in zip(axes, columns_to_plot.items(), strict=True):
-        mean = mean_df[col]
-        std = std_df[col]
-        cv = cv_df[col]
-        x = mean.index
-
-        # Min/max band across scenarios
-        ax.fill_between(x, min_df[col], max_df[col], alpha=0.15, color="steelblue", label="Min/Max")
-        # ±1 std band across scenarios
-        ax.fill_between(x, mean - std, mean + std, alpha=0.35, color="steelblue", label="±1 Standard Deviation")
-        # Mean line
-        ax.plot(x, mean, color="steelblue", linewidth=1.5, label="Mean")
-
-        # Final ±1 std as reference lines
-        ax.axhline(mean.iloc[-1] - std.iloc[-1], color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
-        ax.axhline(mean.iloc[-1] + std.iloc[-1], color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
-
-        # Convergence marker
-        converged_step = find_converged_step(mean, std, threshold_cv=0.1)
-        if converged_step is not None:
-            ax.axvline(
-                converged_step,
-                color="tomato",
-                linestyle="--",
-                linewidth=1.5,
-                label=f"Converged at step {converged_step}",
-            )
-
-        # CV on secondary axis
-        ax_cv = ax.twinx()
-        ax_cv.plot(x, cv, color="darkorange", linewidth=1.0, linestyle=":", label="CV")
-        ax_cv.set_ylabel("CV", color="darkorange", fontsize=7)
-        ax_cv.tick_params(axis="y", labelcolor="darkorange", labelsize=7)
-        ax_cv.set_ylim(0, 1)
-
-        # Combine legends from both axes
-        handles, labels = ax.get_legend_handles_labels()
-        handles_cv, labels_cv = ax_cv.get_legend_handles_labels()
-        ax.legend(handles + handles_cv, labels + labels_cv, fontsize=7, loc="upper right")
-
-        ax.set_ylabel(cfg.label)
-        ax.set_ylim(cfg.ymin, cfg.ymax)
-        ax.grid(True, alpha=0.3)
-
-    axes[-1].set_xlabel("Number of Steps")
-    fig.suptitle("Episode Metrics Over Time — All Scenarios")
-    plt.tight_layout()
-    plt.savefig(base_dir / fig_name, dpi=300, bbox_inches="tight")
-    plt.close()
+    metrics_csv_path = calculate_metrics_over_time(
+        results_dir=base_dir,
+        every_n_steps=10,
+    )
+    metrics_csv_path = base_dir / "episode_metrics_over_time.csv"
+    plot_metrics_over_time(
+        metrics_csv=metrics_csv_path,
+        metrics_to_plot=metrics_to_plot,
+    )
