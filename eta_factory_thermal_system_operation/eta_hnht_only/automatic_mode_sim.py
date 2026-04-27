@@ -15,7 +15,7 @@ CONFIG_EXPERIMENT_PLAY = {
         "use_random_time_slice": False,
         "n_environments": 1,
         "n_episodes_play": 1,
-        "episode_duration": SECONDS_PER_DAY * 30,  # 30 days
+        "episode_duration": SECONDS_PER_DAY * 14,  # 14 days
         "sampling_time": 60 * 3,  # 3 min
         "plot_interval": 1,
     },
@@ -26,7 +26,7 @@ CONFIG_EXPERIMENT_PLAY = {
         "buffer_storage_lower_init_range": [45, 45],
         "vsi_storage_upper_init_range": [65, 65],
         "vsi_storage_mid_init_range": [55, 55],
-        "vsi_storage_lower_init_range": [45, 55],
+        "vsi_storage_lower_init_range": [53.5, 53.5],
     },
 }
 
@@ -43,7 +43,7 @@ def main() -> None:
         config_relpath="config/",
     )
 
-    experiment.play(series_name="sim_benchmark_automatic_mode", run_name="experiment_1")
+    experiment.play(series_name="sim_rulebased_control", run_name="experiment_1")
 
 
 if __name__ == "__main__":

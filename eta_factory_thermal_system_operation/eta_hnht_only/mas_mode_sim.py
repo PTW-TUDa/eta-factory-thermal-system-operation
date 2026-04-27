@@ -17,7 +17,7 @@ CONFIG_RELPATH = "config/"
 CONFIG_NAME = "eta_hnht_only_mas"
 MAS_AGENTS_CONFIG_FILENAME = "eta_hnht_only_mas_agents.json"
 MAS_EXPECT_MODE = "sim"
-SERIES_NAME = "sim_benchmark_mas_mode"
+SERIES_NAME = "sim_mas_control"
 RUN_NAME = "experiment_1"
 
 
@@ -75,7 +75,7 @@ def main() -> None:
             "use_random_time_slice": False,
             "n_environments": 1,
             "n_episodes_play": 1,
-            "episode_duration": SECONDS_PER_DAY * 30,  # 30 days
+            "episode_duration": SECONDS_PER_DAY * 14,  # 14 days
             "sampling_time": 60 * 3,  # 3 min
             "plot_interval": 1,
         },
@@ -86,7 +86,7 @@ def main() -> None:
             "buffer_storage_lower_init_range": [45, 45],
             "vsi_storage_upper_init_range": [65, 65],
             "vsi_storage_mid_init_range": [55, 55],
-            "vsi_storage_lower_init_range": [45, 55],
+            "vsi_storage_lower_init_range": [53.5, 53.5],
         },
     }
 
