@@ -1,138 +1,154 @@
-# ETA Research Factory Use Case: HNHT Only
+# ETA Research Factory Use Case: HNHT
 
-The HNHT_only use case is used to develop optimized operating strategies for the thermal supply system of the ETA Research Factory.
+The HNHT use case develops and benchmarks operational control strategies for the High Temperature Heating Network (HNHT) of the ETA Research Factory. We provide both, simulation and real-world environment.
 
-For accelerated development and benchmarking in simulation models and the real system, only the Heating Network High Temperature (HNHT) is considered in the HNHT_only use case.
 
 
 ## System Overview
 
-![HNHT_only system overview](docs/HNHT_only_system_overview.png)
+![HNHT-only system overview](docs/hydraulic_scheme_HNHT_only.png)
 
+The main components of the system include: two combined heat and power units (CHP1, CHP2), one condensing boiler (CB), a passive buffer storage (BS), and an active vacuum super insulated storage (VSI).
 
-The figure above shows the hydraulic system of the HNHT only network. It consists of 3 energy converters: two combined heat and power units (CHP) and one condensing Boiler (CB). There is a passive buffer storage for hydraulic decoupling. An active VSI storage can be used for decoupling energy production and consumption in time.
+The HNHT supplies the central machine supply (CMS), static heating (SH), and the HNLT heat exchanger (HEX1). CHP and CB systems are treated as producer systems \(p \in \mathcal{P} = \{\mathrm{CHP1}, \mathrm{CHP2}, \mathrm{CB}\}\).
 
-## Evaluation Metrics
+## Operational Control Requirements
 
-The performance of various operation strategies should be evaluated using common metrics. These are independent of a strategy cost function. For this purpose we introduce different categories.
-
-**1. Energy Efficiency**
-
-The gas and electricity consumption is calculated and evaluated in kWh. Since this energy consumption depends heavily on whether a thermal storage is full or empty at the beginning and end of the episode, the change in thermal energy stored within the system boundary is also calculated.
-
-The energy efficiency is therefore defined as the ratio of stored thermal energy plus supplied thermal energy and consumed energy (gas and electricity).
+The HNHT has two operating modes, selected by \(b^{\mathrm{prod}} \in \{0,1\}\). In production mode, a higher upper buffer storage temperature is required for the production process. In building mode, the target is reduced to improve efficiency:
 
 $$
-\text{energy efficiency} = \frac{E_{\text{th, load}} + \Delta E_{\text{th, storage}}}{E_{\text{gas}} + E_{\text{el}}} \cdot 100 \%
-$$
-
-The gas power is calculated with a constant calorific value of 11.2 $kWh/m^3$.
-
-**2. Costs**
-
-*Electrical Energy Costs:*
-
-The CHPs produce electrical energy, while the pumps are consumers. For this use case, we assume that there is no remuneration for feed-in due to the low electrical CHP power output (6 and 9 kW). This leads to a more complex relationship between CHP operation and electrical costs, as the power consumption of the rest of the factory, including other energy supply systems, production machines and the building, must be considered.
-
-The electricity costs of the HNHT operation are dependent on the overall ETA-factory consumption:
-
-$$
-\text{costs}_{\mathrm{el}} =
+T^{\mathrm{up,target}}_{\mathrm{BS}} =
 \begin{cases}
-\int_{0}^{T} P_{\text{el, HNHT}}(t) \cdot C_{\text{el}}(t) \,\mathrm{d}t, & \text{if } P_{\text{el, ETA}} \geq 0 \\
-\int_{0}^{T} P_{\text{el, ETA without HNHT}}(t) \cdot C_{\mathrm{el}}(t) \,\mathrm{d}t, & \text{otherwise}
+55\,^\circ\mathrm{C}, & b^{\mathrm{prod}} = 0 \\
+70\,^\circ\mathrm{C}, & b^{\mathrm{prod}} = 1
 \end{cases}
 $$
 
-This leads to the fact that electrical energy fed into the grid does not generate any income. Note, that $\mathrm{costs}_{\mathrm{el}}$ is mostly negative due to the CHPs. We assume Day-Ahead prices for $C_{\mathrm{el}}(t)$.
-
-*Gas Energy Costs:*
-
-To calculate the gas costs we assume a constant gas price of 0.08 $\text{€}/m^3$:
+The control of an advanced control strategy is only allowed, if the algorithm permission is True. If \(T^{\mathrm{mid}}_{\mathrm{BS}}\) leaves the admissible range \(T^{\mathrm{mid,limit}}_{\mathrm{BS}}\), the controller loses control permission and the fallback logic is activated:
 
 $$
-\mathrm{costs}_{\mathrm{gas}} = P_{\text{gas}} \cdot C_{\mathrm{gas}}
+T^{\mathrm{mid,limit}}_{\mathrm{BS}} \in
+\begin{cases}
+[40\,^\circ\mathrm{C}, 85\,^\circ\mathrm{C}], & b^{\mathrm{prod}} = 0 \\
+[45\,^\circ\mathrm{C}, 85\,^\circ\mathrm{C}], & b^{\mathrm{prod}} = 1
+\end{cases}
 $$
 
-*Maintenance:*
+The CHP units should exceed a mean runtime of 3 hours per start to limit cycling. Both CHP units operate between 50% and 100% of nominal power and require \(T^{\mathrm{return}} \leq 65\,^\circ\mathrm{C}\). The CB feed temperature is limited to \(82\,^\circ\mathrm{C}\). VSI pumps PU305 and PU306 operate between 34% and 100%, while CHP pumps PU312 and PU322 operate between 50% and 100%.
 
-The CHPs have a maintenance contract under which they are billed per operating hour. This is taken into account accordingly in the evaluation.
+## Evaluation Metrics
 
+The evaluation uses strategy-independent KPIs for comparing different controllers. The evlauation metrics are implemented in the *EpisodeEvaluator* class.
+
+### Energy Efficiency
+
+The overall energy efficiency \(\eta\) relates useful HNHT output consisting of thermal energy and electrical energy.
 $$
-\mathrm{costs}_{\mathrm{maintenance}} = \text{CHP}_{\mathrm{runtime}} \cdot C_{\mathrm{maintenance}}
-$$
-
-*Total Costs:*
-
-While we do calculate the total costs, we do compare strategies based on the costs per stored thermal energy plus supplied thermal energy as described above.
-
-$$
-\mathrm{costs}_{\mathrm{total}} = \mathrm{costs}_{\mathrm{el}} + \mathrm{costs}_{\mathrm{gas}} + \mathrm{costs}_{\mathrm{maintenance}}
-$$
-
-$$
-\mathrm{costs\ of\ thermal\ energy} = \frac{\mathrm{costs}_{\mathrm{total}}}{E_{\mathrm{th,\ stored}} + E_{\mathrm{th,\ load}}}
+\eta =
+\frac{\sum_{p \in \mathcal{P}} E^{\mathrm{th}}_{p} + E^{\mathrm{el,out}}}
+{E^{\mathrm{gas}} + E^{\mathrm{el,in}}}
 $$
 
+The implementation also considers \(E^{\mathrm{th}}_{\mathrm{stored}}\) implicitly as we assume all thermal energy produced as useful. This is useful for interpreting episodes with different initial or final storage temperatures, but the paper KPI above uses produced thermal energy in the numerator.
 
-**3. Security of Supply**
+### Operating Costs
 
-The security of supply is measured based on the upper buffer temperature, which is equal to the consumer feed temperature. To ensure security of supply, this temperature should be greater than the target temperatre. The target temperature is dependent on the operation mode:
-- production mode: 70 °C
-- building mode: 55 °C
-
-Since a greater deviation from this target value means a greater loss in terms of security of supply, we consider the RMSE. This is only calculated for downward deviations, as a higher temperature does not restrict the security of supply.
+Specific thermal energy costs \(C^{\mathrm{th}}\) normalize total operating costs by the thermal energy produced in the HNHT.
 
 $$
-e_i = \mathrm{T}_i - \mathrm{T}_{\mathrm{target}, i}
+C^{\mathrm{th}} =
+\frac{C^{\mathrm{el}} + C^{\mathrm{gas}} + C^{\mathrm{maint}}}
+{\sum_{p \in \mathcal{P}} E^{\mathrm{th}}_{p}}
 $$
 
-$$
-\mathrm{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^{n} e_i^2} \quad \text{for } e_i < 0
-$$
-
-In addition, we track the temperature boundaries for algorithm mode and the relative time of temperature violation.
-
-**4. Wear**
-
-While there are specifications for the CHPs regarding the minimum runtime per start (3 hours per start on average), the longer the running time per start, the better.
-
-Therefore we track the number of runtime violations as well as the average runtime per start.
+Electricity-related costs include grid purchase, CHP feed-in remuneration, and CHP self-consumption remuneration:
 
 $$
-\text{CHP}_{\text{mean runtime}} = \frac{\mathrm{total\_runtime}}{n_{\mathrm{switches}}}
+C^{\mathrm{el}} =
+C^{\mathrm{el,net}} +
+C^{\mathrm{el,feed\text{-}in}} +
+C^{\mathrm{el,self}}
 $$
 
-## Simulation Environment
+Gas costs use the gas tariff time series and measured gas energy. Maintenance costs are calculated from the CHP operating time and the maintenance price per operating hour.
 
-The simulation environment can be used for algorithm development and evaluation. Various scenarios are defined. Real data from EnEffCo database is used as simulation input.
+### Security of Supply
 
-### Scenarios
+The HNHT target temperature is defined for the upper buffer storage sensor and depends on the production mode.Only undersupply is penalized. The KPI is therefore a one-sided RMSE of the negative deviation from the target temperature:
 
-For every scenario a state variable set is defined as *StateVar_scenario.csv*.
+$$
+\mathrm{RMSE}^{\mathrm{temp}} =
+\sqrt{\frac{1}{|\mathcal{T}|} \sum_{t \in \mathcal{T}}
+\left(\min\left(0, T^{\mathrm{up}}_{\mathrm{BS},t} - T^{\mathrm{up,target}}_{\mathrm{BS},t}\right)\right)^2}
+$$
 
-| State variable Set | Configuration |
-|:----------|:----------|
-| *StateVar_AutomaticMode.csv*          | This set operates all energy convertes in automatic mode, which is realized in the simulation model. No actions from other controllers are set. This configuration allows benachmarking with the automatic mode.   |
-| *StateVar_RuleBasedController.csv*    | This set can be used when actions are defined within a controller.   |
-| *StateVar_Debugging.csv*    | This set allow to add more state variable for debugging, without changing the actual state var configuration. It can be passed additionally when defining the experiment.   |
-| *StateVar_DRL.csv*    | This set is used for a DRL agent, whereby 5 actions are defined to control all hnht only systems on a system level.  |
+The relative downtime \(f^{\mathrm{downtime}}\) measures how long the fallback condition is active because the safety-critical middle buffer temperature leaves its admissible range:
 
-### Data
+$$
+f^{\mathrm{downtime}} =
+\frac{
+\sum_{t \in \mathcal{T}}
+\begin{cases}
+\Delta t, & T^{\mathrm{mid}}_{\mathrm{BS},t} \notin T^{\mathrm{mid,limit}}_{\mathrm{BS},t} \\
+0, & \mathrm{otherwise}
+\end{cases}
+}{
+\sum_{t \in \mathcal{T}} \Delta t
+}
+$$
 
-- Unit of electricity is in kW
-- Unit of thermal load is in kW
-- Unit of mass flow is in m^3/h
-- electricity consumption is positive, electricity production is positive
-- costs are positive - if money is earned, the costs get negetive
+### System Wear
 
-## Real Environment
+The CHP units should exceed a mean runtime of 3 hours per start. The benchmark reports each CHP runtime and the mean value over both CHP units, considering only fully observed operating periods within the episode.
 
-to be developed
+$$
+\bar{r}_{\mathrm{CHP}} =
+\frac{1}{|\mathcal{P}_{\mathrm{CHP}}|}
+\sum_{p \in \mathcal{P}_{\mathrm{CHP}}}
+\frac{\Delta t \sum_{t \in \mathcal{T}} b^{\mathrm{state}}_{p,t}}
+{n^{\mathrm{starts}}_{p}},
+\quad
+\mathcal{P}_{\mathrm{CHP}} = \{\mathrm{CHP1}, \mathrm{CHP2}\}
+$$
+
+Runtime violations are counted for completed on-periods that are shorter than the required minimum runtime.
+
+### Emissions
+
+Specific emissions \(I^{\mathrm{th}}\) are calculated per unit of thermal energy produced:
+
+$$
+I^{\mathrm{th}} =
+\frac{
+\sum_{t \in \mathcal{T}}
+\left(E^{\mathrm{el}}_t e^{\mathrm{el}}_t + E^{\mathrm{gas}}_t e^{\mathrm{gas}}\right)
+}{
+\sum_{p \in \mathcal{P}} E^{\mathrm{th}}_{p}
+}
+$$
+
+The electricity emission factor \(e^{\mathrm{el}}_t\) is time-dependent. The gas emission factor \(e^{\mathrm{gas}}\) is constant in the scenario data.
+
+## Simulation and Real-World Environment
+
+The simulation environment is used for controller development, training, and reproducible evaluation. Real-world data is used as scenario input for thermal loads, electrical demand outside the HNHT, tariffs, emissions, ambient temperature, and production mode.
+
+The real-world environment uses the same internal HNHT state representation and maps it to building automation variables via OPC UA. This keeps the simulation and real-world interfaces aligned for sim-to-real transfer.
+
+The available state-variable configurations are defined as CSV files in `environment/state_variables/`. The `StateVar_*.csv` files describe simulation interfaces, while the `LiveStateVar_*.csv` files describe the corresponding real-world interfaces.
+
+### Data Conventions
+
+- Electrical and thermal powers are in kW.
+- Energies are evaluated in kWh using the experiment sampling time \(\Delta t\).
+- Electrical consumption is positive; electrical generation is negative for net power signals.
+- Costs are positive for expenses and negative for remuneration.
 
 ## Code Structure
 
-## ToDos
-
-- gas price as timeseries input
-- get actual Day-Ahead prices instead of sin()
+- `environment/`: simulation and live HNHT environments, state-variable sets, and FMU parameters.
+- `hnht_utils/evaluation.py`: KPI calculation for completed episodes.
+- `controller/`: rule-based, MPC, MAS, and supporting controllers.
+- `linear_model/`: linear HNHT model used by MPC.
+- `multi_agent_system/`: market-based control components.
+- `data/`: system metadata and scenario data utilities.
