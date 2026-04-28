@@ -27,7 +27,7 @@ $$
 The control of an advanced control strategy is only allowed, if the algorithm permission is True. If \(T^{\mathrm{mid}}_{\mathrm{BS}}\) leaves the admissible range \(T^{\mathrm{mid,limit}}_{\mathrm{BS}}\), the controller loses control permission and the fallback logic is activated:
 
 $$
-T^{\mathrm{mid,limit}}_{\mathrm{BS}} \in
+T^{\mathrm{mid,limit}}_{\mathrm{BS}} =
 \begin{cases}
 [40\,^\circ\mathrm{C}, 85\,^\circ\mathrm{C}], & b^{\mathrm{prod}} = 0 \\
 [45\,^\circ\mathrm{C}, 85\,^\circ\mathrm{C}], & b^{\mathrm{prod}} = 1
@@ -56,18 +56,13 @@ The implementation also considers \(E^{\mathrm{th}}_{\mathrm{stored}}\) implicit
 Specific thermal energy costs \(C^{\mathrm{th}}\) normalize total operating costs by the thermal energy produced in the HNHT.
 
 $$
-C^{\mathrm{th}} =
-\frac{C^{\mathrm{el}} + C^{\mathrm{gas}} + C^{\mathrm{maint}}}
-{\sum_{p \in \mathcal{P}} E^{\mathrm{th}}_{p}}
+C^{\mathrm{th}} = \sum_{t \in \mathcal{T}}\frac{C^{\mathrm{el}}_{t} + C^{\mathrm{gas}}_{t} + C^{\mathrm{maint}}_{t}}{\sum_{p \in \mathcal{P}} E_{p,t}^{\mathrm{th}}}
 $$
 
 Electricity-related costs include grid purchase, CHP feed-in remuneration, and CHP self-consumption remuneration:
 
 $$
-C^{\mathrm{el}} =
-C^{\mathrm{el,net}} +
-C^{\mathrm{el,feed\text{-}in}} +
-C^{\mathrm{el,self}}
+C^{\mathrm{el}}_{t} = C^{\mathrm{el,net}}_{t} + C^{\mathrm{el,feed\text{-}in}}_{t} + C^{\mathrm{el,self}}_{t}
 $$
 
 Gas costs use the gas tariff time series and measured gas energy. Maintenance costs are calculated from the CHP operating time and the maintenance price per operating hour.
@@ -86,15 +81,8 @@ The relative downtime \(f^{\mathrm{downtime}}\) measures how long the fallback c
 
 $$
 f^{\mathrm{downtime}} =
-\frac{
-\sum_{t \in \mathcal{T}}
-\begin{cases}
-\Delta t, & T^{\mathrm{mid}}_{\mathrm{BS},t} \notin T^{\mathrm{mid,limit}}_{\mathrm{BS},t} \\
-0, & \mathrm{otherwise}
-\end{cases}
-}{
-\sum_{t \in \mathcal{T}} \Delta t
-}
+\frac{\sum_{t\in\mathcal{T}}\mathbb{1}_{\{ t \mid T^{\mathrm{mid}}_{\mathrm{BS},t} \notin T^{\mathrm{mid,limit}}_{\mathrm{BS},t}\}}}
+{|\mathcal{T}|}
 $$
 
 ### System Wear
@@ -118,13 +106,7 @@ Runtime violations are counted for completed on-periods that are shorter than th
 Specific emissions \(I^{\mathrm{th}}\) are calculated per unit of thermal energy produced:
 
 $$
-I^{\mathrm{th}} =
-\frac{
-\sum_{t \in \mathcal{T}}
-\left(E^{\mathrm{el}}_t e^{\mathrm{el}}_t + E^{\mathrm{gas}}_t e^{\mathrm{gas}}\right)
-}{
-\sum_{p \in \mathcal{P}} E^{\mathrm{th}}_{p}
-}
+I^{\mathrm{th}} = \sum_{t \in \mathcal{T}}\frac{\left( E^{\mathrm{el}}_t\, e^{\mathrm{el}}_t + E^{\mathrm{gas}}_t\, e^{\mathrm{gas}} \right)}{\sum_{p \in \mathcal{P}} E^{\mathrm{th}}_{p,t}}
 $$
 
 The electricity emission factor \(e^{\mathrm{el}}_t\) is time-dependent. The gas emission factor \(e^{\mathrm{gas}}\) is constant in the scenario data.
