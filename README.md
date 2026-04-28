@@ -49,7 +49,7 @@ This section briefly describes how to run a first experiment.
 
 ### Get Historical Scenario Data
 
-Historical scenario data is used for simulation inputs such as thermal loads, electrical demand outside the HNHT, energy prices, emissions, ambient temperature, and production mode. The dataset used in this repository covers 10 August 2024 to 8 December 2025 in a 60-second resolution and is available from [TUDataLib](https://doi.org/10.48328/tudatalib-1969).
+Historical scenario data is used for simulation inputs such as thermal loads, electrical demand outside the HNHT, energy prices, emissions, ambient temperature, and production mode. The dataset used in this repository covers 10 August 2024 to 8 December 2025 in a 60-second resolution and is available from [TUDataLib](https://doi.org/10.48328/tudatalib-2210).
 
 Place `ETAFactory_HNHT_ScenarioData.csv` in `eta_factory_thermal_system_operation/eta_hnht_only/data`.
 
