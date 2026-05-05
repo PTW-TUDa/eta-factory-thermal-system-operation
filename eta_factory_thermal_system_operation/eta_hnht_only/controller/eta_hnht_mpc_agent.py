@@ -31,7 +31,7 @@ class HnhtMpcAgent(MpcAgent):
         scenario_df = scenario_manager.scenarios.copy()
         scenario_df["target_temp"] = np.where(
             scenario_df["bproductionmodeactivated"] == 1,
-            65.0,
+            68.0,
             54.0,
         )
         scenario_manager.scenarios = scenario_df
