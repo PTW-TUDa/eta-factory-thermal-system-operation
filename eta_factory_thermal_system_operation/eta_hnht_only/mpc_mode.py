@@ -23,11 +23,32 @@ def main() -> None:
 
     # build experiment
     root_path = pathlib.Path(__file__).parent
-    config_experiment_mpc = {"settings": {"episode_duration": SECONDS_PER_DAY * 3}}
+    # config_experiment_mpc = {"settings": {"episode_duration": SECONDS_PER_DAY * 3}}
+    CONFIG_EXPERIMENT_PLAY = {
+        "settings": {
+            "scenario_time_begin": "2025-09-26 00:00",
+            "scenario_time_end": "2025-12-01 00:00",
+            "use_random_time_slice": False,
+            "n_environments": 1,
+            "n_episodes_play": 1,
+            "episode_duration": SECONDS_PER_DAY * 14,  # 30 days
+            "sampling_time": 60 * 3,  # 3 min
+            "plot_interval": 1,
+        },
+        "environment_specific": {
+            "consider_algorithm_permission": False,
+            "buffer_storage_upper_init_range": [60, 60],
+            "buffer_storage_mid_init_range": [50, 50],
+            "buffer_storage_lower_init_range": [45, 45],
+            "vsi_storage_upper_init_range": [65, 65],
+            "vsi_storage_mid_init_range": [55, 55],
+            "vsi_storage_lower_init_range": [45, 55],
+        },
+    }
     experiment_1 = EtaCtrl(
         root_path=root_path,
         config_name=config_name_mpc,
-        config_overwrite=config_experiment_mpc,
+        config_overwrite=CONFIG_EXPERIMENT_PLAY,
         config_relpath="config/",
     )
 
