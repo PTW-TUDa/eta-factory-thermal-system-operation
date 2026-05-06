@@ -10,7 +10,7 @@ def get_scenario_id_to_ext_id_mappings(paths_to_csv: list[str], decimal=",", sep
         decimal: decimal separator
         sep: separator
     output:
-        mappings: list of mappings
+        mappings: dictionary mapping each scenario_id to one or more ext_id values
     """
     mapping = {}
 
@@ -27,7 +27,11 @@ def get_scenario_id_to_ext_id_mappings(paths_to_csv: list[str], decimal=",", sep
             is_ext_input = row["is_ext_input"]
             from_scenario = row["from_scenario"]
             if is_ext_input is True and from_scenario is True:
-                mapping[row["scenario_id"]] = row["ext_id"]
+                scenario_id = row["scenario_id"]
+                ext_id = row["ext_id"]
+                if scenario_id not in mapping:
+                    mapping[scenario_id] = []
+                mapping[scenario_id].append(ext_id)
 
     return mapping
 

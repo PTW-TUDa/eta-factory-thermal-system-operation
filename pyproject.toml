@@ -4,19 +4,21 @@ version = "1.0.0"
 description = "Experiments controlling the Thermal Supply Systems of ETA-Factory"
 license = "BSD-2-Clause License"
 readme = "README.md"
-requires-python = ">=3.11.2,<3.12"
+requires-python = ">=3.11.2,<3.13"
 keywords = ["ETA-Factory", "Industrial Thermal Supply System", "Operational Management"]
 authors = [
     {name = "Technical University of Darmstadt, Institute for Production Management, Technology and Machine Tools (PTW)", email="t.lademann@ptw.tu-darmstadt.de"}
 ]
 dynamic = ["classifiers"]
 dependencies = [
-    "eta-utility (==3.2.1)",
-    "numpy (>=1.24,<2.0)",
+    "numpy (>=1.24,<3.0)",
     "stable-baselines3 (>=2.1,<3.0)",
     "marshmallow (>=3.13,<4.0)",
     "pyomo (>=6.9.2,<7.0)",
-    "tensorboard (>=2.19.0,<3.0)"
+    "tensorboard (>=2.14.0,<3.0)",
+    "eta-ctrl @ git+https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl.git@e6db69b2c3e417f1fb8fa042482c5c615d7c8011",
+    "wandb (>=0.23.1,<0.24.0)",
+    "sb3-contrib (>=2.7.1,<3.0.0)",
 ]
 
 [project.urls]
@@ -36,8 +38,10 @@ classifiers = [
 #  '^' limits to the next major version, '~' limits to the next minor version
 # e.g. ^3.9.0: 3.9.0 <= x < 4.0.0 and ~3.9.0: 3.9.0 <= x < 3.10.0
 [tool.poetry.group.dev.dependencies]
-ruff = "~0.13.0"
+ruff = "0.15.5"
 pre-commit = "^4.0.0"
+ipykernel = "^7.1.0"
+pytest = "^9.0.2"
 
 [tool.ruff]
 include = ["pyproject.toml", "eta_factory_thermal_system_operation/**/*.py"]

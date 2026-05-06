@@ -1,4 +1,5 @@
 import logging
+import math
 
 import numpy as np
 
@@ -30,7 +31,7 @@ def sim2real_nmbe(simulation: np.array, real: np.array) -> float:
     Calculates the normalized mean bias error (NMBE) of a simulated and real series.
 
     Parameters:
-        simulation (np.ndarray): Array of simulation values (prediction).
+        simulation (np.darray): Array of simulation values (prediction).
         real (np.array): Array of real values (reference).
 
     Returns:
@@ -40,8 +41,11 @@ def sim2real_nmbe(simulation: np.array, real: np.array) -> float:
         raise ValueError("simulation and real must have the same shape")
 
     mbe = sim2real_mbe(simulation, real)
+    mean_real = np.mean(real)
+    if not np.isfinite(mean_real) or np.isclose(mean_real, 0.0):
+        return np.nan
 
-    return mbe / np.mean(real) * 100
+    return mbe / mean_real * 100
 
 
 def sim2real_rmse(simulation: np.array, real: np.array) -> float:
@@ -80,8 +84,11 @@ def sim2real_cvrmse(simulation: np.array, real: np.array) -> float:
         raise ValueError("simulation and real must have the same shape")
 
     rmse = sim2real_rmse(simulation, real)
+    mean_real = np.mean(real)
+    if not np.isfinite(mean_real) or np.isclose(mean_real, 0.0):
+        return np.nan
 
-    return rmse / np.mean(real) * 100
+    return rmse / mean_real * 100
 
 
 def sim2real_percentage_relative_error(simulation: float, real: float) -> float:
@@ -117,26 +124,24 @@ def calculate_total_energy_consumption(power: np.array, sampling_time: float) ->
     return (power * sampling_time_in_hours).sum()
 
 
-def costs_of_thermal_energy(costs: float, thermal_load: float, thermal_energy_stored: float) -> float:
+def costs_of_thermal_energy(costs: float, thermal_energy_produced: float) -> float:
     """
     This metric calculates the relative energy costs, which defines the relationship between overall energy costs and
-    thermal energy provided and stored within the supply system.
+    thermal energy produced within the supply system.
 
     Parameters:
-        costs (float): Energy costs and other costsin € (negative costs correspond to expenses,
-        positive costs to income).
-        thermal_load (float): Thermal energy provided in kWh.
-        thermal_energy_stored (float): Thermal energy stored in kWh.
+        costs (float): Energy costs and other costs in € (costs are positive, remuneration is negative).
+        thermal_energy_produced (float): Thermal energy produced in kWh.
 
     Returns:
-        float: costs per thermal energy provided and stored in €/kWh.
+        float: costs per thermal energy produced in €/kWh.
 
     """
-    if thermal_load + thermal_energy_stored == 0:
-        logger.warning("No thermal energy provided or stored. Metric calculation not possible.")
+    if thermal_energy_produced == 0:
+        logger.warning("No thermal energy produced. Metric calculation not possible.")
         return float("inf")
 
-    return costs / (thermal_load + thermal_energy_stored)
+    return costs / thermal_energy_produced
 
 
 def calc_stored_thermal_energy(
@@ -144,7 +149,8 @@ def calc_stored_thermal_energy(
 ) -> float:
     """
     This function calculates the stored energy within a thermal storage. A linear temperature sensor
-    distribution is assumed.
+    distribution is assumed. Therefore, the error may be significant in the event of large temperature stratification
+    and an insufficient quantity of sensors.
 
     Parameters:
         storage_volume (float): Storage volume in kg.
@@ -173,7 +179,7 @@ def calcuate_energy_costs(energy_balance: np.array, energy_tariff: np.array, sam
         sampling_time (float): Sampling time in seconds.
 
     Returns:
-        float: Energy costs in € (costs are positive).
+        float: Energy costs in € (costs are positive, remuneration is negative).
     """
     sampling_time_in_hours = sampling_time / SECONDS_PER_HOUR
 
@@ -209,9 +215,9 @@ def abs_temperature_error_heating_network(temperature: float, target_temperature
         target_temperature (float): Target temperature.
 
     Returns:
-        float: Absolutre error of temperature compared to target temperature in Kelvin.
+        float: Absolute error of temperature compared to target temperature in Kelvin.
     """
-    return min(0, temperature - target_temperature)
+    return -min(0, temperature - target_temperature)
 
 
 def abs_temperature_error_cooling_network(temperature: float, target_temperature: float) -> float:
@@ -295,30 +301,38 @@ def count_switch_off(bstatuson: np.array) -> int:
     return int(n_switch_on)
 
 
-def mean_runtime(bstatuson: np.array, sampling_time: float) -> float:
+def mean_runtime(bstatuson: np.ndarray, sampling_time: float) -> float:
     """
-        Parameters:
-        bstatuson (np.array): Boolean array of the control signal 1/0.
+    Calculates the mean runtime of fully observed on-periods.
+    The function excludes periods, where the system was on at episode start or is still on at episode end.
+
+    Parameters:
+        bstatuson (np.ndarray): Boolean array of the control signal 1/0.
         sampling_time (float): Sampling time in seconds.
 
     Returns:
-        float: Mean runtime in hours. Returns -1 if no runtime can be calculated.
+        float: Mean runtime in hours. Returns -1 if no complete runtime can be calculated.
     """
-    n_switch_on = count_switch_on(bstatuson)  # number of on switches
-    n_switch_off = count_switch_off(bstatuson)  # number of off switches
+    runtimes = []
+    i = 0
+    n = len(bstatuson)
 
-    # set n_switch to the minimum of n_switch_on and n_switch_off
-    n_switch = min(n_switch_on, n_switch_off)
+    while i < n:
+        if bstatuson[i] > 0.1:
+            start_idx = i
+            while i < n and bstatuson[i] > 0.1:
+                i += 1
+            end_idx = i
 
-    if n_switch == 0:
-        return -1  # no calculation possible due to edge case
+            if start_idx > 0 and end_idx < n:
+                runtimes.append((end_idx - start_idx) * sampling_time / SECONDS_PER_HOUR)
+        else:
+            i += 1
 
-    if n_switch == 1 and bstatuson[0] > 0.1:
+    if len(runtimes) == 0:
         return -1
 
-    # otherwise it is more than one switch and starting with off
-    total_runtime = np.sum(bstatuson > 0.1) * sampling_time / SECONDS_PER_HOUR  # total runtime in hours
-    return total_runtime / (n_switch)
+    return float(np.mean(runtimes))
 
 
 def check_runtime_violation(bstatuson: np.array, min_runtime_in_hours: float, sampling_time: float) -> int:
@@ -335,7 +349,7 @@ def check_runtime_violation(bstatuson: np.array, min_runtime_in_hours: float, sa
     """
     n_runtime_violation = 0
     i = 0
-    min_runtime_steps = int(min_runtime_in_hours * SECONDS_PER_HOUR / sampling_time)
+    min_runtime_steps = math.ceil(min_runtime_in_hours * SECONDS_PER_HOUR / sampling_time)
 
     while i < len(bstatuson):
         if bstatuson[i] > 0.1:  # system turns on

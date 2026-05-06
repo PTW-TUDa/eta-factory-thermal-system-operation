@@ -1,0 +1,139 @@
+# This CITATION.cff file was generated with cffinit.
+# Visit https://bit.ly/cffinit to generate yours today!
+
+cff-version: 1.2.0
+title: ETA Factory Thermal System Operation
+message: >-
+  If you use this software, please cite both the article
+  from preferred-citation and the software itself.
+type: software
+authors:
+  - given-names: Tobias
+    family-names: Lademann
+    email: t.lademann@ptw.tu-darmstadt.de
+    orcid: 'https://orcid.org/0009-0001-9430-3912'
+    affiliation: Technical University of Darmstadt
+  - given-names: Andreas
+    family-names: Clement
+    email: a.clement@ptw.tu-darmstadt.de
+    orcid: 'https://orcid.org/0009-0005-6675-1223'
+    affiliation: Technical University of Darmstadt
+  - given-names: Jan-Niklas
+    family-names: Witt
+    email: j.witt@ptw.tu-darmstadt.de
+    orcid: 'https://orcid.org/0009-0004-7312-4220'
+    affiliation: Technical University of Darmstadt
+  - given-names: Michael
+    family-names: Frank
+    email: m.frank@ptw.tu-darmstadt.de
+    orcid: 'https://orcid.org/0000-0002-8614-2231'
+    affiliation: Technical University of Darmstadt
+  - given-names: Jan
+    family-names: Zangenberg
+    orcid: 'https://orcid.org/0009-0007-5535-6281'
+  - given-names: Matthias
+    family-names: Weigold
+    email: m.weigold@ptw.tu-darmstadt.de
+    orcid: 'https://orcid.org/0000-0002-7820-8544'
+    affiliation: Technical University of Darmstadt
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.17399211
+    description: repository
+repository-code: >-
+  https://github.com/PTW-TUDa/eta-factory-thermal-system-operation
+url: 'https://www.ptw.tu-darmstadt.de'
+abstract: >-
+  The energy- and cost-efficient operation of industrial
+  energy systems is challenging for conventional control
+  strategies. Advanced control strategies can optimize the
+  operation, but are often benchmarked in simulation without
+  the transfer to the real world. The ETA Factory Thermal
+  System Operation framework is suitable for the
+  development, benchmarking and simulation-to-real transfer
+  of advanced control strategies.
+keywords:
+  - control optimization
+  - reinforcement learning
+  - model predictive control
+  - market-based control
+  - multi-agent system
+  - simulation
+  - parameter identification
+license: BSD-2-Clause
+version: v1.1.0
+date-released: '2025-10-02'
+preferred-citation:
+  authors:
+    - given-names: Tobias
+      family-names: Lademann
+      email: t.lademann@ptw.tu-darmstadt.de
+      orcid: 'https://orcid.org/0009-0001-9430-3912'
+      affiliation: Technical University of Darmstadt
+    - given-names: Andreas
+      family-names: Clement
+      email: a.clement@ptw.tu-darmstadt.de
+      orcid: 'https://orcid.org/0009-0005-6675-1223'
+      affiliation: Technical University of Darmstadt
+    - given-names: Jan-Niklas
+      family-names: Witt
+      email: j.witt@ptw.tu-darmstadt.de
+      orcid: 'https://orcid.org/0009-0004-7312-4220'
+      affiliation: Technical University of Darmstadt
+    - given-names: Michael
+      family-names: Frank
+      email: m.frank@ptw.tu-darmstadt.de
+      orcid: 'https://orcid.org/0000-0002-8614-2231'
+      affiliation: Technical University of Darmstadt
+    - given-names: Jan
+      family-names: Zangenberg
+      orcid: 'https://orcid.org/0009-0007-5535-6281'
+    - given-names: Stefan
+      family-names: Niessen
+      orcid: 'https://orcid.org/0000-0003-3357-6789'
+      affiliation: Technical University of Darmstadt
+    - given-names: Matthias
+      family-names: Weigold
+      email: m.weigold@ptw.tu-darmstadt.de
+      orcid: 'https://orcid.org/0000-0002-7820-8544'
+      affiliation: Technical University of Darmstadt
+  title: Real-World Benchmarking of Control Strategies in an Industrial Energy System
+  type: article
+references:
+  - authors:
+      - family-names: Clement
+        given-names: Andreas
+      - family-names: Balzer
+        given-names: Julius Nicholas
+    title: "PTW-TUDa/eta-ctrl: Pre-Release v0.2.0"
+    type: software
+    doi: 10.5281/zenodo.18670779
+  - authors:
+      - family-names: Borst
+        given-names: Fabian
+      - family-names: Frank
+        given-names: Michael Georg
+      - family-names: Theisinger
+        given-names: Lukas
+      - family-names: Weigold
+        given-names: Matthias
+    title: "ThermalSystemsControlLibrary: A Modelica Library for Developing Control Strategies of Industrial Energy Systems"
+    type: conference-paper
+    year: 2023
+    doi: 10.3384/ecp204
+  - authors:
+      - family-names: Borst
+        given-names: Fabian
+    title: "Transaktive Betriebsführung vernetzter Wärme- und Kältesysteme an Produktionsstandorten"
+    type: generic
+    thesis-type: "PhD thesis"
+    year: 2025
+    doi: 10.26083/tuprints-00030012
+  - authors:
+      - family-names: Ranzau
+        given-names: Heiko
+    title: "Anwendung von Deep Reinforcement Learning zur Betriebsoptimierung industrieller Energieversorgungssysteme"
+    type: generic
+    thesis-type: "PhD thesis"
+    year: 2025
+    doi: 10.26083/tuprints-00030077

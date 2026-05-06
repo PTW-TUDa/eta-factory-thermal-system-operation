@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.base.messages import order_msg
+from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.models.market_models import (
+    double_auction,
+    double_auction_uniform_pricing,
+)
+
+
+def test_double_auction_empty_order_book():
+    result = double_auction({"model_inputs": {"order_book": [], "market_id": "HNHT"}, "model_parameters": {}})
+    assert result == []
+
+
+def test_double_auction_no_overlap_returns_empty():
+    book = [
+        order_msg("buyer", "HNHT", "buy", 900, 0, 5.0, 0.05, 0, None),
+        order_msg("seller", "HNHT", "sell", 900, 0, 5.0, 0.20, 0, None),
+    ]
+    result = double_auction({"model_inputs": {"order_book": book, "market_id": "HNHT"}, "model_parameters": {}})
+    assert result == []
+
+
+def test_double_auction_uniform_price_single_price():
+    book = [
+        order_msg("buyer", "HNHT", "buy", 900, 0, 5.0, 0.25, 0, None),
+        order_msg("seller", "HNHT", "sell", 900, 0, 5.0, 0.10, 0, None),
+    ]
+    trades = double_auction_uniform_pricing(
+        {"model_inputs": {"order_book": book, "market_id": "HNHT"}, "model_parameters": {}}
+    )
+    assert len(trades) > 0
+    prices = {t["price"] for t in trades}
+    assert len(prices) == 1
+
+
+def test_double_auction_buy_quantity_equals_sell_quantity():
+    book = [
+        order_msg("b1", "HNHT", "buy", 900, 0, 10.0, 0.25, 0, None),
+        order_msg("s1", "HNHT", "sell", 900, 0, 7.0, 0.10, 0, None),
+    ]
+    trades = double_auction_uniform_pricing(
+        {"model_inputs": {"order_book": book, "market_id": "HNHT"}, "model_parameters": {}}
+    )
+    buy_qty = sum(t["quantity"] for t in trades if t["trade_type"] == "buy")
+    sell_qty = sum(t["quantity"] for t in trades if t["trade_type"] == "sell")
+    assert abs(buy_qty - sell_qty) < 1e-9
+
+
+def test_product_horizon_split_math():
+    trading_time = 900
+    product_type = 3600
+    lead_time = 3600
+    min_horizon = int(lead_time / trading_time)
+    max_horizon = int((lead_time + product_type) / trading_time)
+    assert min_horizon == 4
+    assert max_horizon == 8
+    quantity = 20.0
+    per_slot = quantity / (max_horizon - min_horizon)
+    assert per_slot == 5.0
+
+
+def test_double_auction_one_large_buy_many_small_sells_clears_with_strict_min_acceptance():
+    """
+    Reproduces scenario: one large buy, multiple small sells with min_acceptance_ratio 1.
+    Without the fix, the min_acceptance_ratio loop would remove all sells and return no trades.
+    Asserts clearing returns trades and total_cleared_qty > 0.
+    """
+    book = [
+        order_msg("consumer", "HNHT", "buy", 900, 0, 300.0, 0.2, 0.0, None),
+        order_msg("s1", "HNHT", "sell", 900, 0, 5.0, 0.2, 1.0, None),
+        order_msg("s2", "HNHT", "sell", 900, 0, 5.0, 0.2, 1.0, None),
+        order_msg("s3", "HNHT", "sell", 900, 0, 5.0, 0.2, 1.0, None),
+    ]
+    trades = double_auction_uniform_pricing(
+        {"model_inputs": {"order_book": book, "market_id": "HNHT"}, "model_parameters": {}}
+    )
+    assert len(trades) > 0, "Market must clear when one large buy matches many small sells (min_acceptance_ratio fix)"
+    total_cleared = sum(t["quantity"] for t in trades if t["trade_type"] == "buy")
+    assert total_cleared > 0
+    assert total_cleared == 15.0, "Should clear all three sell orders (5+5+5)"
