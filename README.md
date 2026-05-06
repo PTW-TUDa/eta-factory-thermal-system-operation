@@ -75,7 +75,7 @@ poetry run python eta_factory_thermal_system_operation/eta_hnht_only/automatic_m
 
 ## Simulation Model
 
-The Modelica package is available in `eta_factory_thermal_system_operation/simulation/ETAFactoryThemalSupplySystems`. To open the model in Dymola, clone the [ThermalSystemsControlLib](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/thermalsystemscontrollib/) and adjust `eta_factory_thermal_system_operation/simulation/Dymola_setup.mos` according to your local system paths.
+The Modelica package is available in `eta_factory_thermal_system_operation/simulation/ETAFactoryThemalSupplySystems`. To open the model in Dymola, clone the [ThermalSystemsControlLib](https://doi.org/10.5281/zenodo.19823023) and adjust `eta_factory_thermal_system_operation/simulation/Dymola_setup.mos` according to your local system paths.
 
 The model to export as an FMU is `ETAFactoryThemalSupplySystems.ETA_HNHT_Producers_Only`. The exported FMU used by the simulation environment is stored as `eta_factory_thermal_system_operation/eta_hnht_only/environment/eta_hnht_only.fmu`. Additional information can be found in the Modelica model documentation.
 
