@@ -1,5 +1,5 @@
 import pandas as pd
-from eta_utility.eta_x.envs import StateVar
+from eta_ctrl.envs import StateVar
 
 
 def get_state_vars(paths_to_csv: list[str], decimal=",", sep=";"):

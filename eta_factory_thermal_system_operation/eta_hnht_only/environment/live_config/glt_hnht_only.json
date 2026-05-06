@@ -272,6 +272,96 @@
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.Strategy.localState.aTemperatureLimits_HNHT",
           "dtype": "string"
+        },
+        {
+          "name": "Strategy.localState.bAlgorithmPermission_HNHT",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.Strategy.localState.bAlgorithmPermission_HNHT",
+          "dtype": "bool"
+        },
+        {
+          "name": "Strategy.localState.bHeatingMode",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.Strategy.localState.bHeatingMode",
+          "dtype": "bool"
+        },
+        {
+          "name": "HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatEnergy",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatEnergy",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatEnergy",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatEnergy",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CHP1System.EM32x.sensorState.fWork",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.EM32x.sensorState.fWork",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CHP1System.GM32x.sensorState.fVolume",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.GM32x.sensorState.fVolume",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CHP1System.WMZ32x.sensorState.fHeatEnergy",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP1System.WMZ32x.sensorState.fHeatEnergy",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CHP2System.EM32x.sensorState.fWork",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.EM32x.sensorState.fWork",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CHP2System.GM32x.sensorState.fVolume",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.GM32x.sensorState.fVolume",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CHP2System.WMZ32x.sensorState.fHeatEnergy",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CHP2System.WMZ32x.sensorState.fHeatEnergy",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CondensingBoilerSystem.GM331.sensorState.fPulse",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CondensingBoilerSystem.GM331.sensorState.fPulse",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatEnergy",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatEnergy",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatEnergy",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatEnergy",
+          "dtype": "float"
+        },
+        {
+          "name": "HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatEnergy",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatEnergy",
+          "dtype": "float"
+        },
+        {
+          "name": "LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fWork",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fWork",
+          "dtype": "float"
         }
       ],
       "observe": [
@@ -317,7 +407,22 @@
         "HNHT_HNLT.HeatExchanger1System.PU315.localState.fTemperatureExternal",
         "HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate",
         "LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fPower",
-        "Strategy.localState.aTemperatureLimits_HNHT"
+        "Strategy.localState.aTemperatureLimits_HNHT",
+        "Strategy.localState.bAlgorithmPermission_HNHT",
+        "Strategy.localState.bHeatingMode",
+        "HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatEnergy",
+        "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatEnergy",
+        "HNHT.CHP1System.EM32x.sensorState.fWork",
+        "HNHT.CHP1System.GM32x.sensorState.fVolume",
+        "HNHT.CHP1System.WMZ32x.sensorState.fHeatEnergy",
+        "HNHT.CHP2System.EM32x.sensorState.fWork",
+        "HNHT.CHP2System.GM32x.sensorState.fVolume",
+        "HNHT.CHP2System.WMZ32x.sensorState.fHeatEnergy",
+        "HNHT.CondensingBoilerSystem.GM331.sensorState.fPulse",
+        "HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatEnergy",
+        "HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatEnergy",
+        "HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatEnergy",
+        "LowVoltageMainDistribution.EM_TotalBuilding.sensorState.fWork"
       ]
     }
   ]

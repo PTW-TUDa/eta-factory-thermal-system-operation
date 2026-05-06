@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import numpy as np
-from eta_utility.eta_x.agents import RuleBased
+from eta_ctrl.agents import RuleBased
 
 if TYPE_CHECKING:
     from typing import Any
@@ -41,4 +41,5 @@ class RuleBasedController(RuleBased):
         """
         actions = []
 
-        return np.array(actions)
+        # return actions in the format of action space MultiDiscrete
+        return np.asarray(actions, dtype=np.int64)

@@ -6,10 +6,11 @@ model CondensingBoilerSystem
   ThermalSystemsControlLib.Components.GasBoiler.GasBoiler CondensingBoiler(
     redeclare package Medium = Medium,
     k=5,
-    yMin=0.5,
+    yMin=0,
     redeclare ETAFactoryThemalSupplySystems.Records.CondensingBoiler deviceData(P_gas_nominal=CondensingBoilerSystem_P_gas_nominal, P_gas_calibration_factor=CondensingBoilerSystem_P_gas_calibration_factor))
                                                                                  annotation (Placement(transformation(extent={{60,-8},{80,12}})));
   ThermalSystemsControlLib.Components.Valves.ThreeWayValve RV331(
+    redeclare package Medium = Medium,
     k=5,
     yMin=0.5,
     redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData(dp_nominal=10000, m_flow_nominal=0.5))
@@ -25,11 +26,10 @@ model CondensingBoilerSystem
         origin={80,90})));
   Modelica.Blocks.Sources.RealExpression realExpression(y=100)
                                                              annotation (Placement(transformation(extent={{20,80},{40,100}})));
-  Modelica.Blocks.Sources.IntegerExpression integerExpression(y=1) annotation (Placement(transformation(extent={{42,-18},{52,-4}})));
   Modelica.Blocks.Sources.IntegerExpression integerExpression1(y=0) annotation (Placement(transformation(extent={{-20,-80},{0,-60}})));
   Modelica.Fluid.Sensors.Temperature temperature1(redeclare package Medium = Medium) annotation (Placement(transformation(extent={{100,-20},{80,0}})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe2(
-    use_PressureLoss=true,
+    use_PressureLoss=use_PressureLoss,
     length=4.6,
     diameter=0.015,
     n_Bending=7) annotation (Placement(transformation(
@@ -37,7 +37,7 @@ model CondensingBoilerSystem
         rotation=180,
         origin={110,30})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe1(
-    use_PressureLoss=true,
+    use_PressureLoss=use_PressureLoss,
     length=5,
     diameter=0.015,
     n_Bending=5)  annotation (Placement(transformation(
@@ -49,6 +49,7 @@ model CondensingBoilerSystem
   parameter Modelica.Units.SI.Power CondensingBoilerSystem_P_gas_nominal=26e3 "nominal gas consumption";
   parameter Real CondensingBoilerSystem_P_gas_calibration_factor=1 "calibration factor for gas consumption";
   Modelica.Blocks.MathBoolean.OnDelay onDelay(delayTime=120) annotation (Placement(transformation(extent={{52,136},{32,156}})));
+  parameter Boolean use_PressureLoss=true "= true to consider pressure loss";
 equation
   connect(CondensingBoiler.port_a, RV331.port_b) annotation (Line(points={{80,-8},{80,-20}}, color={0,127,255}));
   connect(SV331.port_a, port_a) annotation (Line(points={{80,-100},{100,-100}}, color={0,127,255}));
@@ -68,8 +69,6 @@ equation
   connect(selectSetPoint.fSetPoint, CondensingBoiler.fSetPointAutomatic) annotation (Line(points={{-59,30},{52,30},{52,3},{58,3}}, color={0,0,127}));
   connect(realExpression.y, PU.fSetPointAutomatic) annotation (Line(points={{41,90},{48,90},{48,61},{58,61}}, color={0,0,127}));
   connect(SV331.fSetPointAutomatic, PU.fSetPointAutomatic) annotation (Line(points={{58,-89},{48,-89},{48,61},{58,61}}, color={0,0,127}));
-  connect(integerExpression.y, CondensingBoiler.nControlModeAutomatic) annotation (Line(points={{52.5,-11},{58,-11},{58,-3}},
-                                                                                                                           color={255,127,0}));
   connect(integerExpression1.y,SV331. nControlModeAutomatic) annotation (Line(points={{1,-70},{30,-70},{30,-95},{58,-95}}, color={255,127,0}));
   connect(PU.nControlModeAutomatic, SV331.nControlModeAutomatic) annotation (Line(points={{58,55},{30,55},{30,-95},{58,-95}}, color={255,127,0}));
   connect(temperature1.port,RV331. port_b) annotation (Line(points={{90,-20},{80,-20}}, color={0,127,255}));

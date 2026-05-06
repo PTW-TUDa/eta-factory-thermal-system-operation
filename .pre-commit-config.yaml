@@ -2,7 +2,7 @@ default_language_version:
   python: python3
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.13.3
+    rev: v0.15.6
     hooks:
       # Run the linter.
       - id: ruff-check
@@ -12,7 +12,7 @@ repos:
       - id: ruff-format
         exclude: ^(docs/|test/|examples/) # only check package_name
   - repo: https://github.com/codespell-project/codespell
-    rev: v2.3.0
+    rev: v2.4.2
     hooks:
     - id: codespell
       additional_dependencies:
@@ -36,7 +36,7 @@ repos:
       - id: check-yaml
         args: ["--unsafe"]
   - repo: https://github.com/python-poetry/poetry
-    rev: 2.2.1
+    rev: 2.3.2
     hooks:
       -   id: poetry-check
       -   id: poetry-lock

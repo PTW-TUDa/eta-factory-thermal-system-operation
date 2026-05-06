@@ -1,24 +1,24 @@
 {
     "name": "identified",
     "fmu_parameters": {
-        "CHP1System_P_el_nominal": 5397.732105404447,
-        "CHP1System_P_gas_nominal": 19304.30751827757,
-        "CHP1System_P_gas_calibration_factor": 1.1999999999989377,
-        "CHP1System_dp_nominal": 2613.5461339722947,
-        "CHP2System_P_el_nominal": 7210.537016183171,
-        "CHP2System_P_gas_nominal": 24174.36530122759,
-        "CHP2System_P_gas_calibration_factor": 1.1767809065819368,
-        "CHP2System_dp_nominal": 2500.083131074782,
-        "CondensingBoilerSystem_P_gas_nominal": 27864.89541476735,
-        "CondensingBoilerSystem_P_gas_calibration_factor": 0.9961587172431885,
-        "CondensingBoilerSystem_dp_nominal": 40714.899963725205,
-        "VSIStorageSystem_dp_nominal": 25202.94689969428
+        "CHP1System_P_el_nominal": 7799.999999586457,
+        "CHP1System_P_gas_nominal": 28634.182803671414,
+        "CHP1System_P_gas_calibration_factor": 1.1783553777622953,
+        "CHP1System_dp_nominal": 9999.999976214609,
+        "CHP2System_P_el_nominal": 7370.269065442391,
+        "CHP2System_P_gas_nominal": 22981.191410617666,
+        "CHP2System_P_gas_calibration_factor": 1.2899814266761926,
+        "CHP2System_dp_nominal": 5694.165664081583,
+        "CondensingBoilerSystem_P_gas_nominal": 20624.913098479916,
+        "CondensingBoilerSystem_P_gas_calibration_factor": 1.299999999999996,
+        "CondensingBoilerSystem_dp_nominal": 57389.53445473122,
+        "VSIStorageSystem_dp_nominal": 26735.630710700058
     },
     "identification_source": {
-        "fmu": "eta_hnht_only.fmu",
-        "scenario_csv": "eta_hnht_only_live_20250916\\experiment_1_000-01_episode_real2sim.csv",
-        "results_csv": "eta_hnht_only_live_20250916\\experiment_1_000-01_episode.csv",
-        "step_size": 30,
-        "episode_duration": 14400
+        "fmu": "eta_factory_thermal_system_operation\\eta_hnht_only\\environment\\eta_hnht_only.fmu",
+        "scenario_csv": "in-memory DataFrame",
+        "results_csv": "eta_factory_thermal_system_operation\\eta_hnht_only\\results\\automatic_mode_live_20260324_PI\\experiment_1_000-01_episode_identification.csv",
+        "step_size": 60,
+        "episode_duration": 172800
     }
 }

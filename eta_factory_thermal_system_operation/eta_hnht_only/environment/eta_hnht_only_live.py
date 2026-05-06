@@ -2,40 +2,42 @@ from __future__ import annotations
 
 import ast
 import logging
-from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-from eta_utility import timeseries
-from eta_utility.eta_x import ConfigOptRun
-from eta_utility.eta_x.envs import BaseEnvLive, StateConfig
-from eta_utility.type_hints import StepResult, TimeStep
-from hnht_utils.action_spaces import AutomaticActionSpace, DRLAgentActionSpace, RuleBasedActionSpace
+from eta_ctrl.config import ConfigRun
+from eta_ctrl.envs import LiveEnv, StateConfig
+from eta_ctrl.util.type_annotations import StepResult, TimeStep
 from hnht_utils.evaluation import EpisodeEvaluator
 from hnht_utils.render import MetricRender, Plotter
-from scipy.special import expit
+from hnht_utils.reward_calculation import RewardCalculator
 
-import eta_factory_thermal_system_operation.common.metrics as metrcis
+from eta_factory_thermal_system_operation.common import metrics
 from eta_factory_thermal_system_operation.common.data_processing import apply_threshold_to_column, replace_nan
-from eta_factory_thermal_system_operation.common.state_var_processing import get_state_vars
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
+    AutomaticActionMap,
+    BaseActionMap,
+    DRLAgentMultiDiscreteActionMap,
+    MPCActionMapLive,
+    RuleBasedActionMap,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.plot_bidding_log import (
+    maybe_render_mas_bidding_plots_after_episode,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
 
 SECONDS_PER_HOUR = 3600
 KG_PER_S_TO_CUBIC_METERS_PER_HOUR = 3.6
-ACTION_SPACE_CLASSES = {
-    "AutomaticActionSpace": AutomaticActionSpace,
-    "RuleBasedActionSpace": RuleBasedActionSpace,
-    "DRLAgentActionSpace": DRLAgentActionSpace,
-}
 
 
-class HeatingNetworkHighTemperatureLive(BaseEnvLive):
+class HeatingNetworkHighTemperatureLive(LiveEnv):
     """
     ETA-Factory Heating Network High Temperature (HNHT) environment class for live application from BaseEnvLive.
 
@@ -44,125 +46,145 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
     # set info
     version = "v0"
     description = "Heating Network High Temperature Live Environment"
-    config_name = "eta_hnht_only_live"
 
     def __init__(  # noqa: PLR0913
         self,
         env_id: int,
-        config_run: ConfigOptRun,
+        config_run: ConfigRun,
         seed: int | None = None,
         verbose: int = 2,
         callback: Callable | None = None,
         *,
-        sampling_time: float,
         episode_duration: TimeStep | str,
-        action_space_class: str,
-        statevar_scenario: str,
+        sampling_time: TimeStep,
+        action_space_map: str,
+        state_config: StateConfig,
+        config_name: str,
         scenario_time_begin: datetime | str,
-        scenario_time_end: datetime | str,
-        scenario_files: Sequence[Mapping[str, Any]],
-        rel_path_live_connect_config: Path | str,
-        live_connect_config_names: list[str],
-        bheatingmodeactivated: bool = True,
         vol_flow_corr_factor: float = 1.0,
+        consider_algorithm_permission: bool = False,
         reward_settings,
-        **extra_args: Any,
+        **kwargs: Any,
     ):
+        self._config_name = config_name  # live config name
         super().__init__(
             env_id=env_id,
             config_run=config_run,
             sampling_time=sampling_time,
             episode_duration=episode_duration,
-            scenario_time_begin=scenario_time_begin,
-            scenario_time_end=scenario_time_end,
-            rel_path_live_connect_config=rel_path_live_connect_config,
-            live_connect_config_names=live_connect_config_names,
+            state_config=state_config,
             seed=seed,
             verbose=verbose,
             callback=callback,
-            extra_args=extra_args,
+            **kwargs,
         )
 
         self.scenario_time_begin = scenario_time_begin
 
         # use as user input, because this datapoint is not available on building automation
-        self.bheatingmodeactivated = bheatingmodeactivated
         self.vol_flow_corr_factor = vol_flow_corr_factor
         self.reward_settings = reward_settings
+        self.consider_algorithm_permission = consider_algorithm_permission
 
-        self.config_path = Path(self.path_results) / f"{self.config_run.name}_info.json"
+        self.config_path = Path(self.series_results_path) / f"{self.config_run.name}_info.json"
 
-        state_var_tuple = get_state_vars(paths_to_csv=statevar_scenario)  # import StateVar from csv
-        self.state_config = StateConfig(*state_var_tuple)  # build final state_config
+        self.state_config = state_config
 
-        # import all scenario files
-        if scenario_files:
-            self.scenario_data = self.import_scenario(*scenario_files).ffill()
+        available_action_maps: dict[str, type[BaseActionMap]] = {
+            "AutomaticActionMap": AutomaticActionMap,
+            "RuleBasedActionMap": RuleBasedActionMap,
+            "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
+            "MPCActionMapLive": MPCActionMapLive,
+        }
 
-        try:
-            action_space_class_callable = ACTION_SPACE_CLASSES[action_space_class]
-        except KeyError as e:
-            raise ValueError(f"Invalid action_space_class: '{action_space_class}'") from e
+        if action_space_map in available_action_maps:
+            self.action_space_map = available_action_maps[action_space_map](
+                state_config_actions=self.state_config.actions
+            )
+            self.action_space = self.action_space_map.action_space
+        else:
+            raise ValueError(f"Action space class '{action_space_map}' is not in {available_action_maps}.")
 
-        self.action_space_instance = action_space_class_callable()
-        self.action_space = self.action_space_instance.action_space
-        self.observation_space = self.state_config.continuous_obs_space()  # get observation_space (always continuous)
+        self.reward_calculator = RewardCalculator(
+            sampling_time=self.sampling_time,
+            reward_settings=self.reward_settings,
+        )
 
-        live_connect_config_path_list = []  # create paths to json files
-        for element in live_connect_config_names:
-            live_connect_config_path_list.append(self.path_env / rel_path_live_connect_config / element)
+    @property
+    def config_name(self) -> str:
+        return self._config_name
 
-        self.live_connect_config_path_sequence: Sequence[Path] = live_connect_config_path_list
+    def _reset(
+        self,
+        *,
+        seed: int | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
 
-        # init live connector object
-        self._init_live_connector(files=self.live_connect_config_path_sequence)
-        self.progress_last_step = 0
+        info = super()._reset(seed=seed, options=options)
 
-    def step(self, action: np.ndarray) -> StepResult:
+        # define value for observations for first timestep
+        self.state["HNHT_CHP1System_CHP_runtime"] = np.array([0.0])
+        self.state["HNHT_CHP2System_CHP_runtime"] = np.array([0.0])
+        self.state["total_thermal_load"] = np.array([0.0])
+
+        return info
+
+    def _step(self) -> StepResult:
         """Perform one time step and return its results.
 
         :param action: Actions to perform in the environment.
         :return: The return value represents the state of the environment after the step was performed.
         """
         # generate state backup for rl reward calculation
-        self.state_backup = self.state.copy()
+        if not hasattr(self, "previous_state") or self.n_steps == 0:
+            self.previous_state = {}
 
-        self._actions_valid(action)
-        mapped_action = self.action_space_instance.map_action(action)
+        # Perform simulation step via parent class
+        _, terminated, truncated, info = super()._step()
 
-        observations, _reward, done, truncated, info = super().step(mapped_action)
+        # terminate if no algorithm permission and permission should be considered
+        if self.consider_algorithm_permission:
+            terminated = not self.state["Strategy_localState_bAlgorithmPermission_HNHT"]
 
-        self.state["terminate_step"] = not StateConfig.within_abort_conditions(self.state_config, self.state)
+        if terminated:
+            # Set state to previous state to allow reward calculation
+            self.state = self.previous_state.copy()
+            logger.info("Simulation step was not successful. Reset current state...")
 
-        # convert temperature limits from string to floats
-        self.convert_temp_limits_from_str_to_float()
-        self.calc_additional_state_variables()
+        self.state["terminate_step"] = terminated  # write terminated to state
+
+        # Calculate additional state information
+        self._convert_temp_limits_from_str_to_float()
+        self._calc_additional_state_variables()
+
+        # Calculate reward (uses self.previous_state for comparison)
         reward = self.calc_reward()
 
-        # check if episode is over or not
-        done = done if not self.state["terminate_step"] else True
+        # Store current state for reward calculation
+        self.previous_state = self.state.copy()
 
-        return observations, reward, done, truncated, info
+        return reward, terminated, truncated, info
 
-    def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> np.ndarray:
-        """Resets the state of the environment and returns an initial observation.
-
-        Returns: observation (object): the initial observation of the
-            space.
+    def step(self, action: np.ndarray) -> StepResult:
+        """
+        Overwriting the step() from BaseEnv to use custom action space.
         """
 
-        if self.n_steps > 0:
-            self.episode_df = pd.DataFrame(self.state_log)
+        # get mapped action
+        mapped_action = self.action_space_map.map_action(action)
+        observation, reward, terminated, truncated, info = super().step(action=mapped_action)
 
-            # Since in the first reset, not all values are available in the state_log we drop the first row
-            self.episode_df = self.episode_df.iloc[1:].reset_index(drop=True)
+        return observation, reward, terminated, truncated, info
 
-        if self.n_steps > 0:
-            self.render()
+    def _actions_valid(self, action: np.ndarray | dict) -> None:
+        """Overwrite base env method as it fails for custom action spaces.
 
-        return super().reset(seed=seed)
+        :param action: Actions taken by the agent.
+        """
+        pass
 
-    def calc_additional_state_variables(self):
+    def _calc_additional_state_variables(self):
         """
         This function calculates additional state variables, which are not available as sensor data in the real system.
 
@@ -170,48 +192,44 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
 
         self.state["time"] = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%d %H:%M:%S")
 
-        self.state["HNHT.CHP1System.P_el"] = -self.state["HNHT.CHP1System.P_el"]  # convert to negative values
-        self.state["HNHT.CHP2System.P_el"] = -self.state["HNHT.CHP2System.P_el"]  # convert to negative values
-
-        # Consumption is positive, production is negative
+        # Consumption is positive, production is negative; pump unit is already kW
         self.state["hnht_electricity_consumption"] = (
-            self.state["HNHT.CHP1System.P_el"] * 1000  # output is in kW
-            + self.state["HNHT.CHP1System.PU32x.P_el"]
-            + self.state["HNHT.CHP2System.P_el"] * 1000  # output is in kW
-            + self.state["HNHT.CHP2System.PU32x.P_el"]
-            + self.state["HNHT.VSIStorageSystem.PU305.P_el"]
-            + self.state["HNHT.VSIStorageSystem.PU306.P_el"]
-        ) / 1000  # unit kW
+            self.state["HNHT_CHP1System_P_el"]
+            + self.state["HNHT_CHP1System_PU32x_P_el"]
+            + self.state["HNHT_CHP2System_P_el"]
+            + self.state["HNHT_CHP2System_PU32x_P_el"]
+            + self.state["HNHT_VSIStorageSystem_PU305_P_el"]
+            + self.state["HNHT_VSIStorageSystem_PU306_P_el"]
+        )  # unit kW
 
         self.state["hnht_gas_consumption"] = (
-            self.state["HNHT.CHP1System.P_gas"]
-            + self.state["HNHT.CHP2System.P_gas"]
-            + self.state["HNHT.CondensingBoilerSystem.P_gas"]
+            self.state["HNHT_CHP1System_P_gas"]
+            + self.state["HNHT_CHP2System_P_gas"]
+            + self.state["HNHT_CondensingBoilerSystem_P_gas"]
         )  # unit kW
 
         # the target temperature in the HNHT is 55°C for building mode and 70 for production mode
         target_temperature = 70 if self.state["bProductionModeActivated"] else 55
-        self.state["absolute_temperature_error"] = metrcis.abs_temperature_error_heating_network(
-            temperature=self.state["HNHT.localState.fUpperTemperature"], target_temperature=target_temperature
+        self.state["absolute_temperature_error"] = metrics.abs_temperature_error_heating_network(
+            temperature=self.state["HNHT_localState_fUpperTemperature"], target_temperature=target_temperature
         )
 
-        self.state["eta_without_hnht_electric_power"] = (
-            self.state["eta_total_electric_power"] - self.state["hnht_electricity_consumption"]
+        self.state["total_thermal_load"] = (
+            self.state["HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate"]
+            + self.state["HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate"]
+            + self.state["HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate"]
         )
-
-        self.state["s_price_electricity_00h"] = 0.1  # dummy variable
-        self.state["bHeatingModeActivated"] = self.bheatingmodeactivated
 
         # calculate volume flow in m^3/h
-        self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"] = (
+        self.state["HNHT_HeatExchanger1System_WMZxxx_sensorState_fVolumeFlowRate"] = (
             (
-                self.state["HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"]
+                self.state["HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate"]
                 * 1000
                 / (
                     4183
                     * (
-                        self.state["HNHT.localState.fUpperTemperature"]
-                        - self.state["HNHT_HNLT.HeatExchanger1System.PU315.localState.fTemperatureExternal"]
+                        self.state["HNHT_localState_fUpperTemperature"]
+                        - self.state["HNHT_HNLT_HeatExchanger1System_PU315_localState_fTemperatureExternal"]
                     )
                 )
             )
@@ -219,204 +237,136 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
             * self.vol_flow_corr_factor
         )
 
-        self.state["HNHT.BufferStorage.WMZx01.sensorState.fVolumeFlowRate"] = (
-            self.state["HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate"]
-            + self.state["HNHT.CHP2System.WMZ32x.sensorState.fVolumeFlowRate"]
-            + self.state["HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate"]
-            + self.state["HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate"]  # producer pump
-            - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
-            - self.state["HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate"]
-            - self.state["HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"]
-            - self.state["HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"]
-            - self.state["HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate"]  # consumer pump
+        # calulcate chp runtime
+        self._update_runtime(
+            "HNHT_CHP1System_CHP_bStatusOn",
+            "HNHT_CHP1System_CHP_runtime",
         )
 
-        # set algorithm permission here, because datapoint is not available in real system
-        self.state["Strategy.hnhtControl.bAlgorithmPermission"] = 1
-        if (
-            self.state["HNHT.localState.fMidTemperature"]
-            > self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"]
-        ) or (
-            self.state["HNHT.localState.fMidTemperature"]
-            < self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"]
-        ):
-            self.state["Strategy.hnhtControl.bAlgorithmPermission"] = 0
+        self._update_runtime(
+            "HNHT_CHP2System_CHP_bStatusOn",
+            "HNHT_CHP2System_CHP_runtime",
+        )
 
-    def convert_temp_limits_from_str_to_float(self):
-        if isinstance(self.state["Strategy.localState.aTemperatureLimits_HNHT"], str):
-            hnht_temperature_limits = ast.literal_eval(self.state["Strategy.localState.aTemperatureLimits_HNHT"])
-            (
-                self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"],
-                self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"],
-            ) = hnht_temperature_limits
+    def _update_runtime(self, status_key: str, runtime_key: str) -> None:
+        """Update runtime since last start (in hours)."""
+
+        previous_runtime = self.previous_state.get(runtime_key, np.array([0.0]))
+
+        if self.state[status_key][0]:
+            self.state[runtime_key] = previous_runtime + self.sampling_time / SECONDS_PER_HOUR
         else:
+            self.state[runtime_key] = np.array([0.0])
+
+    def _convert_temp_limits_from_str_to_float(self):
+        if isinstance(self.state["Strategy_localState_aTemperatureLimits_HNHT"].item(), str):
+            hnht_temperature_limits = ast.literal_eval(self.state["Strategy_localState_aTemperatureLimits_HNHT"].item())
+
+            self.state["Strategy_localState_aTemperatureLimits_HNHT_lower"] = np.array(
+                float(hnht_temperature_limits[0])
+            )
+            self.state["Strategy_localState_aTemperatureLimits_HNHT_upper"] = np.array(
+                float(hnht_temperature_limits[1])
+            )
+        else:
+            # this might be the case in connection issues
             logger.warning("Temperature limits can not be converted from string to float. Using backup state.")
-            self.state["Strategy.localState.aTemperatureLimits_HNHT_lower"] = self.state_backup[
-                "Strategy.localState.aTemperatureLimits_HNHT_lower"
+            self.state["Strategy_localState_aTemperatureLimits_HNHT_lower"] = self.previous_state[
+                "Strategy_localState_aTemperatureLimits_HNHT_lower"
             ]
-            self.state["Strategy.localState.aTemperatureLimits_HNHT_upper"] = self.state_backup[
-                "Strategy.localState.aTemperatureLimits_HNHT_upper"
+            self.state["Strategy_localState_aTemperatureLimits_HNHT_upper"] = self.previous_state[
+                "Strategy_localState_aTemperatureLimits_HNHT_upper"
             ]
 
-    def calc_reward(self):
+    def calc_reward(self) -> float:
         """
-        Calculates the step reward for reinforcement learning agents. Needs to be called from step()
-        method after state update.
+        Delegates reward calculation to RewardCalculator. Call from step() after state update.
 
-        All costs are calculated in € (positive values), the return is multiplied by -1 since the agent
-        optimized for max. reward.
-
-        :return: Normalized or non-normalized reward
-        :rtype: Real
+        Parameters:
+            return: reward (float)
         """
 
-        gas_price = 0.08  # [€/kWh]
-
-        # switching costs helper function
-        def switch_cost(u_old, u_new, penalty):
-            if (u_old <= 0 and u_new > 0) or (u_old > 0 and u_new <= 0):  # if u_old != u_new :
-                return penalty  # else 0.1*penalty*abs(u_new - u_old)
-            return 0
-
-        # energy costs
-        if self.state["eta_without_hnht_electric_power"] + self.state["hnht_electricity_consumption"] > 0:
-            self.state["electric_costs"] = (
-                self.state["s_price_electricity_00h"]
-                * self.state["hnht_electricity_consumption"]
-                * self.sampling_time
-                / SECONDS_PER_HOUR
-            )
-        else:
-            self.state["electric_costs"] = (
-                self.state["s_price_electricity_00h"]
-                * self.state["eta_without_hnht_electric_power"]
-                * self.sampling_time
-                / SECONDS_PER_HOUR
-            )
-
-        self.state["gas_costs"] = gas_price * self.state["hnht_gas_consumption"] * self.sampling_time / SECONDS_PER_HOUR
-
-        self.state["maintenance_costs"] = (
-            self.reward_settings["chp1_maintenance_costs"]
-            * self.state["HNHT.CHP1System.CHP.bStatusOn"]
-            * self.sampling_time
-            / SECONDS_PER_HOUR
-        ) + (
-            self.reward_settings["chp2_maintenance_costs"]
-            * self.state["HNHT.CHP2System.CHP.bStatusOn"]
-            * self.sampling_time
-            / SECONDS_PER_HOUR
-        )  # maintenance costs are in euro per hour
-
-        # temperature costs
-        self.state["temperature_costs"] = -(
-            self.reward_settings["temperature_costs"] * self.state["absolute_temperature_error"]
-        )
-        # costs are positive, since absolute temperature error is negative
-
-        # switch costs
-        self.state["switching_costs"] = (
-            switch_cost(
-                self.state_backup["HNHT.CHP1System.CHP.bStatusOn"],
-                self.state["HNHT.CHP1System.CHP.bStatusOn"],
-                self.reward_settings["chp1_switching_costs"],
-            )
-            + switch_cost(
-                self.state_backup["HNHT.CHP2System.CHP.bStatusOn"],
-                self.state["HNHT.CHP2System.CHP.bStatusOn"],
-                self.reward_settings["chp2_switching_costs"],
-            )
-            + switch_cost(
-                self.state_backup["HNHT.CondensingBoilerSystem.controlState.bStatusOn"],
-                self.state["HNHT.CondensingBoilerSystem.controlState.bStatusOn"],
-                self.reward_settings["CondensingBoiler_switching_costs"],
-            )
-            + switch_cost(
-                self.state_backup["HNHT.VSIStorageSystem.controlState.bStatusOn"],
-                self.state["HNHT.VSIStorageSystem.controlState.bStatusOn"],
-                self.reward_settings["vsi_storage_switching_costs"]
-                + switch_cost(
-                    self.state_backup["HNHT.VSIStorageSystem.localState.bLoading"],
-                    self.state["HNHT.VSIStorageSystem.localState.bLoading"],
-                    self.reward_settings["vsi_storage_switching_costs"],
-                ),
-            )
+        return self.reward_calculator.calc_reward(
+            state=self.state,
+            previous_state=self.previous_state,
+            n_steps=self.n_steps,
         )
 
-        # other costs
-        self.state["termination_costs"] = (
-            self.reward_settings["termination_costs"]
-            if not self.state["Strategy.hnhtControl.bAlgorithmPermission"]
-            else 0
-        )
+    def render(self):
+        # create episode dataframe
+        self.episode_df = pd.DataFrame(self.state_log)
 
-        # total reward
-        self.state["reward_total"] = (
-            self.state["electric_costs"]
-            + self.state["gas_costs"]
-            + self.state["maintenance_costs"]
-            + self.state["temperature_costs"]
-            + self.state["switching_costs"]
-            + self.state["termination_costs"]
-        )
+        # Flatten numpy arrays to scalars so that pandas methods work correctly
+        self.episode_df = self.episode_df.map(lambda v: v.item() if isinstance(v, np.ndarray) and v.size == 1 else v)
 
-        return -self.state["reward_total"]
+        # Apply standard cleanup: time is not set in first row of state_log as it results from reset() and additional
+        # state vars are not included
+        self.episode_df["time"] = pd.to_datetime(self.episode_df["time"])
+        self.episode_df.loc[0, "time"] = self.episode_df.loc[1, "time"] - timedelta(seconds=self.sampling_time)
+        self.episode_df = self.episode_df.bfill().infer_objects(copy=False)
+        self.episode_df["time"] = self.episode_df["time"].dt.strftime("%Y-%m-%d %H:%M:%S")  # render expects strings
 
-    def import_scenario(self, *scenario_paths: Mapping[str, Any], prefix_renamed: bool = True) -> pd.DataFrame:
-        paths = []
-        prefix = []
-        int_methods = []
-        scale_factors = []
-        rename_cols = {}
-        infer_datetime_from = []
-        time_conversion_str = []
-
-        for path in scenario_paths:
-            paths.append(self.path_scenarios / path["path"])
-            prefix.append(path.get("prefix", None))
-            int_methods.append(path.get("interpolation_method", None))
-            scale_factors.append(path.get("scale_factors", None))
-            rename_cols.update(path.get("rename_cols", {}))
-            infer_datetime_from.append(path.get("infer_datetime_cols", "string"))
-            time_conversion_str.append(path.get("time_conversion_str", "%Y-%m-%d %H:%M"))
-
-        return timeseries.scenario_from_csv(
-            paths=paths,
-            resample_time=self.sampling_time,
-            start_time=self.scenario_time_begin,
-            end_time=self.scenario_time_end,
-            random=False,
-            interpolation_method=int_methods,
-            scaling_factors=scale_factors,
-            rename_cols=rename_cols,
-            prefix_renamed=prefix_renamed,
-            infer_datetime_from=infer_datetime_from,
-            time_conversion_str=time_conversion_str,
-        )
-
-    def render(self, name_suffix=""):
         file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
 
-        file_name_episode_df = Path(f"{file_name_prefix}_episode{name_suffix}.csv")
-        file_name_episode_df_raw = Path(f"{file_name_prefix}_episode{name_suffix}_raw.csv")
-        file_name_episode_df_real2sim = Path(f"{file_name_prefix}_episode{name_suffix}_real2sim.csv")
+        # define file names
+        self.file_name_episode_df = Path(f"{file_name_prefix}_episode.csv")
+        self.file_name_episode_df_raw = Path(f"{file_name_prefix}_episode_raw.csv")
+        self.file_name_episode_df_real2sim = Path(f"{file_name_prefix}_episode_real2sim.csv")
 
+        self.metric_file_name = Path(f"{file_name_prefix}_episode_evaluation.json")
+        self.metric_render_file_name = Path(f"{file_name_prefix}_episode_evaluation.pdf")
+        self.plot_file_name = Path(f"{file_name_prefix}_episode.png")
+
+        self._clean_and_save_df()
+        self._save_real2sim_df()
+        self._evaluate_episode()
+
+        metric_render = MetricRender(path_results=self.series_results_path)
+        metric_render.render_hnht_only_evaluation_metrics(
+            save_name=self.metric_render_file_name, episode_evaluation_dict=self.episode_evaluation_dict
+        )
+
+        plotter = Plotter(
+            path_results=self.series_results_path,
+            episode_df=self.episode_df,
+            sampling_time=self.sampling_time,
+            episode_duration=self.episode_duration,
+            episode_datetime_begin=self.scenario_time_begin,
+        )
+        plotter.render_hnht_only_live_episode(save_name=self.plot_file_name)
+        maybe_render_mas_bidding_plots_after_episode(
+            series_results_path=self.series_results_path,
+            config_run=self.config_run,
+            file_name_prefix=file_name_prefix,
+        )
+
+    def _evaluate_episode(self):
+        epsidoe_evaluater = EpisodeEvaluator(
+            path_results=self.series_results_path,
+            episode_df=self.episode_df,
+            sampling_time=self.sampling_time,
+            episode_duration=self.episode_duration,
+        )
+        self.episode_evaluation_dict = epsidoe_evaluater.evaluate_hnht_only_episode(save_name=self.metric_file_name)
+
+    def _clean_and_save_df(self):
+        # save raw df without any cleaning
         self.episode_df.to_csv(
-            path_or_buf=Path(self.path_results) / file_name_episode_df_raw,
+            path_or_buf=Path(self.series_results_path) / self.file_name_episode_df_raw,
             sep=";",
             decimal=",",
         )
 
         # filter heat counter values
         heat_flow_names_to_filer = [
-            "HNHT.CHP1System.WMZ32x.sensorState.fHeatFlowRate",
-            "HNHT.CHP2System.WMZ32x.sensorState.fHeatFlowRate",
-            "HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate",
-            "HNHT.VSIStorageSystem.localState.fHeatFlowRate",
-            "HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatFlowRate",
-            "HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate",
-            "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate",
-            "HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate",
+            "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate",
+            "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate",
+            "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate",
+            "HNHT_VSIStorageSystem_localState_fHeatFlowRate",
+            "HNHT_VSIStorageSystem_WMZ305_sensorState_fHeatFlowRate",
+            "HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate",
+            "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate",
+            "HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate",
         ]
 
         self.episode_df = apply_threshold_to_column(
@@ -426,8 +376,8 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
 
         # apply threshold since sensor cannot measure negative volume flows and gives faulty values during startup
         volume_flow_names_to_filter = [
-            "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate",
-            "HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate",
+            "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fVolumeFlowRate",
+            "HNHT_StaticHeatingSystem_WMZ350_sensorState_fVolumeFlowRate",
         ]
         self.episode_df = apply_threshold_to_column(
             self.episode_df, volume_flow_names_to_filter, lower_threshold=0, upper_threshold=10
@@ -435,120 +385,102 @@ class HeatingNetworkHighTemperatureLive(BaseEnvLive):
         self.episode_df = replace_nan(self.episode_df, volume_flow_names_to_filter)
 
         self.episode_df.to_csv(
-            path_or_buf=Path(self.path_results) / file_name_episode_df,
+            path_or_buf=Path(self.series_results_path) / self.file_name_episode_df,
             sep=";",
             decimal=",",
         )
 
+    def _save_real2sim_df(self):
         # save extra episode df for real2sim simulation
         episode_df_real2sim = pd.DataFrame()
         episode_df_real2sim = pd.DataFrame(
             {
                 "static_heating_thermal_load": -self.episode_df[
-                    "HNHT.StaticHeatingSystem.WMZ350.sensorState.fHeatFlowRate"
+                    "HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate"
                 ],
                 "central_machine_heating_thermal_load": -self.episode_df[
-                    "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fHeatFlowRate"
+                    "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate"
                 ],
                 "hex1_thermal_load": -self.episode_df[
-                    "HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate"
+                    "HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate"
                 ],
                 "central_machine_heating_volume_flow": self.episode_df[
-                    "HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate"
+                    "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fVolumeFlowRate"
                 ],
                 "static_heating_volume_flow": self.episode_df[
-                    "HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate"
+                    "HNHT_StaticHeatingSystem_WMZ350_sensorState_fVolumeFlowRate"
                 ],
                 "hex1_volume_flow_hnht": self.episode_df[
-                    "HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate"
+                    "HNHT_HeatExchanger1System_WMZxxx_sensorState_fVolumeFlowRate"
                 ],
                 "bproductionmodeactivated": self.episode_df["bProductionModeActivated"].astype(float),
                 "bheatingmodeactivated": self.episode_df["bHeatingModeActivated"].astype(float),
                 "t_amb": self.episode_df["T_ambient"],
-                "electricity_price_sin": self.episode_df["s_price_electricity_00h"],
+                "electricity_price_sin": self.episode_df["price_electricity_00h"],
                 "eta_without_hnht_electric_power": self.episode_df["eta_without_hnht_electric_power"],
-                "buffer_storage_upper_temperature": self.episode_df["HNHT.localState.fUpperTemperature"],
-                "buffer_storage_mid_temperature": self.episode_df["HNHT.localState.fMidTemperature"],
-                "buffer_storage_lower_temperature": self.episode_df["HNHT.localState.fLowerTemperature"],
+                "buffer_storage_upper_temperature": self.episode_df["HNHT_localState_fUpperTemperature"],
+                "buffer_storage_mid_temperature": self.episode_df["HNHT_localState_fMidTemperature"],
+                "buffer_storage_lower_temperature": self.episode_df["HNHT_localState_fLowerTemperature"],
                 "vsi_storage_upper_temperature": self.episode_df[
-                    "HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature"
+                    "HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"
                 ],
                 "vsi_storage_mid_temperature": self.episode_df[
-                    "HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature"
+                    "HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature"
                 ],
                 "vsi_storage_lower_temperature": self.episode_df[
-                    "HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature"
+                    "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"
                 ],
                 "time": self.episode_df["time"],
+                "electricity_price_euro_per_kWh": self.episode_df["price_electricity_00h"],
+                "feed_in_tariff_euro_per_kWh": self.episode_df["feed_in_tariff"],
+                "chp_remuneration_self_consumption_euro_per_kWh": self.episode_df["chp_remuneration_self_consumption"],
+                "electricity_CO2_intensity_gCO2_per_kWh": self.episode_df["electricity_CO2_intensity_gCO2_per_kWh"],
+                "gas_CO2_intensity_gCO2_per_kWh": self.episode_df["gas_CO2_intensity_gCO2_per_kWh"],
+                "gas_price_euro_per_kWh": self.episode_df["price_gas_00h"],
             }
         )
 
         episode_df_real2sim = episode_df_real2sim.set_index("time")  # optional, only if not already set
 
         episode_df_real2sim.to_csv(
-            path_or_buf=Path(self.path_results) / file_name_episode_df_real2sim,
+            path_or_buf=Path(self.series_results_path) / self.file_name_episode_df_real2sim,
             sep=";",
             decimal=",",
             index=True,
         )
 
-        # define file names
-        metric_file_name = Path(f"{file_name_prefix}_episode_evaluation{name_suffix}.json")
-        metric_render_file_name = Path(f"{file_name_prefix}_episode{name_suffix}_evaluation.pdf")
-        plot_file_name = Path(f"{file_name_prefix}_episode{name_suffix}.png")
+    def action_masks(self) -> np.ndarray:
+        """
+        Mask for MultiDiscrete([3, 3, 3, 3]) = [CHP1, CHP2, Boiler, VSI]
 
-        epsidoe_evaluater = EpisodeEvaluator(
-            path_results=self.path_results,
-            episode_df=self.episode_df,
-            sampling_time=self.sampling_time,
-            episode_duration=self.episode_duration,
-        )
-        episode_evaluation_dict = epsidoe_evaluater.evaluate_hnht_only_episode(save_name=metric_file_name)
+        Flattened mask layout:
+            [chp1_0, chp1_1, chp1_2,
+            chp2_0, chp2_1, chp2_2,
+            boiler_0, boiler_1, boiler_2,
+            vsi_0, vsi_1, vsi_2]
 
-        metric_render = MetricRender(path_results=self.path_results)
-        metric_render.render_hnht_only_evaluation_metrics(
-            save_name=metric_render_file_name, episode_evaluation_dict=episode_evaluation_dict
-        )
+        True = valid, False = invalid
+        """
+        assert isinstance(self.action_space_map, DRLAgentMultiDiscreteActionMap)
 
-        plotter = Plotter(
-            path_results=self.path_results,
-            episode_df=self.episode_df,
-            sampling_time=self.sampling_time,
-            episode_duration=self.episode_duration,
-            episode_datetime_begin=self.scenario_time_begin,
-        )
-        plotter.render_hnht_only_live_episode(save_name=plot_file_name)
+        mask = np.ones(12, dtype=bool)
 
+        min_runtime_h = 3.0
 
-def reward_boundary(state, state_min, state_max, reward, penalty, smoothed=True, k=1):
-    """
-    reward function for boundaries enabling hard reward/penalties or smoothed by sigmoid function
-    Parameters
-    -----
-        state : (float)
-            the state value to be checked
-        min : (float) or None
-        max : (float) or None
-        reward : (float)
-            reward given if within min/max boundary
-        penalty : (float)
-            penalty given if outside of min/max boundary
-        smoothed : (bool)
-            should reward be smoothed by use if sigmoid function ?
-        k : (float)
-            modify width of sigmoid smoothing 1/(1+exp(-k*x)) - higher is steeper
-    """
-    # catch cases when min/max are not defined
-    if state_min is None:
-        state_min = -1e10
-    if state_max is None:
-        state_max = 1e10
+        # Current on/off state
+        chp1_on = bool(self.state["HNHT_CHP1System_CHP_bStatusOn"][0])
+        chp2_on = bool(self.state["HNHT_CHP2System_CHP_bStatusOn"][0])
 
-    if smoothed:
-        return (
-            reward
-            - (reward + penalty) * (expit(k * (state - state_max)) + expit(k * (state_min - state)))
-            - k * max(state - state_max, 0)
-            - k * max(state_min - state, 0)
-        )
-    return reward if (state > state_min and state < state_max) else -penalty
+        # Current runtime in hours
+        chp1_runtime = float(self.state["HNHT_CHP1System_CHP_runtime"])
+        chp2_runtime = float(self.state["HNHT_CHP2System_CHP_runtime"])
+
+        # Branch 0: CHP1 -> actions [0, 1, 2]
+        if chp1_on and chp1_runtime < min_runtime_h:
+            mask[0] = False  # off is invalid action
+
+        # Branch 1: CHP2 -> actions [0, 1, 2]
+        if chp2_on and chp2_runtime < min_runtime_h:
+            mask[3] = False  # off is invalid action
+
+        return mask
