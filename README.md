@@ -20,16 +20,23 @@ If you want to perform experiments or development work, you have to install Poet
 ### Install required packages
 
 To install the project along with its development dependencies, navigate to the project folder and execute the following command:
-
+   ```bash
    poetry sync
+   ```
 
 Followed by
-
+   ```bash
    poetry run pre-commit install
+   ```
 
 After this you are ready to perform the first commits to the repository.
 
 Pre-commit ensures that the repository accepts your commit, automatically fixes some code styling problems and provides some hints for better coding.
+
+If you want to develop the MPC-module you additionally need to install gurobi on your device and add it to poetry via
+   ```bash
+   poetry add gurobipy
+   ```
 
 ### Recommended Extensions
 

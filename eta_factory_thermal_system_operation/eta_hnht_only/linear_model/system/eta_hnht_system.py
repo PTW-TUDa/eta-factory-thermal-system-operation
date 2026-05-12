@@ -43,8 +43,8 @@ class ETASystem(BaseSystem):
         self.time_array = generate_variable_time_array(
             start_time=time_start,
             prediction_duration=prediction_duration,
-            time_delta_hours=[2, 6],
-            time_delta_minutesteps=[5, 15, 30],
+            time_delta_hours=[1, 5],
+            time_delta_minutesteps=[3, 15, 30],
         )
         time_in_seconds = [int((time_t - self.time_array[0]).total_seconds()) for time_t in self.time_array]
         self.ts_data = self.ts_data.loc[time_in_seconds]
