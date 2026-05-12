@@ -23,8 +23,8 @@ def main() -> None:
 
     # build experiment
     root_path = pathlib.Path(__file__).parent
-    # config_experiment_mpc = {"settings": {"episode_duration": SECONDS_PER_DAY * 3}}
-    CONFIG_EXPERIMENT_PLAY = {
+    CONFIG_EXPERIMENT_LIVE  = {"settings": {"episode_duration": SECONDS_PER_DAY * 3}}
+    CONFIG_EXPERIMENT_SIM = {
         "settings": {
             "scenario_time_begin": "2025-09-26 00:00",
             "scenario_time_end": "2025-12-01 00:00",
@@ -45,15 +45,17 @@ def main() -> None:
             "vsi_storage_lower_init_range": [45, 55],
         },
     }
+    CONFIG_OVERWRITE = CONFIG_EXPERIMENT_LIVE if is_live_experiment else CONFIG_EXPERIMENT_SIM
+
     experiment_1 = EtaCtrl(
         root_path=root_path,
         config_name=config_name_mpc,
-        config_overwrite=CONFIG_EXPERIMENT_PLAY,
+        config_overwrite=CONFIG_OVERWRITE,
         config_relpath="config/",
     )
 
     # run experiment
-    experiment_1.play(series_name="MPCMode", run_name="MPC_Test")
+    experiment_1.play(series_name="MPCMode_live", run_name="MPC_live_2_3d")
 
 
 if __name__ == "__main__":
