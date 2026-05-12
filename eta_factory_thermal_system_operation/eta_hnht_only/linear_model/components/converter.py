@@ -165,7 +165,7 @@ class CombinedHeatPower(BaseComponent):
         return sum(
             (
                 model.price_gas[t] * self.vars["Q_th"][t] / self.params["efficiency_th"]
-                - (model.price_el[t] + 0.04/3600) * self.vars["P_el"][t]
+                - (model.price_el[t] + 0.04 / 3600) * self.vars["P_el"][t]
             )
             * (model.t.next(t) - t)
             for t in model.t
