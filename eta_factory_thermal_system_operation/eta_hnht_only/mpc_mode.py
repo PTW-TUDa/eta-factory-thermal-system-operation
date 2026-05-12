@@ -31,8 +31,8 @@ def main() -> None:
             "use_random_time_slice": False,
             "n_environments": 1,
             "n_episodes_play": 1,
-            "episode_duration": SECONDS_PER_DAY * 14,  # 30 days
-            "sampling_time": 60 * 3,  # 3 min
+            "episode_duration": SECONDS_PER_DAY * 14,  # 14 days
+            "sampling_time": 60 * 5,  # 5 minutes
             "plot_interval": 1,
         },
         "environment_specific": {
