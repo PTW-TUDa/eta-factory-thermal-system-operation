@@ -25,7 +25,7 @@
         "solver_name": "gurobi_direct",
         "MIPGap": 0.01,
         "action_index": 1,
-        "TimeLimit": 60,
+        "TimeLimit": 30,
         "prediction_horizon": 86400
     },
     "environment_specific": {
@@ -53,7 +53,7 @@
         },
         "scenario_files":
             [{
-                "path": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
+                "path": "ETAFactory_HNHT_ScenarioData.csv",
                 "interpolation_method": "ffill",
                 "time_conversion_str": "%Y-%m-%d %H:%M",
                 "scale_factors": {}

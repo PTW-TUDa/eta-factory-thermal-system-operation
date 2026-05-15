@@ -25,21 +25,26 @@ If you want to perform experiments or development work, install Poetry first. Se
 
 ### Install Required Packages
 
-To install the project along with its development dependencies, navigate to the project folder and run:
+To install the project along with its development dependencies, navigate to the project folder and execute the following command:
+   ```bash
+   poetry sync
+   ```
 
-```shell
-poetry sync
-```
-
-Then install the pre-commit hooks:
-
-```shell
-poetry run pre-commit install
-```
+Followed by
+   ```bash
+   poetry run pre-commit install
+   ```
 
 Pre-commit runs the configured checks before commits, fixes some code style issues automatically, and reports problems that need manual attention.
 
-### Recommended Editor
+### Gurobi
+
+If you want to develop the MPC-module you additionally need to install gurobi on your device and add it to poetry via
+   ```bash
+   poetry add gurobipy
+   ```
+
+### Recommended Extensions
 
 We recommend using VS Code for development. The repository already contains `.vscode/extensions.json`, which recommends the Ruff extension for code style and the Edit CSV extension for state-variable configuration files.
 

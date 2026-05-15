@@ -36,7 +36,7 @@ class HNHTonlyModel(PyomoModel):
                 "Q_th_intercept": 5.227,
                 "Q_th_slope": 6.85,
                 "P_el_max": 6,
-                "switch_cost": 0.3,
+                "switch_cost": 0.4,
                 "min_runtime_seconds": 10800,
             }
         )
@@ -47,7 +47,7 @@ class HNHTonlyModel(PyomoModel):
                 "Q_th_intercept": 5.207,
                 "Q_th_slope": 10.579,
                 "P_el_max": 8.5,
-                "switch_cost": 0.3,
+                "switch_cost": 0.4,
                 "min_runtime_seconds": 10800,
             }
         )

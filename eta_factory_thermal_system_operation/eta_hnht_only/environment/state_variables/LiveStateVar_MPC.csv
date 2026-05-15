@@ -93,7 +93,6 @@ price_electricity_00h;;True;;;;True;electricity_price_euro_per_kWh;;;;-1000;1000
 feed_in_tariff;;True;;;;True;feed_in_tariff_euro_per_kWh;;;;;;;
 chp_remuneration_self_consumption;;;;;;True;chp_remuneration_self_consumption_euro_per_kWh;;;;;;;
 price_gas_00h;;;;;;True;gas_price_euro_per_kWh;;;;;;;
-CO2_intensity_gCO2_per_kWh;;;;;;True;CO2_intensity_gCO2_per_kWh;;;;;;;
 T_HNHT_obs;;True;glt_hnht_only.HNHT.localState.fLowerTemperature;;True;;;;;;;;;
 T_VSI_obs;;True;glt_hnht_only.HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature;;True;;;;;;;;;
 control_chp1;True;;;;;;;;;0;1;;;
@@ -106,3 +105,5 @@ consumption;;True;;;;True;consumption;;;;;;;100
 price_el;;True;;;;True;price_el;;;;;;;100
 price_gas;;True;;;;True;price_gas;;;;;;;100
 target_temp;;True;;;;True;target_temp;;;;;;;100
+electricity_CO2_intensity_gCO2_per_kWh;;;;;;True;electricity_CO2_intensity_gCO2_per_kWh;;;;;;;
+gas_CO2_intensity_gCO2_per_kWh;;;;;;True;gas_CO2_intensity_gCO2_per_kWh;;;;;;;

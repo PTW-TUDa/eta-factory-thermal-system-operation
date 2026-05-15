@@ -43,8 +43,8 @@ class ETASystem(BaseSystem):
         self.time_array = generate_variable_time_array(
             start_time=time_start,
             prediction_duration=prediction_duration,
-            time_delta_hours=[2, 6],
-            time_delta_minutesteps=[5, 15, 30],
+            time_delta_hours=[1, 5],
+            time_delta_minutesteps=[3, 15, 30],
         )
         time_in_seconds = [int((time_t - self.time_array[0]).total_seconds()) for time_t in self.time_array]
         self.ts_data = self.ts_data.loc[time_in_seconds]
@@ -180,13 +180,20 @@ class ETASystem(BaseSystem):
         m.temp_dev = Var(m.t, within=NonNegativeReals)
 
         def temp_dev_pos_rule(m, t):
+            # don't go under target temperature
             return m.temp_dev[t] >= m.target_temp[t] - m.T_HNHT[t]
 
         def temp_dev_neg_rule(m, t):
-            return m.temp_dev[t] >= -(m.target_temp[t] - m.T_HNHT[t])
+            # don't exceed 70 degrees --> mean of all levels 68°
+            return m.temp_dev[t] >= -(68 - m.T_HNHT[t])
+
+        def temp_bigger_zero_rule(m, t):
+            # temp deviation can't be negative
+            return m.temp_dev[t] >= 0
 
         m.temp_dev_pos = Constraint(m.t, rule=temp_dev_pos_rule)
         m.temp_dev_neg = Constraint(m.t, rule=temp_dev_neg_rule)
+        m.temp_bigger_zero = Constraint(m.t, rule=temp_bigger_zero_rule)
         m.cost_temperature = Expression(rule=self.cost_temperature_deviation)
 
         # objective function of the optimization
