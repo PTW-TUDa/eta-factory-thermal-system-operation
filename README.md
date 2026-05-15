@@ -46,7 +46,6 @@ If you want to develop the MPC-module you additionally need to install gurobi on
 
 ### Recommended Extensions
 
-We recommend the VS Code extensions *Ruff* to adhere to the code style and *Edit CSV* to specify a state variable configuration.
 We recommend using VS Code for development. The repository already contains `.vscode/extensions.json`, which recommends the Ruff extension for code style and the Edit CSV extension for state-variable configuration files.
 
 ## Getting Started
