@@ -124,7 +124,7 @@ references:
   - authors:
       - family-names: Borst
         given-names: Fabian
-    title: "Transaktive Betriebsführung vernetzter Wärme- und Kältesysteme an Produktionsstandorten"
+    title: "Transactive control of linked heating and cooling systems at production Sites"
     type: generic
     thesis-type: "PhD thesis"
     year: 2025
@@ -132,7 +132,7 @@ references:
   - authors:
       - family-names: Ranzau
         given-names: Heiko
-    title: "Anwendung von Deep Reinforcement Learning zur Betriebsoptimierung industrieller Energieversorgungssysteme"
+    title: "Application of Deep Reinforcement Learning for the Operational Optimization of Industrial Energy Supply Systems"
     type: generic
     thesis-type: "PhD thesis"
     year: 2025

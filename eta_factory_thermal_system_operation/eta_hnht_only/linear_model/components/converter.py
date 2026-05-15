@@ -161,10 +161,11 @@ class CombinedHeatPower(BaseComponent):
         Output:
         cost_operation: The cost of the combined heat and power plant component.
         """
+        # add (4ct/kWh / 3600s/h) KWK subsidies
         return sum(
             (
                 model.price_gas[t] * self.vars["Q_th"][t] / self.params["efficiency_th"]
-                - model.price_el[t] * self.vars["P_el"][t]
+                - (model.price_el[t] + 0.04 / 3600) * self.vars["P_el"][t]
             )
             * (model.t.next(t) - t)
             for t in model.t

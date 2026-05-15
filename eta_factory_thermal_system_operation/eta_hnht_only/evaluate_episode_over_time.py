@@ -1,4 +1,5 @@
 import json
+import logging
 from copy import deepcopy
 from pathlib import Path
 
@@ -8,6 +9,9 @@ import pandas as pd
 from eta_ctrl.core import EtaCtrl
 from hnht_utils.evaluation import EpisodeEvaluator
 from matplotlib.backends.backend_pdf import PdfPages
+
+logging.basicConfig(format="%(message)s", level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 SECONDS_PER_HOUR = 60 * 60
 SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
@@ -77,6 +81,19 @@ def _steps_to_evaluate(n_steps: int, every_n_steps: int) -> list[int]:
     if not steps or steps[-1] != n_steps:
         steps.append(n_steps)
     return steps
+
+
+def _initial_state_rows_at_interval(
+    episode_df: pd.DataFrame,
+    *,
+    every_n_steps: int,
+) -> pd.DataFrame:
+    if every_n_steps <= 0:
+        raise ValueError("every_n_steps must be greater than 0.")
+    if episode_df.empty:
+        return episode_df
+
+    return episode_df.iloc[::every_n_steps].copy()
 
 
 def _split_metric_name_and_unit(metric: str) -> tuple[str, str]:
@@ -297,10 +314,10 @@ def plot_metrics_over_time(  # noqa: PLR0912, PLR0915
     return output_pdf
 
 
-def perform_experiment_with_sampled_initial_temperatures(
+def perform_experiment_with_initial_temperatures_from_csv(
     episode_df_path: Path,
     *,
-    n_episodes: int = 100,
+    every_n_steps: int = 1,
     series_name: str = "automatic_mode_over_time",
     run_name_prefix: str = "experiment",
     start_index: int = 1,
@@ -308,41 +325,57 @@ def perform_experiment_with_sampled_initial_temperatures(
     config_name: str = "eta_hnht_only_rulebased",
     config_relpath: str = "config/",
     config_template: dict | None = None,
-    random_state: int | None = None,
 ) -> list[str]:
     """
-    Run one EtaCtrl episode per randomly sampled timestep from an episode CSV.
+    Run one EtaCtrl episode per timestep from an episode CSV at a fixed interval.
 
-    The six storage temperatures are read from the sampled row and written as exact
+    The six storage temperatures are read from the selected row and written as exact
     init ranges, e.g. [temperature, temperature].
     """
-    if n_episodes <= 0:
-        raise ValueError("n_episodes must be greater than 0.")
-
     episode_df_path = Path(episode_df_path)
     root_path = Path(root_path) if root_path is not None else Path(__file__).parent
 
+    config_base = deepcopy(CONFIG_EXPERIMENT_PLAY if config_template is None else config_template)
+    sampling_time = float(config_base["settings"]["sampling_time"])
     episode_df = pd.read_csv(episode_df_path, sep=";", decimal=",", index_col=0)
     missing_cols = sorted(set(INITIAL_TEMPERATURE_COLUMNS_TO_CONFIG) - set(episode_df.columns))
     if missing_cols:
         raise ValueError(f"Missing required temperature columns in {episode_df_path}: {missing_cols}.")
 
     temperature_cols = list(INITIAL_TEMPERATURE_COLUMNS_TO_CONFIG)
-    valid_initial_states = episode_df.dropna(subset=temperature_cols)
-    if len(valid_initial_states) < n_episodes:
-        raise ValueError(
-            f"Only {len(valid_initial_states)} valid timesteps available in {episode_df_path}, "
-            f"but {n_episodes} episodes were requested."
-        )
+    interval_initial_states = _initial_state_rows_at_interval(
+        episode_df,
+        every_n_steps=every_n_steps,
+    )
+    valid_initial_states = interval_initial_states.dropna(subset=temperature_cols)
+    skipped_initial_states = len(interval_initial_states) - len(valid_initial_states)
+    if valid_initial_states.empty:
+        raise ValueError(f"No valid initial states found in {episode_df_path} every {every_n_steps} steps.")
 
-    sampled_initial_states = valid_initial_states.sample(n=n_episodes, replace=False, random_state=random_state)
+    first_run_name = f"{run_name_prefix}_{start_index}"
+    last_run_name = f"{run_name_prefix}_{start_index + len(valid_initial_states) - 1}"
+    logger.info(
+        "Selected %d initial states from %s every %d steps (%g minutes).",
+        len(valid_initial_states),
+        episode_df_path,
+        every_n_steps,
+        every_n_steps * sampling_time / 60,
+    )
+    if skipped_initial_states:
+        logger.info("Skipped %d selected rows with missing initial temperatures.", skipped_initial_states)
+    logger.info(
+        "Starting %d associated runs: %s to %s.",
+        len(valid_initial_states),
+        first_run_name,
+        last_run_name,
+    )
 
     run_names = []
-    for offset, (_, initial_state) in enumerate(sampled_initial_states.iterrows()):
+    for offset, (_, initial_state) in enumerate(valid_initial_states.iterrows()):
         run_index = start_index + offset
         run_name = f"{run_name_prefix}_{run_index}"
 
-        config_overwrite = deepcopy(CONFIG_EXPERIMENT_PLAY if config_template is None else config_template)
+        config_overwrite = deepcopy(config_base)
         config_overwrite["settings"]["n_episodes_play"] = 1
         config_overwrite["settings"]["use_random_time_slice"] = False
 
@@ -363,9 +396,7 @@ def perform_experiment_with_sampled_initial_temperatures(
 
 
 if __name__ == "__main__":
-    base_dir = Path(
-        "eta_factory_thermal_system_operation/eta_hnht_only/results/automatic_mode_over_time_sampled_init_temps"
-    )
+    base_dir = Path("eta_factory_thermal_system_operation/eta_hnht_only/results/real_rulebased_monitoring")
     metrics_to_plot = {
         "energy_efficiency.overall_energy_efficiency[%]": (65, 75),
         "costs.costs_of_thermal_energy[Euro/kWh]": (0.05, 0.15),
@@ -374,18 +405,21 @@ if __name__ == "__main__":
         "CO2_emissions.CO2_of_thermal_energy[kg CO2/kWh]": (0.1, 1),
     }
 
-    perform_experiment_with_sampled_initial_temperatures(
+    perform_experiment_with_initial_temperatures_from_csv(
         episode_df_path=base_dir / "experiment_1_000-01_episode.csv",
-        n_episodes=100,
-        series_name="automatic_mode_over_time_sampled_init_temps",
+        every_n_steps=5,
+        series_name="automatic_mode_over_time_init_temp_every_5_realworld_steps",
         run_name_prefix="experiment",
         start_index=1,
-        random_state=123,
+    )
+
+    base_dir = Path(
+        "eta_factory_thermal_system_operation/eta_hnht_only/results/automatic_mode_over_time_init_temp_every_5_realworld_steps"
     )
 
     metrics_csv_path = calculate_metrics_over_time(
         results_dir=base_dir,
-        every_n_steps=10,
+        every_n_steps=100,
     )
     metrics_csv_path = base_dir / "episode_metrics_over_time.csv"
     plot_metrics_over_time(
