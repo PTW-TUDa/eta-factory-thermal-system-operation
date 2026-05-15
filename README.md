@@ -37,7 +37,7 @@ Followed by
 
 Pre-commit runs the configured checks before commits, fixes some code style issues automatically, and reports problems that need manual attention.
 
-### Recommended Editor
+### Gurobi
 
 If you want to develop the MPC-module you additionally need to install gurobi on your device and add it to poetry via
    ```bash
