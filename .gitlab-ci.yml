@@ -1,5 +1,9 @@
+include:
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
 stages:
   - setup
+  - test
   - check
   - deploy
 
@@ -78,6 +82,9 @@ poetry:
   script:
     - poetry --version
     - poetry check
+
+secret_detection:
+  before_script: []
 
 # build the sources
 build:
