@@ -2,6 +2,33 @@
 
 The HNHT use case develops and benchmarks operational control strategies for the High Temperature Heating Network (HNHT) of the ETA Research Factory. We provide both, simulation and real-world environment.
 
+## Experiment Layout
+
+Executable experiment definitions are grouped by controller family. Each family owns the entry points, ETA Ctrl JSON configurations, and state-variable interfaces required to run it:
+
+```text
+eta_hnht_only/
+├── experiments/
+│   ├── automatic/
+│   │   ├── evaluate.py
+│   │   ├── live.py
+│   │   ├── real2sim.py
+│   │   ├── config.json
+│   │   ├── config_live.json
+│   │   ├── state_variables.csv
+│   │   └── state_variables_live.csv
+│   ├── ...
+│   └── fmu_parameter_identification/
+│       ├── identify.py
+│       └── state_variables.csv
+└── evaluation/
+    ├── evaluate_episode.py
+    ├── evaluate_episode_over_time.py
+    └── plot_bidding_log.py
+```
+
+Scripts named `live.py` can connect to the real ETA Factory automation system. They must only be run when real-system access and the required safety conditions are confirmed.
+
 
 
 ## System Overview
@@ -117,7 +144,7 @@ The simulation environment is used for controller development, training, and rep
 
 The real-world environment uses the same internal HNHT state representation and maps it to building automation variables via OPC UA. This keeps the simulation and real-world interfaces aligned for sim-to-real transfer.
 
-The available state-variable configurations are defined as CSV files in `environment/state_variables/`. The `StateVar_*.csv` files describe simulation interfaces, while the `LiveStateVar_*.csv` files describe the corresponding real-world interfaces.
+State-variable configurations are stored beside their experiment entry points under `experiments/`. The former `environment/state_variables/` directory is no longer used.
 
 ### Data Conventions
 
@@ -128,9 +155,11 @@ The available state-variable configurations are defined as CSV files in `environ
 
 ## Code Structure
 
-- `environment/`: simulation and live HNHT environments, state-variable sets, and FMU parameters.
+- `experiments/`: controller experiments, their configs, and their state-variable interfaces.
+- `evaluation/`: shared episode evaluation and plotting tools.
+- `environment/`: simulation and live HNHT environments and FMU parameters.
 - `hnht_utils/evaluation.py`: KPI calculation for completed episodes.
-- `controller/`: rule-based, MPC, MAS, and supporting controllers.
+- `controller/`: rule-based, MPC, MBC, and supporting controllers.
 - `linear_model/`: linear HNHT model used by MPC.
-- `multi_agent_system/`: market-based control components.
+- `market_based_system/`: market-based control components.
 - `data/`: system metadata and scenario data utilities.

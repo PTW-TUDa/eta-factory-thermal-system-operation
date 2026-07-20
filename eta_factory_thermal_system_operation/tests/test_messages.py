@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.base.messages import (
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.messages import (
     balancing_energy_msg,
     order_msg,
     trade_msg,

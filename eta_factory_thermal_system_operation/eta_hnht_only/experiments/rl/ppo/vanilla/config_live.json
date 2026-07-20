@@ -1,0 +1,73 @@
+{
+    "setup": {
+        "environment_import": "eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_live.HeatingNetworkHighTemperatureLive",
+        "agent_package": "stable_baselines3.ppo",
+        "agent_class": "PPO",
+        "vectorizer_package": "stable_baselines3.common.vec_env",
+        "vectorizer_class": "SubprocVecEnv",
+        "policy_package": "stable_baselines3.ppo",
+        "policy_class": "MultiInputPolicy",
+        "tensorboard_log": true,
+        "monitor_wrapper": true,
+        "norm_wrapper_obs": true,
+        "norm_wrapper_reward": true
+    },
+    "paths": {
+        "scenarios_relpath": "data/",
+        "results_relpath": "results/",
+        "state_file_relpath": "experiments/rl/ppo/vanilla/state_variables_live.csv"
+    },
+    "settings": {
+        "sampling_time": 180,
+        "save_model_every_x_episodes": 1,
+        "episode_duration": 300,
+        "n_episodes_learn": 1000,
+        "n_episodes_play": 1,
+        "scenario_time_begin": "2025-02-19 15:38",
+        "scenario_time_end": "2025-02-19 15:40",
+        "n_environments": 1,
+        "plot_interval": 1,
+        "verbose": 2,
+        "seed": 123
+    },
+    "environment_specific": {
+        "action_space_map":"DRLAgentMultiDiscreteActionMap",
+        "config_name" : "live_config/glt_hnht_only_actions",
+        "vol_flow_corr_factor":1.453,
+        "reward_settings":{
+            "chp1_switching_costs": 0.4,
+            "chp2_switching_costs": 0.4,
+            "chp1_runtime_violation_costs":25,
+            "chp2_runtime_violation_costs":25,
+            "CondensingBoiler_switching_costs":0.1,
+            "vsi_storage_switching_costs":0.1,
+            "chp1_maintenance_costs": 0.41,
+            "chp2_maintenance_costs": 0.41,
+            "termination_costs": 200,
+            "temperature_costs":0.004
+        },
+        "scenario_files":
+            [{
+                "path": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
+                "interpolation_method": "ffill",
+                "time_conversion_str": "%Y-%m-%d %H:%M:%S",
+                "scale_factors": {}
+            }]
+    },
+    "agent_specific": {
+        "gamma": 0.99,
+        "n_steps": 256,
+        "ent_coef": 0.01,
+        "learning_rate": 0.00020,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "gae_lambda": 0.95,
+        "batch_size": 256,
+        "n_epochs": 4,
+        "clip_range": 0.2,
+        "verbose": 1,
+        "policy_kwargs": {
+            "net_arch": [500, 400, 300]
+        }
+    }
+}

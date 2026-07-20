@@ -16,11 +16,13 @@ Key areas:
 
 - `common/`: shared helpers, metrics, and state-variable processing.
 - `drl_utils/`: reinforcement-learning helpers, action masks, rewards, trajectories, and W&B helpers.
-- `eta_hnht_only/`: HNHT experiments, controllers, environments, data utilities, evaluation, and config.
-- `eta_hnht_only/environment/`: simulation/live environments, FMU assets, OPC UA mappings, and state-variable CSVs.
-- `eta_hnht_only/controller/`: rule-based, MPC, DRL, and market-based controllers.
+- `eta_hnht_only/`: HNHT experiments, controllers, environments, data utilities, and evaluation tools.
+- `eta_hnht_only/experiments/`: experiment families with entry points, ETA Ctrl configs, and experiment-specific state-variable CSVs; RL algorithms are nested under `experiments/rl/`.
+- `eta_hnht_only/evaluation/`: shared episode evaluation and result-plotting scripts.
+- `eta_hnht_only/environment/`: simulation/live environments, FMU assets, and OPC UA mappings.
+- `eta_hnht_only/controller/`: rule-based, MPC, DRL, and market-based controllers (MBC).
 - `eta_hnht_only/linear_model/`: linear HNHT model for MPC.
-- `eta_hnht_only/multi_agent_system/`: market-based control components.
+- `eta_hnht_only/market_based_system/`: market-based control components.
 - `parameter_identification/`: reusable FMU parameter-identification workflow.
 - `simulation/`: Modelica package and Dymola setup files.
 - `tests/`: pytest tests, mainly for market-based control and helpers.
@@ -35,7 +37,7 @@ Do not commit `PLAN.local.md`.
 
 This repository can interact with the real ETA Factory building automation system. Do not run live experiments unless the user explicitly asks and confirms that real-system access and safety conditions are available.
 
-Treat these as live-system-sensitive: scripts or configs with `live` in the name, OPC UA mappings in `eta_hnht_only/environment/live_config/`, and `LiveStateVar_*.csv` files in `eta_hnht_only/environment/state_variables/`.
+Treat these as live-system-sensitive: scripts or configs with `live` in the name, OPC UA mappings in `eta_hnht_only/environment/live_config/`, and live state-variable CSVs (normally named `state_variables_live.csv` inside an experiment folder).
 
 When editing live-related files, make the smallest possible change, explain why it is needed, and check variable names, action mappings, units, permissions, fallback behavior, and safety limits. Prefer simulation or tests for validation; never use the real system as a debugging target.
 
@@ -68,7 +70,7 @@ poetry sync
 poetry run pre-commit install
 ```
 
-Recommended checks before handoff, when practical:
+Recommended checks before handoff, when performing major or risky changes:
 
 ```bash
 poetry run pre-commit run --all-files
@@ -91,9 +93,9 @@ Rule-based and automatic-mode scripts are baselines. Do not change baseline beha
 
 ## Interfaces, units, and configs
 
-State-variable CSVs define the interface between controllers, simulation, and live environments. `StateVar_*.csv` files are for simulation; `LiveStateVar_*.csv` files are for real-world interfaces. Preserve columns, names, units, sign conventions, and matching environment/action-map code.
+State-variable CSVs define the interface between controllers, simulation, and live environments. They are stored with their experiment family and normally use `state_variables.csv` for simulation and `state_variables_live.csv` for real-world interfaces. Preserve columns, names, units, sign conventions, and matching environment/action-map code.
 
-JSON configuration files are experiment definitions. Keep them valid JSON and avoid unrelated formatting churn.
+JSON configuration files stored with each experiment family are experiment definitions. Keep them valid JSON and avoid unrelated formatting churn.
 
 Respect existing physical conventions: powers are generally kW, energies kWh, electrical consumption positive, generation can be negative net power, costs positive for expenses and negative for remuneration, temperatures in degrees Celsius unless specified otherwise, and sampling time/scenario resolution handled explicitly. Make unit conversions visible in code.
 

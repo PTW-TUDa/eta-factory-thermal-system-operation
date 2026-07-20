@@ -1,0 +1,82 @@
+{
+    "setup": {
+        "environment_import": "eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_sim.HeatingNetworkHighTemperature",
+        "agent_package": "stable_baselines3.ppo",
+        "agent_class": "PPO",
+        "vectorizer_package": "stable_baselines3.common.vec_env",
+        "vectorizer_class": "SubprocVecEnv",
+        "policy_package": "stable_baselines3.ppo",
+        "policy_class": "MultiInputPolicy",
+        "tensorboard_log": true,
+        "monitor_wrapper": true,
+        "norm_wrapper_obs": true,
+        "norm_wrapper_reward": true
+    },
+    "paths": {
+        "scenarios_relpath": "data/",
+        "results_relpath": "results/",
+        "state_file_relpath": "experiments/rl/ppo/vanilla/state_variables.csv"
+    },
+    "settings": {
+        "sampling_time": 180,
+        "save_model_every_x_episodes": 1000,
+        "episode_duration": 604800,
+        "n_episodes_learn": 10000,
+        "n_episodes_play": 1,
+        "n_environments": 16,
+        "scenario_time_begin": "2024-08-10 01:00",
+        "scenario_time_end": "2025-12-08 00:00",
+        "use_random_time_slice" : true,
+        "plot_interval": 100,
+        "verbose": 2,
+        "seed": 123
+    },
+    "environment_specific": {
+        "action_space_map":"DRLAgentMultiDiscreteActionMap",
+        "fmu_parameters_path" : "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_identified.json",
+        "buffer_storage_upper_init_range": [60,70],
+        "buffer_storage_mid_init_range": [55,60],
+        "buffer_storage_lower_init_range": [45,55],
+        "vsi_storage_upper_init_range": [60,70],
+        "vsi_storage_mid_init_range": [55,60],
+        "vsi_storage_lower_init_range": [45,55],
+        "consider_algorithm_permission":true,
+        "record_trajectory":false,
+        "evaluate_rollouts":true,
+        "reward_settings":{
+            "chp1_switching_costs": 0.4,
+            "chp2_switching_costs": 0.4,
+            "chp1_runtime_violation_costs":25,
+            "chp2_runtime_violation_costs":25,
+            "CondensingBoiler_switching_costs":0.1,
+            "vsi_storage_switching_costs":0.1,
+            "chp1_maintenance_costs": 0.41,
+            "chp2_maintenance_costs": 0.41,
+            "termination_costs": 200,
+            "temperature_costs":0.004
+        },
+        "scenario_files":
+            [{
+                "path": "ETAFactory_HNHT_ScenarioData.csv",
+                "interpolation_method": "ffill",
+                "time_conversion_str": "%Y-%m-%d %H:%M:%S",
+                "scale_factors": {}
+            }]
+    },
+    "agent_specific": {
+        "gamma": 0.99,
+        "n_steps": 256,
+        "ent_coef": 0.01,
+        "learning_rate": 0.00020,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "gae_lambda": 0.95,
+        "batch_size": 256,
+        "n_epochs": 4,
+        "clip_range": 0.2,
+        "verbose": 1,
+        "policy_kwargs": {
+            "net_arch": [500, 400, 300]
+        }
+    }
+}

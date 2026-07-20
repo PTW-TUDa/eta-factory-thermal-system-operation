@@ -1,0 +1,312 @@
+from __future__ import annotations
+
+import csv
+import json
+import logging
+import os
+import pathlib
+from typing import TYPE_CHECKING
+
+import numpy as np
+from eta_ctrl.agents.rule_based import RuleBased
+
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import ConsumerAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.converter import ConverterAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.market import MarketAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.storage import StorageAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.system_operator import (
+    SystemOperatorAgent,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.trader import TraderAgent
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    from stable_baselines3.common.base_class import BasePolicy
+    from stable_baselines3.common.vec_env import VecEnv
+
+AGENT_CLASSES: dict[str, type] = {
+    "market": MarketAgent,
+    "converter": ConverterAgent,
+    "storage": StorageAgent,
+    "consumer": ConsumerAgent,
+    "system_operator": SystemOperatorAgent,
+}
+logger = logging.getLogger(__name__)
+
+# Not loaded from agents JSON (keys are absent in shipped configs); change here if needed.
+PROJECTION_HIGH_THRESHOLD_C = 70.0
+PROJECTION_LOW_SETPOINT_C = 59.0
+FEED_TEMPERATURE_HNHT_DEFAULT_C = 65.0
+
+
+class MBCController(RuleBased):
+    """ETA-ctrl-native transactive MBC controller with JSON-driven agent architecture."""
+
+    def __init__(self, policy: type[BasePolicy], env: VecEnv, verbose: int = 1, **kwargs: Any):
+        super().__init__(policy=policy, env=env, verbose=verbose, **kwargs)
+        self.action_names = self.env.envs[0].state_config.actions
+        self.observation_names = self.env.envs[0].state_config.observations
+
+        configured_agents_path = os.environ.get("MBC_AGENTS_CONFIG_PATH")
+        if configured_agents_path:
+            agents_config_path = pathlib.Path(configured_agents_path)
+        else:
+            agents_config_path = pathlib.Path(__file__).parent / "eta_hnht_only_mbc_agents.json"
+        self._validate_expected_config_mode(os.environ.get("MBC_EXPECT_MODE"), agents_config_path)
+        with agents_config_path.open() as f:
+            self.config = json.load(f)
+        logger.info("Loaded MBC agents config: %s", agents_config_path.resolve())
+        if "scenario_data_dir" not in self.config["environment_specific"]:
+            self.config["environment_specific"]["scenario_data_dir"] = str(agents_config_path.resolve().parents[3])
+
+        _env = self.config["environment_specific"]
+        if "mbc_observation_mode" not in _env:
+            _env["mbc_observation_mode"] = (
+                "live" if os.environ.get("MBC_EXPECT_MODE", "").strip().lower() == "live" else "sim"
+            )
+
+        self.products = dict(
+            zip(
+                self.config["environment_specific"]["products"][0],
+                self.config["environment_specific"]["products"][1],
+                strict=False,
+            )
+        )
+        self.sampling_time = int(self.config["environment_specific"]["sampling_time"])
+        self.projection_high_threshold = PROJECTION_HIGH_THRESHOLD_C
+        self.projection_low_setpoint = PROJECTION_LOW_SETPOINT_C
+        self.direct_setpoint_mode = False
+        self.continuous_feed_setpoint_mode = False
+        self.feed_temperature_hnht = FEED_TEMPERATURE_HNHT_DEFAULT_C
+        self.min_product = min(self.products.keys())
+        self.num_trading_steps = int(max(self.products.keys()) / self.min_product)
+        self.num_control_steps = int(self.min_product / self.sampling_time)
+        self.trading_step = 0
+        self.control_step = 0
+        self.time = 0
+
+        self.markets: dict[str, MarketAgent] = {}
+        self.traders: dict[str, TraderAgent] = {}
+        for agent in self.config["agents"]:
+            name = agent["name"]
+            agent_type = agent["type"]
+            cfg = agent["config"]
+            cls = AGENT_CLASSES.get(agent_type)
+            if cls is None:
+                raise ValueError(f"Unknown agent type: {agent_type}")
+            obj = cls(name, agent_type, cfg, self.config["environment_specific"])
+            if agent_type == "market":
+                self.markets[name] = obj
+            else:
+                self.traders[name] = obj
+            obj.setup_agent()
+
+        self.bidding_history: list[dict[str, object]] = []
+        self._bidding_log_path = os.environ.get("MBC_BIDDING_LOG_PATH")
+        self._bidding_log_file = None
+        self._bidding_log_writer = None
+
+    @staticmethod
+    def _validate_expected_config_mode(expected_mode: str | None, agents_config_path: pathlib.Path) -> None:
+        if not expected_mode:
+            return
+
+        mode = expected_mode.strip().lower()
+        filename = agents_config_path.name.lower()
+
+        if mode == "live" and "_live" not in filename:
+            raise ValueError(
+                f"Expected LIVE MBC agents config, got {agents_config_path.name!r}. "
+                "Set MBC_AGENTS_CONFIG_PATH to a *_live.json config or start via experiments.mbc.live."
+            )
+        if mode == "sim" and "_live" in filename:
+            raise ValueError(
+                f"Expected SIM MBC agents config, got {agents_config_path.name!r}. "
+                "Set MBC_AGENTS_CONFIG_PATH to a simulation config or start via experiments.mbc.evaluate."
+            )
+
+    def control_rules(self, observation: np.ndarray | dict[str, object]) -> np.ndarray:  # noqa: PLR0912
+        obs = self._observation_to_dict(observation)
+        local_time = float(self.time)
+        scenario_time = self._resolve_scenario_time(obs, local_time)
+        # Align forecast queries with the scenario timeline (important for random time slices).
+        obs["time"] = scenario_time
+        obs["scenario_time"] = scenario_time
+        action = dict.fromkeys(self.action_names, 0.0)
+
+        for trader in self.traders.values():
+            trader.get_state(obs, self.control_step)
+
+        if self.control_step == 0:
+            tradable = (
+                self.products
+                if self.trading_step == 0
+                else {p: lead for p, lead in self.products.items() if self.trading_step % (p / self.min_product) == 0}
+            )
+            for product in sorted(tradable.keys(), reverse=True):
+                for lead_time in sorted(tradable[product], reverse=True):
+                    for trader in self.traders.values():
+                        for msg in trader.trade({"product_type": product, "lead_time": lead_time}):
+                            self.markets[msg["reciever_id"]].process_msg(msg)
+                    for market in self.markets.values():
+                        for msg in market.clear({"product_type": product, "lead_time": lead_time}, self.time):
+                            self.traders[msg["reciever_id"]].process_msg(msg)
+                        if market.trading_table_longtime:
+                            entry = market.trading_table_longtime[-1].copy()
+                            self.bidding_history.append(entry)
+                            self._write_bidding_log_row(entry)
+            for trader in self.traders.values():
+                if trader.return_agent_type() == "system_operator":
+                    for msg in trader.return_balancing_energy_price():
+                        self.traders[msg["reciever_id"]].process_msg(msg)
+            self.trading_step = (self.trading_step + 1) % self.num_trading_steps
+
+        for trader in self.traders.values():
+            trader_action = trader.set_actions()
+            for key, value in trader_action.items():
+                if key in action:
+                    action[key] = value
+
+        if self.continuous_feed_setpoint_mode:
+            for key in (
+                "HNHT_CHP1System_setSetPoint_fSetPointAlgorithm",
+                "HNHT_CHP2System_setSetPoint_fSetPointAlgorithm",
+                "HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm",
+            ):
+                if key in action:
+                    action[key] = self.feed_temperature_hnht
+
+        self.control_step = (self.control_step + 1) % self.num_control_steps
+        self.time += self.sampling_time
+        if self.direct_setpoint_mode:
+            return self._to_direct_action_vector(action)
+        return self._to_mbc_action_vector(action)
+
+    def _write_bidding_log_row(self, entry: dict[str, object]) -> None:
+        if not self._bidding_log_path:
+            return
+        if self._bidding_log_file is None:
+            path = pathlib.Path(self._bidding_log_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self._bidding_log_file = path.open("w", newline="", encoding="utf-8")
+            self._bidding_log_writer = csv.writer(self._bidding_log_file)
+            trader_names = sorted(self.traders.keys())
+            header = [
+                "time",
+                "product_type",
+                "lead_time",
+                "total_buy_qty",
+                "total_sell_qty",
+                "n_buy_orders",
+                "n_sell_orders",
+                "clearing_price",
+                "total_cleared_qty",
+                "max_buy_price",
+                "min_sell_price",
+            ]
+            for n in trader_names:
+                header.extend([f"cleared_sell_{n}", f"cleared_buy_{n}", f"buy_bid_{n}", f"sell_bid_{n}"])
+            self._bidding_log_writer.writerow(header)
+        trader_names = sorted(self.traders.keys())
+        row = [
+            entry.get("time", ""),
+            entry.get("product_type", ""),
+            entry.get("lead_time", ""),
+            entry.get("total_buy_qty", 0),
+            entry.get("total_sell_qty", 0),
+            entry.get("n_buy_orders", 0),
+            entry.get("n_sell_orders", 0),
+            entry.get("clearing_price") if entry.get("clearing_price") is not None else "",
+            entry.get("total_cleared_qty", 0),
+            entry.get("max_buy_price") if entry.get("max_buy_price") is not None else "",
+            entry.get("min_sell_price") if entry.get("min_sell_price") is not None else "",
+        ]
+        cleared_seller = entry.get("cleared_by_seller") or {}
+        cleared_buyer = entry.get("cleared_by_buyer") or {}
+        buy_bid = entry.get("buy_by_sender") or {}
+        sell_bid = entry.get("sell_by_sender") or {}
+        for n in trader_names:
+            row.append(cleared_seller.get(n, 0))
+            row.append(cleared_buyer.get(n, 0))
+            row.append(buy_bid.get(n, 0))
+            row.append(sell_bid.get(n, 0))
+        self._bidding_log_writer.writerow(row)
+        self._bidding_log_file.flush()
+
+    def _observation_to_dict(self, observation: np.ndarray | dict[str, object]) -> dict[str, float]:
+        obs_dict: dict[str, float] = {}
+        if isinstance(observation, dict):
+            for key, val in observation.items():
+                if isinstance(val, np.ndarray):
+                    obs_dict[key] = float(np.asarray(val).reshape(-1)[0]) if val.size else 0.0
+                else:
+                    obs_dict[key] = float(val)
+            return obs_dict
+        for key, val in zip(self.observation_names, observation, strict=False):
+            if isinstance(val, np.ndarray):
+                obs_dict[key] = float(np.asarray(val).reshape(-1)[0]) if val.size else 0.0
+            else:
+                obs_dict[key] = float(val)
+        return obs_dict
+
+    @staticmethod
+    def _resolve_scenario_time(observation: dict[str, float], fallback_time: float) -> float:
+        scenario_time = observation.get("scenario_time", fallback_time)
+        if np.isnan(scenario_time):
+            return fallback_time
+        return float(scenario_time)
+
+    def _to_mbc_action_vector(self, action: dict[str, float]) -> np.ndarray:
+        chp1_on = action.get("HNHT_CHP1System_control_bSetStatusOnAlgorithm", 0) > 0.5
+        chp2_on = action.get("HNHT_CHP2System_control_bSetStatusOnAlgorithm", 0) > 0.5
+        boiler_on = action.get("HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm", 0) > 0.5
+        chp1_sp = action.get("HNHT_CHP1System_setSetPoint_fSetPointAlgorithm", 0)
+        chp2_sp = action.get("HNHT_CHP2System_setSetPoint_fSetPointAlgorithm", 0)
+        boiler_sp = action.get("HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm", 0)
+        vsi_on = action.get("HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm", 0) > 0.5
+        vsi_loading = action.get("HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm", 0) > 0.5
+        chp1 = 0 if not chp1_on else (2 if chp1_sp >= self.projection_high_threshold else 1)
+        chp2 = 0 if not chp2_on else (2 if chp2_sp >= self.projection_high_threshold else 1)
+        boiler = 0 if not boiler_on else (2 if boiler_sp >= self.projection_high_threshold else 1)
+        vsi = 1 if not vsi_on else (2 if vsi_loading else 0)
+        return np.asarray([chp1, chp2, boiler, vsi], dtype=np.int64)
+
+    def _to_direct_action_vector(self, action: dict[str, float]) -> np.ndarray:
+        direct_action = {
+            "HNHT_CHP1System_control_bSetStatusOnAlgorithm": int(
+                action.get("HNHT_CHP1System_control_bSetStatusOnAlgorithm", 0.0) > 0.5
+            ),
+            "HNHT_CHP2System_control_bSetStatusOnAlgorithm": int(
+                action.get("HNHT_CHP2System_control_bSetStatusOnAlgorithm", 0.0) > 0.5
+            ),
+            "HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm": int(
+                action.get("HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm", 0.0) > 0.5
+            ),
+            "HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm": int(
+                action.get("HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm", 0.0) > 0.5
+            ),
+            "HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm": int(
+                action.get("HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm", 0.0) > 0.5
+            ),
+            "HNHT_CHP1System_setSetPoint_fSetPointAlgorithm": int(
+                np.clip(
+                    action.get("HNHT_CHP1System_setSetPoint_fSetPointAlgorithm", self.projection_low_setpoint), 0, 100
+                )
+            ),
+            "HNHT_CHP2System_setSetPoint_fSetPointAlgorithm": int(
+                np.clip(
+                    action.get("HNHT_CHP2System_setSetPoint_fSetPointAlgorithm", self.projection_low_setpoint), 0, 100
+                )
+            ),
+            "HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm": int(
+                np.clip(
+                    action.get(
+                        "HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm", self.projection_low_setpoint
+                    ),
+                    0,
+                    100,
+                )
+            ),
+        }
+        return np.asarray([direct_action[name] for name in self.action_names], dtype=np.int64)

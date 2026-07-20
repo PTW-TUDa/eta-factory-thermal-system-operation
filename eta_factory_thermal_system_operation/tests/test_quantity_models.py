@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.models.quantity_models import (
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.quantity_models import (
     demand_prescribed,
     heating_utility,
     storage,

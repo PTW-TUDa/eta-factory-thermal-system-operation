@@ -1,0 +1,288 @@
+{
+    "environment_specific": {
+        "mbc_observation_mode": "sim",
+        "products": [[900, 3600], [[0], [0, 3600, 7200]]],
+        "sampling_time": 180,
+        "positive_market_limit": 0.3,
+        "negative_market_limit": -0.3,
+        "is_power_controlled": true,
+        "cost_electricity_csv": "ETAFactory_HNHT_ScenarioData.csv",
+        "cost_fuel_csv": "ETAFactory_HNHT_ScenarioData.csv",
+        "electricity_price_signal": "electricity_price_euro_per_kWh",
+        "fuel_price_signal": "gas_price_euro_per_kWh",
+        "feed_in_tariff_signal": "feed_in_tariff_euro_per_kWh"
+    },
+    "agents": [
+        {
+            "name": "HNHT",
+            "type": "market",
+            "config": {
+                "base_config": {
+                    "connections_markets": [],
+                    "connections_traders": [],
+                    "env_inputs": {},
+                    "env_outputs": {}
+                },
+                "pricing_config": {
+                    "model_type": "double_auction_uniform_pricing",
+                    "model_parameters": {}
+                }
+            }
+        },
+        {
+            "name": "BufferStorage_HNHT",
+            "type": "system_operator",
+            "config": {
+                "base_config": {
+                    "connections_markets": ["HNHT"],
+                    "connections_traders": [
+                        "StaticHeatingSystem",
+                        "CHP1System",
+                        "CHP2System",
+                        "CondensingBoilerSystem",
+                        "CentralMachineHeatingSystem",
+                        "VSIStorageSystem",
+                        "HeatExchanger1System"
+                    ],
+                    "env_inputs": {
+                        "fUpperTemperature": "HNHT_localState_fUpperTemperature",
+                        "fLowerTemperature": "HNHT_localState_fLowerTemperature",
+                        "bProductionModeActivated": "bProductionModeActivated"
+                    },
+                    "env_outputs": {}
+                },
+                "model_config": {
+                    "capacity_model": "thermal_network",
+                    "pricing_model": "thermal_network_pricing",
+                    "model_parameters": {
+                        "soc_range": [0, 1],
+                        "buy_product_allocation": [[1], [0.0, 0.0, 0.0]],
+                        "sell_product_allocation": [[1], [0.0, 0.0, 0.0]],
+                        "min_acceptance_ratio": 0,
+                        "target_temperature": 65.0,
+                        "target_temperature_heating": 56.0,
+                        "target_temperature_production": 66.0,
+                        "temperature_limits": [60.0, 70.0],
+                        "heat_capacity": 4180
+                    }
+                }
+            }
+        },
+        {
+            "name": "VSIStorageSystem",
+            "type": "storage",
+            "config": {
+                "base_config": {
+                    "connections_markets": ["HNHT"],
+                    "connections_traders": [],
+                    "env_inputs": {
+                        "fUpperTemperature": "HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature",
+                        "fLowerTemperature": "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"
+                    },
+                    "env_outputs": {
+                        "bSetStatusOn": "HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm",
+                        "bLoading": "HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm"
+                    }
+                },
+                "model_config": {
+                    "capacity_model": "storage",
+                    "pricing_model": "storage_pricing",
+                    "model_parameters": {
+                        "is_heat_storage": true,
+                        "orientation_storage_mode": false,
+                        "soc_range": [0, 1],
+                        "buy_product_allocation": [[0], [0.5, 0.5, 0.5]],
+                        "market_limit_ratio": 0.5,
+                        "sell_product_allocation": [[1], [0, 0, 0]],
+                        "min_acceptance_ratio": 0.2,
+                        "temperature_limits": [60.0, 70.0],
+                        "heat_capacity": 29260
+                    }
+                }
+            }
+        },
+        {
+            "name": "CHP1System",
+            "type": "converter",
+            "config": {
+                "base_config": {
+                    "connections_markets": ["HNHT"],
+                    "connections_traders": [],
+                    "env_inputs": {
+                        "fHeatEnergy": "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate",
+                        "fReturnTemperature": "HNHT_localState_fLowerTemperature"
+                    },
+                    "env_outputs": {
+                        "bSetStatusOn": "HNHT_CHP1System_control_bSetStatusOnAlgorithm",
+                        "fSetPoint": "HNHT_CHP1System_setSetPoint_fSetPointAlgorithm"
+                    }
+                },
+                "model_config": {
+                    "capacity_model": "heating_utility",
+                    "pricing_model": "heat_producer_pricing",
+                    "model_parameters": {
+                        "cost_operating_hours": 0.26,
+                        "cost_ramp_up": 0.13,
+                        "min_acceptance_ratio": 0.1,
+                        "product_allocation": [[0], [1, 1, 1]],
+                        "thermal_efficiencies": [[30.0, 40.0, 50.0, 60.0, 65.0], [0.68, 0.66, 0.59, 0.55, 0.53]],
+                        "electric_efficiencies": [[0.5, 0.75, 1], [0.2, 0.23, 0.27]],
+                        "nominal_fuel_power": 22.2,
+                        "minimal_load": 0.5,
+                        "bid_discretization": 20
+                    }
+                }
+            }
+        },
+        {
+            "name": "CHP2System",
+            "type": "converter",
+            "config": {
+                "base_config": {
+                    "connections_markets": ["HNHT"],
+                    "connections_traders": [],
+                    "env_inputs": {
+                        "fHeatEnergy": "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate",
+                        "fReturnTemperature": "HNHT_localState_fLowerTemperature"
+                    },
+                    "env_outputs": {
+                        "bSetStatusOn": "HNHT_CHP2System_control_bSetStatusOnAlgorithm",
+                        "fSetPoint": "HNHT_CHP2System_setSetPoint_fSetPointAlgorithm"
+                    }
+                },
+                "model_config": {
+                    "capacity_model": "heating_utility",
+                    "pricing_model": "heat_producer_pricing",
+                    "model_parameters": {
+                        "cost_operating_hours": 0.22,
+                        "cost_ramp_up": 0.2,
+                        "min_acceptance_ratio": 0.2,
+                        "product_allocation": [[0], [1, 1, 1]],
+                        "thermal_efficiencies": [[30.0, 40.0, 50.0, 60.0, 65.0], [0.68, 0.66, 0.59, 0.55, 0.53]],
+                        "electric_efficiencies": [[0.5, 0.75, 1], [0.24, 0.27, 0.28]],
+                        "nominal_fuel_power": 30.1,
+                        "minimal_load": 0.5,
+                        "bid_discretization": 16
+                    }
+                }
+            }
+        },
+        {
+            "name": "CondensingBoilerSystem",
+            "type": "converter",
+            "config": {
+                "base_config": {
+                    "connections_markets": ["HNHT"],
+                    "connections_traders": [],
+                    "env_inputs": {
+                        "fHeatEnergy": "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate",
+                        "fReturnTemperature": "HNHT_localState_fLowerTemperature"
+                    },
+                    "env_outputs": {
+                        "bSetStatusOn": "HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm",
+                        "fSetPoint": "HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm"
+                    }
+                },
+                "model_config": {
+                    "capacity_model": "heating_utility",
+                    "pricing_model": "heat_producer_pricing",
+                    "model_parameters": {
+                        "cost_operating_hours": 0.56,
+                        "cost_ramp_up": 0.28,
+                        "min_acceptance_ratio": 0.3,
+                        "product_allocation": [[1], [1, 1, 1]],
+                        "thermal_efficiencies": [[10.0, 30.0, 60.0], [1, 1, 0.95]],
+                        "electric_efficiencies": [[0, 1], [0, 0]],
+                        "nominal_fuel_power": 26.0,
+                        "minimal_load": 0.3,
+                        "bid_discretization": 28
+                    }
+                }
+            }
+        },
+        {
+            "name": "StaticHeatingSystem",
+            "type": "consumer",
+            "config": {
+                "base_config": {
+                    "connections_markets": ["HNHT"],
+                    "connections_traders": [],
+                    "env_inputs": {
+                        "fHeatEnergy": "fHeatEnergy_StaticHeating"
+                    },
+                    "env_outputs": {}
+                },
+                "model_config": {
+                    "capacity_model": "demand_prescribed",
+                    "pricing_model": "demand_pricing",
+                    "model_parameters": {
+                        "min_acceptance_ratio": 0.1,
+                        "product_allocation": [[1], [1, 1, 1]],
+                        "demand": "ETAFactory_HNHT_ScenarioData.csv",
+                        "demand_signal": "static_heating_thermal_load",
+                        "short_product_forecast_mode": "max_mean_p95",
+                        "short_product_forecast_margin": 0.05,
+                        "short_product_forecast_std_factor": 1.0,
+                        "short_product_volatility_threshold": 0.25
+                    }
+                }
+            }
+        },
+        {
+            "name": "CentralMachineHeatingSystem",
+            "type": "consumer",
+            "config": {
+                "base_config": {
+                    "connections_markets": ["HNHT"],
+                    "connections_traders": [],
+                    "env_inputs": {
+                        "fHeatEnergy": "fHeatEnergy_CentralMachineHeating"
+                    },
+                    "env_outputs": {}
+                },
+                "model_config": {
+                    "capacity_model": "demand_prescribed",
+                    "pricing_model": "demand_pricing",
+                    "model_parameters": {
+                        "min_acceptance_ratio": 0,
+                        "product_allocation": [[1], [1, 1, 1]],
+                        "demand": "ETAFactory_HNHT_ScenarioData.csv",
+                        "demand_signal": "central_machine_heating_thermal_load",
+                        "short_product_forecast_mode": "max_mean_p95",
+                        "short_product_forecast_margin": 0.05,
+                        "short_product_forecast_std_factor": 1.0,
+                        "short_product_volatility_threshold": 0.25
+                    }
+                }
+            }
+        },
+        {
+            "name": "HeatExchanger1System",
+            "type": "consumer",
+            "config": {
+                "base_config": {
+                    "connections_markets": ["HNHT"],
+                    "connections_traders": [],
+                    "env_inputs": {
+                        "fHeatEnergy": "fHeatEnergy_HeatExchanger1"
+                    },
+                    "env_outputs": {}
+                },
+                "model_config": {
+                    "capacity_model": "demand_prescribed",
+                    "pricing_model": "demand_pricing",
+                    "model_parameters": {
+                        "min_acceptance_ratio": 0,
+                        "product_allocation": [[1], [1, 1, 1]],
+                        "demand": "ETAFactory_HNHT_ScenarioData.csv",
+                        "demand_signal": "hex1_thermal_load",
+                        "short_product_forecast_mode": "max_mean_p95",
+                        "short_product_forecast_margin": 0.05,
+                        "short_product_forecast_std_factor": 1.0,
+                        "short_product_volatility_threshold": 0.25
+                    }
+                }
+            }
+        }
+    ]
+}

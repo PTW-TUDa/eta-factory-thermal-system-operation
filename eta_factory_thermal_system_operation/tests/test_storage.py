@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.components.storage import StorageAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.storage import StorageAgent
 from eta_factory_thermal_system_operation.tests.helpers import make_observation
 
 

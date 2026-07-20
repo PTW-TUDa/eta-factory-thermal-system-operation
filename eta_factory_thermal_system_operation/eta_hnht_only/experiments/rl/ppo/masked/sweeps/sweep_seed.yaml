@@ -1,0 +1,9 @@
+program: eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/ppo/masked/sweep.py
+name: hnht_sweep_seed  # Name of the sweep
+method: grid  # 'grid' for exhaustive, 'bayes' for optimized search or random for random search
+metric:
+  name: eval/reward_total  # Optimize for total episode reward in play()
+  goal: minimize
+parameters:
+  settings.seed:
+    values: [123, 124, 125, 125, 127, 128, 129, 130, 131, 132]

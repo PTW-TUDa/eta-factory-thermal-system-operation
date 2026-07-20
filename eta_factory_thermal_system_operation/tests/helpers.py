@@ -1,4 +1,4 @@
-"""Shared test helpers for MAS tests."""
+"""Shared test helpers for MBC tests."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ def make_observation(
     heat_energy: float = 0.0,
     **extra: float,
 ) -> dict[str, float]:
-    """Build a minimal observation dict for MAS tests."""
+    """Build a minimal observation dict for MBC tests."""
     obs: dict[str, float] = {
         "time": time,
         "scenario_time": time,
