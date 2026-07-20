@@ -5,6 +5,9 @@
 /eta_factory_thermal_system_operation/eta_hnht_only/data/*.csv
 /eta_factory_thermal_system_operation/eta_hnht_only/data/plots/*.pdf
 
+#Agents
+PLAN.local.md
+
 # Development environment
 .idea/
 .vscode/*
