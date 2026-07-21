@@ -1,0 +1,37 @@
+program: eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/qrdqn/sweep.py
+name: qrdqn_hyperparameters
+method: random
+metric:
+  name: eval/reward_total
+  goal: minimize
+parameters:
+  agent_specific.buffer_size:
+    values: [10000, 100000, 1000000]
+  agent_specific.learning_starts:
+    values: [1000, 5000, 10000]
+  agent_specific.learning_rate:
+    distribution: log_uniform_values
+    min: 0.00003
+    max: 0.0003
+  agent_specific.gamma:
+    distribution: uniform
+    min: 0.99
+    max: 0.999
+  agent_specific.batch_size:
+    values: [128, 256, 512]
+  agent_specific.train_freq:
+    values: [1, 4, 8]
+  agent_specific.gradient_steps:
+    values: [1, 4, 8]
+  agent_specific.target_update_interval:
+    values: [500, 2000, 20000]
+  agent_specific.exploration_fraction:
+    distribution: uniform
+    min: 0.05
+    max: 0.30
+  agent_specific.exploration_final_eps:
+    distribution: uniform
+    min: 0.01
+    max: 0.10
+  agent_specific.policy_kwargs.n_quantiles:
+    values: [50, 100, 200]

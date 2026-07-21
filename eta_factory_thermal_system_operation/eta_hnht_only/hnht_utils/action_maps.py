@@ -175,6 +175,55 @@ class DRLAgentMultiDiscreteActionMap(BaseActionMap):
             raise ValueError(f"Invalid VSI action: {vsi}")
 
 
+class DRLAgentDiscreteActionMap(BaseActionMap):
+    """Expose the existing four-component DRL action space as one discrete action."""
+
+    N_COMPONENT_ACTIONS = 3
+    N_COMPONENTS = 4
+    N_ACTIONS = N_COMPONENT_ACTIONS**N_COMPONENTS
+
+    def __init__(self, state_config_actions: list[str]) -> None:
+        super().__init__(state_config_actions)
+        self._action_space = spaces.Discrete(self.N_ACTIONS)
+        self._multidiscrete_action_map = DRLAgentMultiDiscreteActionMap(state_config_actions)
+
+    @property
+    def action_space(self) -> Space:
+        return self._action_space
+
+    @classmethod
+    def decode_action(cls, action: int | np.integer | np.ndarray) -> np.ndarray:
+        """
+        Decode one action in ``[0, 80]`` into the four-component action vector.
+
+        The discrete action is interpreted as a base-3 number with component
+        order ``[CHP1, CHP2, boiler, VSI]``. Each component can take one of
+        three choices. For CHP1, CHP2, and boiler, ``0`` means off, ``1`` means
+        on with 59 degrees C set point, and ``2`` means on with 74 degrees C
+        set point. For the VSI, ``0`` means discharge, ``1`` means idle, and
+        ``2`` means charge.
+
+        Example: action ``5`` is decoded as base-3 digits ``[0, 0, 1, 2]``,
+        i.e. CHP1 off, CHP2 off, boiler on at 59 degrees C, and VSI charging.
+        """
+        action_array = np.asarray(action)
+        if action_array.size != 1:
+            raise ValueError(f"Expected one discrete action, got shape {action_array.shape}.")
+
+        action_value = int(action_array.item())
+        if action_value < 0 or action_value >= cls.N_ACTIONS:
+            raise ValueError(f"Discrete action must be between 0 and {cls.N_ACTIONS - 1}, got {action_value}.")
+
+        component_actions = np.empty(cls.N_COMPONENTS, dtype=np.int64)
+        for index in range(cls.N_COMPONENTS - 1, -1, -1):
+            action_value, component_actions[index] = divmod(action_value, cls.N_COMPONENT_ACTIONS)
+        return component_actions
+
+    def map_action(self, action: int | np.integer | np.ndarray) -> np.ndarray:
+        component_actions = self.decode_action(action)
+        return self._multidiscrete_action_map.map_action(component_actions)
+
+
 class MPCActionMapLive(BaseActionMap):
     def __init__(self, state_config_actions: list[str]) -> None:
         """

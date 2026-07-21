@@ -13,13 +13,13 @@ from pathlib import Path
 from typing import Any
 
 import torch as th
-import wandb
 import yaml
 from eta_ctrl import EtaCtrl
 from eta_ctrl.common import LinearSchedule
 from eta_ctrl.config import Config
 from wandb.integration.sb3 import WandbCallback
 
+import wandb
 from eta_factory_thermal_system_operation.drl_utils.action_masks import MaskableEtaCtrl
 
 log = logging.getLogger(__name__)
@@ -279,8 +279,8 @@ class WandbSweep:
 
         Two special cases are handled:
         - "agent_specific.policy_kwargs.activation_fn": converts string to torch activation function.
-        - "agent_specific.learning_rate": converts nested parameters with initial and final values to LinearSchedule
-            nested parameters example:
+        - "agent_specific.learning_rate": accepts a numeric constant or converts nested parameters with
+            initial and final values to LinearSchedule. Nested parameters example:
                 agent_specific.learning_rate:
                     parameters:
                     initial:
@@ -296,9 +296,9 @@ class WandbSweep:
                 value = th.nn.Tanh
             else:
                 raise ValueError(f"Unsupported activation function: {value}")
-        if key == "agent_specific.learning_rate":
-            if not isinstance(value, dict) or "initial" not in value or "final" not in value:
-                raise ValueError("learning_rate must be a dict with 'initial' and 'final' keys for LinearSchedule.")
+        if key == "agent_specific.learning_rate" and isinstance(value, dict):
+            if "initial" not in value or "final" not in value:
+                raise ValueError("A scheduled learning_rate must be a dict with 'initial' and 'final' keys.")
             value = LinearSchedule(initial_p=value["initial"], final_p=value["final"]).value
 
         keys = key.split(".")
