@@ -29,8 +29,6 @@ eta_hnht_only/
 
 Scripts named `live.py` can connect to the real ETA Factory automation system. They must only be run when real-system access and the required safety conditions are confirmed.
 
-
-
 ## System Overview
 
 ![HNHT-only system overview](docs/hydraulic_scheme_HNHT_only.png)

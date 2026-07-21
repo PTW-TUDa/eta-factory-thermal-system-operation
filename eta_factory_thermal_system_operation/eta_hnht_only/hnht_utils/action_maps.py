@@ -224,6 +224,76 @@ class DRLAgentDiscreteActionMap(BaseActionMap):
         return self._multidiscrete_action_map.map_action(component_actions)
 
 
+class DRLAgentContinuousActionMap(BaseActionMap):
+    """Map four normalized continuous actions to the HNHT control interface.
+
+    Action order: ``[CHP1, CHP2, boiler, VSI]``, with every component in
+    ``[-1, 1]``.
+
+    - CHP: ``[-1, 0]`` is off and ``(0, 1]`` maps linearly to 50--100 %
+      electrical power in constant-power mode. The control valve (RV) is kept
+      open at 100 %.
+    - Boiler: ``[-1, 0]`` is off and ``(0, 1]`` maps linearly to a 59--74
+      degrees C target temperature.
+    - VSI: ``[-1, -0.34)`` discharges at 100--34 %, ``[-0.34, 0.34]`` is off,
+      and ``(0.34, 1]`` charges at 34--100 %.
+    """
+
+    # SAC actions are float32; use the same representation so +/-0.34 remain
+    # part of the closed idle interval after conversion to the action dtype.
+    VSI_IDLE_LIMIT = float(np.float32(0.34))
+
+    def __init__(self, state_config_actions: list[str]) -> None:
+        super().__init__(state_config_actions)
+        self._action_space = spaces.Box(low=-1.0, high=1.0, shape=(4,), dtype=np.float32)
+
+    @property
+    def action_space(self) -> Space:
+        return self._action_space
+
+    def map_action(self, action: np.ndarray) -> np.ndarray:
+        action_array = np.asarray(action, dtype=np.float32)
+        if action_array.shape != self._action_space.shape:
+            raise ValueError(f"Expected action shape {self._action_space.shape}, got {action_array.shape}.")
+        if not self._action_space.contains(action_array):
+            raise ValueError(f"Continuous actions must be finite and within [-1, 1], got {action_array}.")
+
+        chp1, chp2, boiler, vsi = map(float, action_array)
+        mapped_actions = dict.fromkeys(self.state_config_actions, None)
+
+        self._map_chp(mapped_actions, system="CHP1", action=chp1)
+        self._map_chp(mapped_actions, system="CHP2", action=chp2)
+        self._map_boiler(mapped_actions, boiler)
+        self._map_vsi(mapped_actions, vsi)
+
+        return self._dict_to_action(mapped_actions)
+
+    @staticmethod
+    def _map_chp(mapped_actions: dict[str, object], system: str, action: float) -> None:
+        is_on = action > 0
+        prefix = f"HNHT_{system}System"
+
+        mapped_actions[f"{prefix}_control_bSetStatusOnAlgorithm"] = int(is_on)
+        mapped_actions[f"{prefix}_RV32x_control_bSetStatusOnAlgorithm"] = int(is_on)
+        mapped_actions[f"{prefix}_RV32x_localSetParameters_nControlModeAlgorithm"] = 0  # position mode
+        mapped_actions[f"{prefix}_RV32x_setSetPoint_fSetPointAlgorithm"] = 100  # fully open
+        mapped_actions[f"{prefix}_CHP_control_bSetStatusOnAlgorithm"] = int(is_on)
+        mapped_actions[f"{prefix}_CHP_localSetParameters_nControlModeAlgorithm"] = 0  # constantpower control mode
+        mapped_actions[f"{prefix}_CHP_setSetPoint_fSetPointAlgorithm"] = 50 + 50 * action if is_on else 0
+
+    @staticmethod
+    def _map_boiler(mapped_actions: dict[str, object], action: float) -> None:
+        is_on = action > 0
+        mapped_actions["HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm"] = int(is_on)
+        mapped_actions["HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm"] = 59 + 15 * action if is_on else 0
+
+    def _map_vsi(self, mapped_actions: dict[str, object], action: float) -> None:
+        is_active = abs(action) > self.VSI_IDLE_LIMIT
+        mapped_actions["HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm"] = int(is_active)
+        mapped_actions["HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm"] = int(is_active and action > 0)
+        mapped_actions["HNHT_VSIStorageSystem_setSetPoint_fSetPointAlgorithm"] = abs(action) * 100 if is_active else 0
+
+
 class MPCActionMapLive(BaseActionMap):
     def __init__(self, state_config_actions: list[str]) -> None:
         """

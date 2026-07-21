@@ -23,6 +23,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.plot_bidding_
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
     AutomaticActionMap,
     BaseActionMap,
+    DRLAgentContinuousActionMap,
     DRLAgentDiscreteActionMap,
     DRLAgentMultiDiscreteActionMap,
     MPCActionMapSim,
@@ -124,6 +125,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         available_action_maps: dict[str, type[BaseActionMap]] = {
             "AutomaticActionMap": AutomaticActionMap,
             "RuleBasedActionMap": RuleBasedActionMap,
+            "DRLAgentContinuousActionMap": DRLAgentContinuousActionMap,
             "DRLAgentDiscreteActionMap": DRLAgentDiscreteActionMap,
             "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
             "MPCActionMapSim": MPCActionMapSim,
