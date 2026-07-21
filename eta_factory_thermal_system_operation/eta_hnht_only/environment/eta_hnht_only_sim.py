@@ -300,10 +300,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         :param options: Additional reset options.
         :return: Info dictionary.
         """
-        # calulcate chp runtime as it is needed as agent observation
-        self.state["HNHT_CHP1System_CHP_runtime"] = np.array([0.0])
-        self.state["HNHT_CHP2System_CHP_runtime"] = np.array([0.0])
-        self.state["total_thermal_load"] = np.array([0.0])
+        self._initialize_derived_state_variables()
 
         # Evaluate previous episode from state_log_longtime if evaluation should be happening on rollouts
         if self.n_episodes > 0 and self.evaluate_rollouts:  # skip first initial reset
@@ -318,6 +315,14 @@ class HeatingNetworkHighTemperature(SimEnv):
         self._set_fmu_params()
 
         return super()._reset(seed=seed, options=options)
+
+    def _initialize_derived_state_variables(self) -> None:
+        """Make derived observations available before the first environment step."""
+        self.state["HNHT_CHP1System_CHP_runtime"] = np.array([0.0])
+        self.state["HNHT_CHP2System_CHP_runtime"] = np.array([0.0])
+        self.state["total_thermal_load"] = np.array([0.0])
+        self.state["hnht_electricity_consumption"] = np.array([0.0])
+        self.state["hnht_gas_consumption"] = np.array([0.0])
 
     def _set_fmu_params(self):
         """

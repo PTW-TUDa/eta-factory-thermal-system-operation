@@ -123,12 +123,17 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
 
         info = super()._reset(seed=seed, options=options)
 
-        # define value for observations for first timestep
+        self._initialize_derived_state_variables()
+
+        return info
+
+    def _initialize_derived_state_variables(self) -> None:
+        """Make derived observations available before the first environment step."""
         self.state["HNHT_CHP1System_CHP_runtime"] = np.array([0.0])
         self.state["HNHT_CHP2System_CHP_runtime"] = np.array([0.0])
         self.state["total_thermal_load"] = np.array([0.0])
-
-        return info
+        self.state["hnht_electricity_consumption"] = np.array([0.0])
+        self.state["hnht_gas_consumption"] = np.array([0.0])
 
     def _step(self) -> StepResult:
         """Perform one time step and return its results.
