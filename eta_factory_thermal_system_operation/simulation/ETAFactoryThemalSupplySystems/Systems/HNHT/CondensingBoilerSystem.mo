@@ -27,7 +27,7 @@ model CondensingBoilerSystem
   Modelica.Blocks.Sources.RealExpression realExpression(y=100)
                                                              annotation (Placement(transformation(extent={{20,80},{40,100}})));
   Modelica.Blocks.Sources.IntegerExpression integerExpression1(y=0) annotation (Placement(transformation(extent={{-20,-80},{0,-60}})));
-  Modelica.Fluid.Sensors.Temperature temperature1(redeclare package Medium = Medium) annotation (Placement(transformation(extent={{100,-20},{80,0}})));
+  Modelica.Fluid.Sensors.Temperature temperature1(redeclare package Medium = Medium) annotation (Placement(transformation(extent={{142,-30},{122,-50}})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe2(
     use_PressureLoss=use_PressureLoss,
     length=4.6,
@@ -50,6 +50,7 @@ model CondensingBoilerSystem
   parameter Real CondensingBoilerSystem_P_gas_calibration_factor=1 "calibration factor for gas consumption";
   Modelica.Blocks.MathBoolean.OnDelay onDelay(delayTime=120) annotation (Placement(transformation(extent={{52,136},{32,156}})));
   parameter Boolean use_PressureLoss=true "= true to consider pressure loss";
+  Modelica.Thermal.HeatTransfer.Celsius.FromKelvin fromKelvin annotation (Placement(transformation(extent={{114,-50},{94,-30}})));
 equation
   connect(CondensingBoiler.port_a, RV331.port_b) annotation (Line(points={{80,-8},{80,-20}}, color={0,127,255}));
   connect(SV331.port_a, port_a) annotation (Line(points={{80,-100},{100,-100}}, color={0,127,255}));
@@ -57,7 +58,8 @@ equation
   connect(WMZ331.port_a, SV331.port_b) annotation (Line(points={{80,-70},{80,-80}}, color={0,127,255}));
   connect(temperature.port_b, port_b) annotation (Line(points={{80,100},{100,100}}, color={0,127,255}));
   connect(temperature.port_a, PU.port_b) annotation (Line(points={{80,80},{80,80},{80,70}}, color={0,127,255}));
-  connect(temperature.T, WMZ331.fFeedTemperature) annotation (Line(points={{91,90},{96,90},{96,-60},{82,-60}}, color={0,0,127}));
+  connect(temperature.T, WMZ331.fFeedTemperature) annotation (Line(points={{91,90},{100,90},{100,-60},{82,-60}},
+                                                                                                               color={0,0,127}));
   connect(bAlgorithmPermission, PU.bAlgorithmPermission) annotation (Line(points={{-120,50},{20,50},{20,65},{58,65}}, color={255,0,255}));
   connect(CondensingBoiler.bAlgorithmPermission, PU.bAlgorithmPermission) annotation (Line(points={{58,7},{20,7},{20,65},{58,65}}, color={255,0,255}));
   connect(RV331.bAlgorithmPermission, PU.bAlgorithmPermission) annotation (Line(points={{58,-25},{20,-25},{20,65},{58,65}}, color={255,0,255}));
@@ -71,8 +73,8 @@ equation
   connect(SV331.fSetPointAutomatic, PU.fSetPointAutomatic) annotation (Line(points={{58,-89},{48,-89},{48,61},{58,61}}, color={0,0,127}));
   connect(integerExpression1.y,SV331. nControlModeAutomatic) annotation (Line(points={{1,-70},{30,-70},{30,-95},{58,-95}}, color={255,127,0}));
   connect(PU.nControlModeAutomatic, SV331.nControlModeAutomatic) annotation (Line(points={{58,55},{30,55},{30,-95},{58,-95}}, color={255,127,0}));
-  connect(temperature1.port,RV331. port_b) annotation (Line(points={{90,-20},{80,-20}}, color={0,127,255}));
-  connect(RV331.fTemperatureExternal, temperature1.T) annotation (Line(points={{65,-42},{65,-26},{83,-26},{83,-10}}, color={0,0,127}));
+  connect(temperature1.port,RV331. port_b) annotation (Line(points={{132,-30},{132,-24},{86,-24},{86,-20},{80,-20}},
+                                                                                        color={0,127,255}));
   connect(CondensingBoiler.fOperatingPoint, selectSetPoint.fOperatingPoint) annotation (Line(points={{70,13},{70,20},{0,20},{0,0},{-70,0},{-70,18}}, color={0,0,127}));
   connect(PU.bStatusOn, systemFlowControl.bStatusOn_Components[2]) annotation (Line(points={{65,71},{65,100},{-30,100},{-30,81}}, color={255,0,255}));
   connect(CondensingBoiler.bStatusOn, systemFlowControl.bStatusOn_Components[3]) annotation (Line(points={{65,13},{65,100},{-30,100},{-30,81}}, color={255,0,255}));
@@ -85,12 +87,15 @@ equation
   connect(pipe2.port_a, PU.port_b) annotation (Line(points={{100,40},{100,70},{80,70}}, color={0,127,255}));
   connect(CondensingBoiler.port_b, pipe1.port_a) annotation (Line(points={{80,12},{80,20}}, color={0,127,255}));
   connect(pipe1.port_b, PU.port_a) annotation (Line(points={{80,40},{80,50}}, color={0,127,255}));
-  connect(PU.fTemperatureExternal, temperature1.T) annotation (Line(points={{65,48},{66,48},{66,60},{83,60},{83,-10}}, color={0,0,127}));
-  connect(SV331.fTemperatureExternal, SV331.fThermalPowerExternal) annotation (Line(points={{65,-102},{66,-102},{66,-90},{76,-90},{76,-102},{75,-102}}, color={0,0,127}));
+  connect(SV331.fTemperatureExternal, SV331.fThermalPowerExternal) annotation (Line(points={{65,-102},{66,-102},{66,-114},{76,-114},{76,-102},{75,-102}},
+                                                                                                                                                        color={0,0,127}));
   connect(CondensingBoiler.P_gas, gain1.u) annotation (Line(points={{81,0},{87.6,0}}, color={0,0,127}));
   connect(gain1.y, P_gas) annotation (Line(points={{92.2,0},{94,0},{94,10},{110,10}}, color={0,0,127}));
   connect(SV331.bStatusOn, onDelay.u) annotation (Line(points={{65,-79},{66,-79},{66,-74},{124,-74},{124,146},{56,146}}, color={255,0,255}));
   connect(onDelay.y, systemFlowControl.bStatusOn_Components[1]) annotation (Line(points={{30,146},{-30,146},{-30,81}}, color={255,0,255}));
   connect(systemFlowControl.bSetStatusOn_Components[1], bStatusOn) annotation (Line(points={{-19,70},{-50,70},{-50,110}}, color={255,0,255}));
+  connect(temperature1.T, fromKelvin.Kelvin) annotation (Line(points={{125,-40},{116,-40}}, color={0,0,127}));
+  connect(fromKelvin.Celsius, RV331.fTemperatureExternal) annotation (Line(points={{93,-40},{88,-40},{88,-48},{65,-48},{65,-42}}, color={0,0,127}));
+  connect(fromKelvin.Celsius, PU.fTemperatureExternal) annotation (Line(points={{93,-40},{88,-40},{88,40},{64,40},{64,48},{65,48}}, color={0,0,127}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(coordinateSystem(preserveAspectRatio=false)));
 end CondensingBoilerSystem;
