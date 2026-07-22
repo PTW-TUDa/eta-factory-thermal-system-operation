@@ -141,7 +141,10 @@ class HeatingNetworkHighTemperature(SimEnv):
 
         # create instance of trajectory recorder if activated
         if self.record_trajectory:
-            self.trajectory_recorder = TrajectoryRecorder(save_path_traj=self.series_results_path)
+            self.trajectory_recorder = TrajectoryRecorder(
+                save_path_traj=self.series_results_path,
+                metadata={"action_map": type(self.action_space_map).__name__},
+            )
 
         self.reward_calculator = RewardCalculator(
             sampling_time=self.sampling_time,
@@ -153,14 +156,23 @@ class HeatingNetworkHighTemperature(SimEnv):
         Overwriting the step() from BaseEnv to use custom action space and record trajectory data.
         """
 
+        if self.record_trajectory:
+            recorded_observation = copy.deepcopy(self.get_observations())
+
         # get mapped action
         mapped_action = self.action_space_map.map_action(action)
 
         observation, reward, terminated, truncated, info = super().step(action=mapped_action)
 
         if self.record_trajectory:
-            # Append (state, action, reward, next_state) to trajectory
-            self.trajectory_recorder.record_step(action=mapped_action, observation=observation, reward=reward)
+            self.trajectory_recorder.record_transition(
+                observation=recorded_observation,
+                action=action,
+                reward=reward,
+                next_observation=self.get_observations(),
+                terminated=terminated,
+                truncated=truncated,
+            )
 
         return observation, reward, terminated, truncated, info
 

@@ -5,6 +5,7 @@ import pytest
 from gymnasium import spaces
 
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
+    ActionMapConverter,
     DRLAgentDiscreteActionMap,
     DRLAgentMultiDiscreteActionMap,
 )
@@ -36,6 +37,34 @@ def test_qrdqn_decodes_to_four_valid_component_actions(discrete_action: int) -> 
 def test_qrdqn_decodes_all_action_combinations_once() -> None:
     combinations = {tuple(DRLAgentDiscreteActionMap.decode_action(discrete_action)) for discrete_action in range(81)}
     assert len(combinations) == 81
+
+
+def test_qrdqn_encode_and_decode_are_inverse() -> None:
+    for discrete_action in range(81):
+        component_actions = DRLAgentDiscreteActionMap.decode_action(discrete_action)
+        assert DRLAgentDiscreteActionMap.encode_action(component_actions) == discrete_action
+
+
+def test_automatic_state_maps_to_qrdqn_action() -> None:
+    automatic_state = {
+        "HNHT_CHP1System_CHP_bStatusOn": np.array([1]),
+        "HNHT_CHP1System_setPointState_fOperatingPoint": np.array([59.0]),
+        "HNHT_CHP2System_CHP_bStatusOn": np.array([1]),
+        "HNHT_CHP2System_setPointState_fOperatingPoint": np.array([74.0]),
+        "HNHT_CondensingBoilerSystem_controlState_bStatusOn": np.array([0]),
+        "HNHT_CondensingBoilerSystem_setPointState_fOperatingPoint": np.array([0.0]),
+        "HNHT_VSIStorageSystem_controlState_bStatusOn": np.array([1]),
+        "HNHT_VSIStorageSystem_localState_bLoading": np.array([1]),
+    }
+
+    action = ActionMapConverter.convert(
+        np.array([]),
+        source_action_map="AutomaticActionMap",
+        target_action_map="DRLAgentDiscreteActionMap",
+        realized_state=automatic_state,
+    )
+
+    np.testing.assert_array_equal(DRLAgentDiscreteActionMap.decode_action(action), np.array([1, 2, 0, 2]))
 
 
 @pytest.mark.parametrize("discrete_action", range(81))

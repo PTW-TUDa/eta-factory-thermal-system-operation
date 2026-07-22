@@ -1,4 +1,6 @@
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
+from typing import Any
 
 import numpy as np
 from gymnasium import spaces
@@ -219,9 +221,115 @@ class DRLAgentDiscreteActionMap(BaseActionMap):
             action_value, component_actions[index] = divmod(action_value, cls.N_COMPONENT_ACTIONS)
         return component_actions
 
+    @classmethod
+    def encode_action(cls, component_actions: np.ndarray) -> int:
+        """Encode ``[CHP1, CHP2, boiler, VSI]`` base-3 components as one action."""
+        action_array = np.asarray(component_actions, dtype=np.int64)
+        if action_array.shape != (cls.N_COMPONENTS,):
+            raise ValueError(f"Expected {cls.N_COMPONENTS} component actions, got shape {action_array.shape}.")
+        if np.any((action_array < 0) | (action_array >= cls.N_COMPONENT_ACTIONS)):
+            raise ValueError(f"Component actions must be in [0, {cls.N_COMPONENT_ACTIONS - 1}], got {action_array}.")
+
+        encoded_action = 0
+        for component_action in action_array:
+            encoded_action = encoded_action * cls.N_COMPONENT_ACTIONS + int(component_action)
+        return encoded_action
+
     def map_action(self, action: int | np.integer | np.ndarray) -> np.ndarray:
         component_actions = self.decode_action(action)
         return self._multidiscrete_action_map.map_action(component_actions)
+
+
+class ActionMapConverter:
+    """Convert actions between equivalent HNHT action-map representations.
+
+    The multi-discrete representation ``[CHP1, CHP2, boiler, VSI]`` is used as
+    the common intermediate representation. Automatic mode has no agent action,
+    so its realized component actions are reconstructed from the recorded
+    simulation state.
+    """
+
+    AUTOMATIC = AutomaticActionMap.__name__
+    MULTI_DISCRETE = DRLAgentMultiDiscreteActionMap.__name__
+    DISCRETE = DRLAgentDiscreteActionMap.__name__
+
+    @classmethod
+    def convert(
+        cls,
+        action: np.ndarray | int,
+        *,
+        source_action_map: str,
+        target_action_map: str,
+        realized_state: Mapping[str, Any] | None = None,
+    ) -> np.ndarray | int:
+        """Convert one action from ``source_action_map`` to ``target_action_map``.
+
+        ``realized_state`` is required for automatic mode because its empty
+        agent action does not describe the internal simulation controls.
+        """
+        if source_action_map == target_action_map:
+            return np.array(action, copy=True)
+
+        component_action = cls._to_multi_discrete(
+            action,
+            source_action_map=source_action_map,
+            realized_state=realized_state,
+        )
+        if target_action_map == cls.MULTI_DISCRETE:
+            return component_action
+        if target_action_map == cls.DISCRETE:
+            return DRLAgentDiscreteActionMap.encode_action(component_action)
+        raise ValueError(f"Unsupported target action map: {target_action_map}")
+
+    @classmethod
+    def _to_multi_discrete(
+        cls,
+        action: np.ndarray | int,
+        *,
+        source_action_map: str,
+        realized_state: Mapping[str, Any] | None,
+    ) -> np.ndarray:
+        if source_action_map == cls.MULTI_DISCRETE:
+            component_action = np.asarray(action, dtype=np.int64)
+            if component_action.shape != (DRLAgentDiscreteActionMap.N_COMPONENTS,):
+                raise ValueError(f"Invalid multi-discrete action shape: {component_action.shape}")
+            return component_action
+        if source_action_map == cls.DISCRETE:
+            return DRLAgentDiscreteActionMap.decode_action(action)
+        if source_action_map == cls.AUTOMATIC:
+            if realized_state is None:
+                raise ValueError("A realized simulation state is required to convert an automatic action.")
+            return cls._automatic_to_multi_discrete(realized_state)
+        raise ValueError(f"Unsupported source action map: {source_action_map}")
+
+    @staticmethod
+    def _automatic_to_multi_discrete(state: Mapping[str, Any]) -> np.ndarray:
+        """Reconstruct ``[CHP1, CHP2, boiler, VSI]`` from automatic controls."""
+
+        def scalar(name: str) -> float:
+            try:
+                return float(np.asarray(state[name]).item())
+            except KeyError as error:
+                raise KeyError(f"Automatic action conversion requires state variable '{name}'.") from error
+
+        def producer_action(system: str, status_name: str) -> int:
+            if not bool(scalar(status_name)):
+                return 0
+            operating_point = scalar(f"HNHT_{system}System_setPointState_fOperatingPoint")
+            if not np.isfinite(operating_point):
+                raise ValueError(f"{system} operating point must be finite, got {operating_point}.")
+            return 1 if operating_point <= (59 + 74) / 2 else 2
+
+        chp1 = producer_action("CHP1", "HNHT_CHP1System_CHP_bStatusOn")
+        chp2 = producer_action("CHP2", "HNHT_CHP2System_CHP_bStatusOn")
+        boiler = producer_action("CondensingBoiler", "HNHT_CondensingBoilerSystem_controlState_bStatusOn")
+
+        vsi_on = bool(scalar("HNHT_VSIStorageSystem_controlState_bStatusOn"))
+        vsi = 1
+        if vsi_on:
+            vsi = 2 if bool(scalar("HNHT_VSIStorageSystem_localState_bLoading")) else 0
+
+        return np.array([chp1, chp2, boiler, vsi], dtype=np.int64)
 
 
 class DRLAgentContinuousActionMap(BaseActionMap):
