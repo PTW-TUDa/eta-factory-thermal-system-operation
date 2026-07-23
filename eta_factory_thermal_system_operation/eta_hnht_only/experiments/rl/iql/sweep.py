@@ -9,8 +9,8 @@ from eta_factory_thermal_system_operation.drl_utils.iql.callbacks import (
     IQLWandbSweep,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.evaluate_simulation import (
-    SECONDS_PER_DAY,
     evaluate_iql,
+    evaluation_config,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.train import (
     IQL_ROOT,
@@ -27,44 +27,12 @@ WANDB_ENTITY = "ETA-Research-Factory"
 SWEEP_TRIAL_COUNT = 80
 
 
-def validation_config() -> dict:
-    """Return the fixed seven-day scenario used only for sweep selection.
-
-    This interval starts after the simulation dataset and ends before the
-    untouched 14-day benchmark. Fixed storage temperatures remove initialization
-    noise when comparing hyperparameter trials.
-    """
-
-    return {
-        "settings": {
-            "scenario_time_begin": "2025-09-01 00:00",
-            "scenario_time_end": "2025-09-08 00:00",
-            "n_environments": 1,
-            "n_episodes_play": 1,
-            "episode_duration": SECONDS_PER_DAY * 7,
-            "sampling_time": 180,
-            "plot_interval": 1,
-            "use_random_time_slice": False,
-        },
-        "environment_specific": {
-            "save_wandb_summary_on_render": True,
-            "consider_algorithm_permission": False,
-            "buffer_storage_upper_init_range": [60, 60],
-            "buffer_storage_mid_init_range": [50, 50],
-            "buffer_storage_lower_init_range": [45, 45],
-            "vsi_storage_upper_init_range": [65, 65],
-            "vsi_storage_mid_init_range": [55, 55],
-            "vsi_storage_lower_init_range": [53.5, 53.5],
-        },
-    }
-
-
 def run_trial(
     *,
     callback: IQLWandbCallback,
     dataset_path: Path,
 ) -> None:
-    """Train one sweep candidate and evaluate it on the validation scenario.
+    """Train one sweep candidate and evaluate it on the 14-day scenario.
 
     The supplied callback initializes W&B from inside :func:`train_iql`, where
     sweep overrides—including the number of gradient updates—are available
@@ -90,8 +58,8 @@ def run_trial(
         )
         evaluate_iql(
             checkpoint_path=checkpoint,
-            config_overwrite=validation_config(),
-            series_name="iql_sweep_validation",
+            config_overwrite=evaluation_config(),
+            series_name="iql_sweep_evaluation",
             run_name=run_name,
             callback=callback,
         )
