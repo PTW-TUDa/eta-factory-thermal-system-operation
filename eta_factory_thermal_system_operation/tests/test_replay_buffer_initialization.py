@@ -23,11 +23,11 @@ def _automatic_state(
     return {
         "temperature": np.array([temperature], dtype=np.float32),
         "HNHT_CHP1System_CHP_bStatusOn": np.array([chp1[0]]),
-        "HNHT_CHP1System_setPointState_fOperatingPoint": np.array([chp1[1]]),
+        "HNHT_CHP1System_selectSetPoint_fSetPoint": np.array([chp1[1]]),
         "HNHT_CHP2System_CHP_bStatusOn": np.array([chp2[0]]),
-        "HNHT_CHP2System_setPointState_fOperatingPoint": np.array([chp2[1]]),
+        "HNHT_CHP2System_selectSetPoint_fSetPoint": np.array([chp2[1]]),
         "HNHT_CondensingBoilerSystem_controlState_bStatusOn": np.array([boiler[0]]),
-        "HNHT_CondensingBoilerSystem_setPointState_fOperatingPoint": np.array([boiler[1]]),
+        "HNHT_CondensingBoilerSystem_selectSetPoint_fSetPoint": np.array([boiler[1]]),
         "HNHT_VSIStorageSystem_controlState_bStatusOn": np.array([vsi[0]]),
         "HNHT_VSIStorageSystem_localState_bLoading": np.array([vsi[1]]),
     }

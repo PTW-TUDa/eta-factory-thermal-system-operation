@@ -48,11 +48,13 @@ def test_qrdqn_encode_and_decode_are_inverse() -> None:
 def test_automatic_state_maps_to_qrdqn_action() -> None:
     automatic_state = {
         "HNHT_CHP1System_CHP_bStatusOn": np.array([1]),
-        "HNHT_CHP1System_setPointState_fOperatingPoint": np.array([59.0]),
+        "HNHT_CHP1System_selectSetPoint_fSetPoint": np.array([59.0]),
         "HNHT_CHP2System_CHP_bStatusOn": np.array([1]),
-        "HNHT_CHP2System_setPointState_fOperatingPoint": np.array([74.0]),
+        "HNHT_CHP2System_selectSetPoint_fSetPoint": np.array([74.0]),
+        # The selected setpoint, not this contradictory physical value, defines
+        # the reconstructed command.
+        "HNHT_CHP2System_setPointState_fOperatingPoint": np.array([59.0]),
         "HNHT_CondensingBoilerSystem_controlState_bStatusOn": np.array([0]),
-        "HNHT_CondensingBoilerSystem_setPointState_fOperatingPoint": np.array([0.0]),
         "HNHT_VSIStorageSystem_controlState_bStatusOn": np.array([1]),
         "HNHT_VSIStorageSystem_localState_bLoading": np.array([1]),
     }
@@ -65,6 +67,21 @@ def test_automatic_state_maps_to_qrdqn_action() -> None:
     )
 
     np.testing.assert_array_equal(DRLAgentDiscreteActionMap.decode_action(action), np.array([1, 2, 0, 2]))
+
+
+def test_automatic_conversion_rejects_an_unknown_selected_setpoint() -> None:
+    automatic_state = {
+        "HNHT_CHP1System_CHP_bStatusOn": np.array([1]),
+        "HNHT_CHP1System_selectSetPoint_fSetPoint": np.array([65.0]),
+    }
+
+    with pytest.raises(ValueError, match=r"CHP1.*neither 59 °C nor 74 °C"):
+        ActionMapConverter.convert(
+            np.array([]),
+            source_action_map="AutomaticActionMap",
+            target_action_map="DRLAgentDiscreteActionMap",
+            realized_state=automatic_state,
+        )
 
 
 @pytest.mark.parametrize("discrete_action", range(81))

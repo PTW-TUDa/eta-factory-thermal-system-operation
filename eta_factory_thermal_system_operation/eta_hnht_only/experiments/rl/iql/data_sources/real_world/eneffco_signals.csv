@@ -1,0 +1,4 @@
+eneffco_id;output_name;note;unit;enabled
+;chp1_selected_setpoint;Can be used to reconstruct the CHP1 action;degC;false
+;buffer_upper_temperature;IQL observation;degC;false
+;electricity_consumption;Can be used to calculate the reward;kW;false

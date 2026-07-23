@@ -303,8 +303,16 @@ class ActionMapConverter:
         raise ValueError(f"Unsupported source action map: {source_action_map}")
 
     @staticmethod
-    def _automatic_to_multi_discrete(state: Mapping[str, Any]) -> np.ndarray:
-        """Reconstruct ``[CHP1, CHP2, boiler, VSI]`` from automatic controls."""
+    def _automatic_to_multi_discrete(state: Mapping[str, Any]) -> np.ndarray:  # noqa: PLR0912
+        """Reconstruct ``[CHP1, CHP2, boiler, VSI]`` from selected controls.
+
+        The producer mode is determined from ``selectSetPoint.fSetPoint``, which
+        is the setpoint selected by the active controller. It must not be
+        inferred from ``setPointState.fOperatingPoint`` because the operating
+        point is the component's realized physical response. The branches are
+        intentionally written out per system so this safety-relevant mapping is
+        straightforward to review.
+        """
 
         def scalar(name: str) -> float:
             try:
@@ -312,22 +320,40 @@ class ActionMapConverter:
             except KeyError as error:
                 raise KeyError(f"Automatic action conversion requires state variable '{name}'.") from error
 
-        def producer_action(system: str, status_name: str) -> int:
-            if not bool(scalar(status_name)):
-                return 0
-            operating_point = scalar(f"HNHT_{system}System_setPointState_fOperatingPoint")
-            if not np.isfinite(operating_point):
-                raise ValueError(f"{system} operating point must be finite, got {operating_point}.")
-            return 1 if operating_point <= (59 + 74) / 2 else 2
+        if not bool(scalar("HNHT_CHP1System_CHP_bStatusOn")):
+            chp1 = 0
+        elif scalar("HNHT_CHP1System_selectSetPoint_fSetPoint") == 59:
+            chp1 = 1
+        elif scalar("HNHT_CHP1System_selectSetPoint_fSetPoint") == 74:
+            chp1 = 2
+        else:
+            raise ValueError("CHP1 is on, but its selected setpoint is neither 59 °C nor 74 °C.")
 
-        chp1 = producer_action("CHP1", "HNHT_CHP1System_CHP_bStatusOn")
-        chp2 = producer_action("CHP2", "HNHT_CHP2System_CHP_bStatusOn")
-        boiler = producer_action("CondensingBoiler", "HNHT_CondensingBoilerSystem_controlState_bStatusOn")
+        if not bool(scalar("HNHT_CHP2System_CHP_bStatusOn")):
+            chp2 = 0
+        elif scalar("HNHT_CHP2System_selectSetPoint_fSetPoint") == 59:
+            chp2 = 1
+        elif scalar("HNHT_CHP2System_selectSetPoint_fSetPoint") == 74:
+            chp2 = 2
+        else:
+            raise ValueError("CHP2 is on, but its selected setpoint is neither 59 °C nor 74 °C.")
 
-        vsi_on = bool(scalar("HNHT_VSIStorageSystem_controlState_bStatusOn"))
-        vsi = 1
-        if vsi_on:
-            vsi = 2 if bool(scalar("HNHT_VSIStorageSystem_localState_bLoading")) else 0
+        if not bool(scalar("HNHT_CondensingBoilerSystem_controlState_bStatusOn")):
+            boiler = 0
+        elif scalar("HNHT_CondensingBoilerSystem_selectSetPoint_fSetPoint") == 59:
+            boiler = 1
+        elif scalar("HNHT_CondensingBoilerSystem_selectSetPoint_fSetPoint") == 74:
+            boiler = 2
+        else:
+            raise ValueError("Boiler is on, but its selected setpoint is neither 59 °C nor 74 °C.")
+
+        # VSI Storage stepoint is always 34 % in automatic mode
+        if not bool(scalar("HNHT_VSIStorageSystem_controlState_bStatusOn")):
+            vsi = 1
+        elif bool(scalar("HNHT_VSIStorageSystem_localState_bLoading")):
+            vsi = 2
+        else:
+            vsi = 0
 
         return np.array([chp1, chp2, boiler, vsi], dtype=np.int64)
 
