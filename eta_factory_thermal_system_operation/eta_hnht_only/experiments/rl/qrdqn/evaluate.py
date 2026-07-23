@@ -17,7 +17,7 @@ def main() -> None:
             "n_episodes_play": 1,
             "episode_duration": SECONDS_PER_DAY * 14,
             "plot_interval": 1,
-            "use_random_time_slice": False,
+            "use_random_time_slice": False, 
         },
         "environment_specific": {
             "consider_algorithm_permission": False,
@@ -28,6 +28,12 @@ def main() -> None:
             "vsi_storage_mid_init_range": [55, 55],
             "vsi_storage_lower_init_range": [53.5, 53.5],
         },
+        "agent_specific": {
+            "learning_starts": 0,  # start learning immediately with the preloaded buffer
+            "exploration_initial_eps": 0.3,
+            "exploration_fraction": 0.02,
+            "gradient_steps": 4,
+        },
     }
 
     experiment = EtaCtrl(
@@ -37,7 +43,9 @@ def main() -> None:
         config_relpath="experiments/rl/qrdqn",
     )
 
-    experiment.play(series_name="qrdqn_experiment", run_name="experiment_1")
+    experiment.config.settings.agent.pop("policy_kwargs", None)
+
+    experiment.play(series_name="qrdqn_buffer_init", run_name="experiment_1")
 
 
 if __name__ == "__main__":

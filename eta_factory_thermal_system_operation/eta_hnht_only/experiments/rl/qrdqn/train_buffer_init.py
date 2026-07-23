@@ -10,6 +10,7 @@ REPLAY_BUFFER_PATH = HNHT_ROOT / "results" / "qrdqn_automatic_dataset" / "qrdqn_
 def main() -> None:
     config_overwrite = {
         "settings": {
+            "n_episodes_learn": 1000,
             "scenario_time_begin": "2024-08-10 01:00",
             "scenario_time_end": "2025-08-20 00:00",
         },
