@@ -17,7 +17,7 @@ def main() -> None:
             "n_episodes_play": 1,
             "episode_duration": SECONDS_PER_DAY * 14,
             "plot_interval": 1,
-            "use_random_time_slice": False, 
+            "use_random_time_slice": False,
         },
         "environment_specific": {
             "consider_algorithm_permission": False,
