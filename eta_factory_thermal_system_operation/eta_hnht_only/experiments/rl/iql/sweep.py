@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import matplotlib
 import yaml
+
+# W&B executes sweep trials in a worker thread. Select the file-only backend
+# before ETA Ctrl imports any plotting modules so Tkinter is never initialized.
+matplotlib.use("Agg")
 
 from eta_factory_thermal_system_operation.drl_utils.iql.callbacks import (
     IQLWandbCallback,
