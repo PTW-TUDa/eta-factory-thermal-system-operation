@@ -27,15 +27,35 @@ If you want to perform experiments or development work, install Poetry first. Se
 
 ### Install Required Packages
 
-To install the project along with its development dependencies, navigate to the project folder and execute the following command:
-   ```bash
-   poetry sync
-   ```
+To install the project with CPU-only PyTorch and its development dependencies,
+navigate to the project folder and execute:
+
+```bash
+poetry sync
+```
+
+For PyTorch-based training, such as IQL and the Stable-Baselines3 algorithms,
+install the CUDA 12.8 PyTorch build to use a supported NVIDIA GPU:
+
+```bash
+poetry sync --extras gpu
+```
+
+This option only enables GPU execution for code implemented with PyTorch. It
+does not accelerate the FMU simulation, environment stepping, data preparation,
+or code using other computational backends. The installation requires a working
+NVIDIA driver, but not a separately installed CUDA Toolkit. Verify that PyTorch
+detects the GPU with:
+
+```bash
+poetry run python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
+```
 
 Followed by
-   ```bash
-   poetry run pre-commit install
-   ```
+
+```bash
+poetry run pre-commit install
+```
 
 Pre-commit runs the configured checks before commits, fixes some code style issues automatically, and reports problems that need manual attention.
 
