@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from eta_factory_thermal_system_operation.drl_utils.iql.dataset import dataset_sha256
+from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 
 logger = logging.getLogger(__name__)
 
@@ -149,7 +150,7 @@ class IQLWandbCallback(IQLTrainingCallback):
         tags: list[str] | None = None,
         group: str | None = None,
         job_type: str = "iql-training",
-        directory: Path | None = None,
+        directory: Path = WANDB_ROOT,
         mode: str | None = None,
         save_code: bool = True,
         log_model_artifact: bool = True,
@@ -169,7 +170,7 @@ class IQLWandbCallback(IQLTrainingCallback):
         self.tags = list(tags or [])
         self.group = group
         self.job_type = job_type
-        self.directory = Path(directory) if directory is not None else None
+        self.directory = Path(directory)
         self.mode = mode
         self.save_code = save_code
         self.log_model_artifact = log_model_artifact
@@ -199,8 +200,7 @@ class IQLWandbCallback(IQLTrainingCallback):
 
         self._wandb = importlib.import_module("wandb")
         self._metadata = metadata
-        if self.directory is not None:
-            self.directory.mkdir(parents=True, exist_ok=True)
+        self.directory.mkdir(parents=True, exist_ok=True)
         initial_config = {
             **dict(algorithm_config),
             "run": metadata.to_config(),
@@ -213,7 +213,7 @@ class IQLWandbCallback(IQLTrainingCallback):
             "tags": self.tags,
             "group": self.group,
             "job_type": self.job_type,
-            "dir": str(self.directory) if self.directory is not None else None,
+            "dir": str(self.directory),
             "save_code": self.save_code,
             "reinit": "finish_previous",
         }

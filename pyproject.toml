@@ -41,6 +41,10 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Operating System :: OS Independent",
 ]
+exclude = [
+    "eta_factory_thermal_system_operation/**/results/**",
+    "eta_factory_thermal_system_operation/**/wandb/**",
+]
 
 [tool.poetry.dependencies]
 torch = [

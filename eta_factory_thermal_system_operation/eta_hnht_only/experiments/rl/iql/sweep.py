@@ -23,6 +23,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.train
     train_iql,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 
 # Experiment settings: edit these values before running this module.
 DATASET_PATH = HNHT_ROOT / "results" / "iql_datasets" / "automatic_simulation_v0.1.npz"
@@ -84,7 +85,7 @@ def main() -> None:
         project=WANDB_PROJECT,
         entity=WANDB_ENTITY,
         count=SWEEP_TRIAL_COUNT,
-        directory=HNHT_ROOT / "results" / "iql_sweep",
+        directory=WANDB_ROOT,
     )
     coordinator.run(
         lambda callback: run_trial(

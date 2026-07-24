@@ -22,6 +22,7 @@ from eta_factory_thermal_system_operation.drl_utils.iql.dataset import (
 )
 from eta_factory_thermal_system_operation.drl_utils.iql.trainer import IQLTrainer
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 
 logger = logging.getLogger(__name__)
 IQL_ROOT = HNHT_ROOT / "experiments" / "rl" / "iql"
@@ -193,7 +194,7 @@ def main() -> None:
             entity="ETA-Research-Factory",
             run_name="iql_training",
             tags=["iql", "offline_rl", "simulation_data"],
-            directory=checkpoint_path.resolve().parent,
+            directory=WANDB_ROOT,
         ),
     )
 

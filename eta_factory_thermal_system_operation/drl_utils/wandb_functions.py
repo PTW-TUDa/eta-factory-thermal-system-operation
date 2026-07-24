@@ -21,6 +21,7 @@ from wandb.integration.sb3 import WandbCallback
 
 import wandb
 from eta_factory_thermal_system_operation.drl_utils.action_masks import MaskableEtaCtrl
+from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 
 log = logging.getLogger(__name__)
 
@@ -71,7 +72,7 @@ class EtaCtrlWandbCallback(WandbCallback):
         self.gradient_save_freq = gradient_save_freq
         self.verbose = verbose
 
-        wandb_dir = self.config.results_path / self.series_name
+        WANDB_ROOT.mkdir(parents=True, exist_ok=True)
 
         self.run = wandb.init(
             project=self.project,
@@ -79,7 +80,7 @@ class EtaCtrlWandbCallback(WandbCallback):
             config=cfg_to_dict(self.config),
             sync_tensorboard=True,
             name=f"{self.series_name}/{self.run_name}",
-            dir=str(wandb_dir),
+            dir=str(WANDB_ROOT),
             save_code=True,
             reinit="finish_previous",
             tags=self.tags,
@@ -334,13 +335,14 @@ class WandbSweep:
             trial_idx = getattr(self, "_trial_counter", 0)
             custom_series_name = f"{self.series_name}_{trial_idx:03d}"
             self._trial_counter = trial_idx + 1
-            wandb_dir = self.root_path / "results" / custom_series_name
+            WANDB_ROOT.mkdir(parents=True, exist_ok=True)
+            results_dir = self.root_path / "results" / custom_series_name
 
             run_name = "agent"
             _ = wandb.init(
                 sync_tensorboard=True,
                 name=f"{custom_series_name}/{run_name}",
-                dir=str(wandb_dir),
+                dir=str(WANDB_ROOT),
                 save_code=False,
                 reinit="finish_previous",
                 tags=self.tags,
@@ -383,7 +385,7 @@ class WandbSweep:
             assert experiment_play.config.settings.n_environments == 1
 
             wandb_summary = {}
-            wandb_summary_path = wandb_dir / f"{run_name}_wandb_summary.json"
+            wandb_summary_path = results_dir / f"{run_name}_wandb_summary.json"
             try:
                 with Path.open(wandb_summary_path, "r") as f:  # read json file
                     wandb_summary = json.load(f)
