@@ -72,12 +72,6 @@ In this configuration, no actions are overwritten and the HNHT runs in automatic
 
 Create or adapt a state-variable CSV to define the action and observation interface. State-variable interfaces are stored with their experiment family under `eta_hnht_only/experiments`.
 
-RL experiments are grouped by algorithm under `experiments/rl/` and executed as Python modules. For example, vanilla PPO training and MaskablePPO training can be started with:
-
-```shell
-poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.ppo.vanilla.train
-poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.ppo.masked.train
-```
 
 ### Perform Live Experiment
 
