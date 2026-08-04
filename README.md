@@ -8,11 +8,13 @@ The energy- and cost-efficient operation of industrial energy systems is challen
 
 The Python package is located in `eta_factory_thermal_system_operation/`. The most relevant parts are:
 
-- `eta_hnht_only/`: the HNHT use case. It contains ETA Ctrl experiment entry points, controller implementations, environment definitions, state-variable CSV files, scenario data utilities, evaluation code, and result folders.
-- `eta_hnht_only/environment/`: simulation and live environments. The FMU, FMU parameter files, live OPC UA mappings, and `StateVar_*.csv` / `LiveStateVar_*.csv` interface definitions live here.
+- `eta_hnht_only/`: the HNHT use case. It contains controller implementations, environment definitions, scenario data utilities, evaluation code, and result folders.
+- `eta_hnht_only/experiments/`: self-contained experiment families for automatic control, rule-based debugging, the multi-agent market-based controller (MBC), MPC, RL, and FMU parameter identification, together with their experiment-specific configs and state-variable CSVs. RL algorithms are grouped below `experiments/rl/`, starting with PPO.
+- `eta_hnht_only/evaluation/`: shared episode evaluation and plotting scripts.
+- `eta_hnht_only/environment/`: simulation and live environments, the FMU, FMU parameter files, and live OPC UA mappings.
 - `eta_hnht_only/controller/`: controller-side code and configuration for rule-based, MPC, DRL, and market-based control experiments.
 - `eta_hnht_only/linear_model/`: the linear HNHT model used by the MPC controller.
-- `eta_hnht_only/multi_agent_system/`: market-based control components, including traders, market models, pricing models, and message utilities.
+- `eta_hnht_only/market_based_system/`: market-based control components, including traders, market models, pricing models, and message utilities.
 - `common/`: use-case independent helpers, metrics, and state-variable processing.
 - `drl_utils/`: utilities for RL experiments, including action masking, reward helpers, trajectory recording, and Weights and Biases support for callbacks and sweeps.
 - `parameter_identification/`: reusable FMU parameter-identification workflow and helper functions.
@@ -63,19 +65,20 @@ Place `ETAFactory_HNHT_ScenarioData.csv` in `eta_factory_thermal_system_operatio
 The first experiment can be performed once the required packages have been installed and the scenario data is available. To simulate the model with historic scenario data, run:
 
 ```shell
-poetry run python eta_factory_thermal_system_operation/eta_hnht_only/automatic_mode_sim.py
+poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.automatic.evaluate
 ```
 
 In this configuration, no actions are overwritten and the HNHT runs in automatic mode.
 
-Create or adapt a state-variable CSV file in `eta_factory_thermal_system_operation/eta_hnht_only/environment/state_variables` to define the action and observation interface for rule-based control, RL, MPC, or market-based control.
+Create or adapt a state-variable CSV to define the action and observation interface. State-variable interfaces are stored with their experiment family under `eta_hnht_only/experiments`.
+
 
 ### Perform Live Experiment
 
 Live experiments require access to the ETA Factory building automation system. To run a live experiment in automatic mode without setting actions in the real system, use:
 
 ```shell
-poetry run python eta_factory_thermal_system_operation/eta_hnht_only/automatic_mode_live.py
+poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.automatic.live
 ```
 
 ## Simulation Model

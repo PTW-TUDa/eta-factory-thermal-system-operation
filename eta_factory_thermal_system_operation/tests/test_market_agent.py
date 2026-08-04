@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.base.messages import order_msg
-from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.components.market import MarketAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.messages import order_msg
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.market import MarketAgent
 
 
 def _make_market(experiment_config: dict) -> MarketAgent:

@@ -14,12 +14,12 @@ import pandas as pd
 from eta_ctrl.config import ConfigRun
 from eta_ctrl.envs import SimEnv, StateConfig
 from eta_ctrl.util.type_annotations import StepResult, TimeStep
-from hnht_utils.evaluation import EpisodeEvaluator
-from hnht_utils.render import MetricRender, Plotter
-from hnht_utils.reward_calculation import RewardCalculator
 
 from eta_factory_thermal_system_operation.common import metrics
 from eta_factory_thermal_system_operation.drl_utils.trajectory_recorder import TrajectoryRecorder
+from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.plot_bidding_log import (
+    maybe_render_mbc_bidding_plots_after_episode,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
     AutomaticActionMap,
     BaseActionMap,
@@ -27,9 +27,9 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
     MPCActionMapSim,
     RuleBasedActionMap,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.plot_bidding_log import (
-    maybe_render_mas_bidding_plots_after_episode,
-)
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.evaluation import EpisodeEvaluator
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.render import MetricRender, Plotter
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.reward_calculation import RewardCalculator
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
@@ -468,7 +468,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         )
         plotter.render_hnht_only_sim_episode(save_name=self.plot_name_ep)
 
-        maybe_render_mas_bidding_plots_after_episode(
+        maybe_render_mbc_bidding_plots_after_episode(
             series_results_path=self.series_results_path,
             config_run=self.config_run,
             file_name_prefix=self.file_name_prefix,

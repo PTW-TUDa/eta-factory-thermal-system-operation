@@ -154,7 +154,7 @@ class RewardCalculator:
     def _runtime_violation_costs(self, state: dict, previous_state: dict, n_steps: int) -> None:
         """
         Calculates the runtime violation costs. Runtime is given in hours.
-        Optional settings chp{1,2}_runtime_violation_costs default to 0 (e.g. MAS configs).
+        Optional settings chp{1,2}_runtime_violation_costs default to 0 (e.g. MBC configs).
         If CHP runtime is not in previous_state, violation terms are skipped (e.g. DRL keeps full state).
         """
         if n_steps == 0:
