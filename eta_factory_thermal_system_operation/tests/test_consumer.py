@@ -1,8 +1,10 @@
 import pandas as pd
 import pytest
 
-from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.components import consumer as consumer_module
-from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.components.consumer import ConsumerAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components import (
+    consumer as consumer_module,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import ConsumerAgent
 from eta_factory_thermal_system_operation.tests.helpers import make_observation
 
 

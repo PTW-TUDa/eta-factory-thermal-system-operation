@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from eta_factory_thermal_system_operation.eta_hnht_only.multi_agent_system.models.pricing_models import (
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.pricing_models import (
     demand_pricing,
     heat_producer_pricing,
     thermal_network_pricing,

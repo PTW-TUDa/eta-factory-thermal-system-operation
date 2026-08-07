@@ -1,0 +1,66 @@
+{
+    "setup": {
+        "environment_import": "eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_live.HeatingNetworkHighTemperatureLive",
+        "agent_import": "eta_factory_thermal_system_operation.eta_hnht_only.controller.eta_hnht_mpc_agent.HnhtMpcAgent",
+        "norm_wrapper_obs": false,
+        "norm_wrapper_reward": false
+    },
+    "paths": {
+        "scenarios_relpath": "data/",
+        "results_relpath": "results/",
+        "state_file_relpath": "experiments/mpc/state_variables_live.csv"
+    },
+    "settings": {
+        "sampling_time": 300,
+        "save_model_every_x_episodes": 1000,
+        "verbose": 1,
+        "seed": 123,
+        "n_episodes_play": 1,
+        "plot_interval": 1,
+        "scenario_time_begin": "2026-05-05 17:05",
+        "scenario_time_end": "2026-05-09 17:05"
+    },
+    "agent_specific": {
+        "model_import": "linear_model.eta_hnht_only_model.HNHTonlyModel",
+        "solver_name": "gurobi_direct",
+        "MIPGap": 0.005,
+        "action_index": 1,
+        "TimeLimit": 240,
+        "prediction_horizon": 86400
+    },
+    "environment_specific": {
+        "action_space_map":"MPCActionMapLive",
+        "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/experiments/mpc/state_variables_live.csv"],
+        "config_name" : "live_config/glt_hnht_only_mpc",
+        "scenario_time_begin": "2026-05-05 17:05",
+        "scenario_time_end": "2026-05-09 17:05",
+        "random_sampling": false,
+        "buffer_storage_upper_init_range": [60,70],
+        "buffer_storage_mid_init_range": [55,60],
+        "buffer_storage_lower_init_range": [45,55],
+        "vsi_storage_upper_init_range": [60,70],
+        "vsi_storage_mid_init_range": [55,60],
+        "vsi_storage_lower_init_range": [45,55],
+        "consider_algorithm_permission":false,
+        "calculate_reward": false,
+        "reward_settings":{
+            "chp1_switching_costs": 0.4,
+            "chp2_switching_costs": 0.4,
+            "CondensingBoiler_switching_costs":0.1,
+            "vsi_storage_switching_costs":0.1,
+            "chp1_maintenance_costs": 0.41,
+            "chp2_maintenance_costs": 0.41,
+            "termination_costs": 200,
+            "temperature_costs":0.01
+        },
+        "scenario_files":
+            [{
+                "path": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
+                "interpolation_method": "ffill",
+                "time_conversion_str": "%Y-%m-%d %H:%M",
+                "scale_factors": {}
+            }],
+        "model_log_file": true,
+        "nonindex_update_append_string": "[0]"
+    }
+}
