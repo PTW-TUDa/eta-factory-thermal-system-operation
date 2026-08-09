@@ -89,10 +89,10 @@ def main() -> None:
     """Download the enabled signal catalog for the selected historical period."""
 
     signal_catalog = Path(__file__).with_name("eneffco_signals.csv")
-    output_path = HNHT_ROOT / "results" / "iql_real_world" / "data" / "eneffco_raw.csv"
-    from_time = "2024-01-01 00:00:00"
-    to_time = "2024-02-01 00:00:00"
-    interval_seconds = 180
+    output_path = HNHT_ROOT / "experiments" / "rl" / "iql" / "data_sources" / "real_world" / "data" / "eneffco_raw.csv"
+    from_time = "2024-08-10 00:00:00"  # 2024-08-10 00:00:00 min time
+    to_time = "2025-02-09 00:00:00"  # 2025-12-09 00:00:00 max time
+    interval_seconds = 60
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     signals = load_signal_catalog(signal_catalog)
