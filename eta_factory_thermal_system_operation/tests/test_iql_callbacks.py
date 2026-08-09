@@ -133,21 +133,28 @@ def test_wandb_sweep_coordinator_owns_sweep_api(monkeypatch, tmp_path: Path) -> 
     observed_callbacks: list[IQLWandbCallback] = []
     coordinator = IQLWandbSweep(
         sweep_config={"method": "random"},
+        sweep_name="test-sweep",
         project="test-project",
         entity=None,
-        count=2,
         directory=tmp_path,
+        first_trial_number=7,
     )
 
-    sweep_id = coordinator.run(observed_callbacks.append)
+    sweep_id = coordinator.create_sweep()
+    coordinator.run_sweep(
+        sweep_id=sweep_id,
+        trial=observed_callbacks.append,
+        count=2,
+    )
 
     assert sweep_id == "fake-sweep-id"
     assert len(observed_callbacks) == 1
     assert fake_wandb.sweep_kwargs == {
-        "config": {"method": "random"},
+        "config": {"method": "random", "name": "test-sweep"},
         "project": "test-project",
         "entity": None,
     }
+    assert observed_callbacks[0].run_name == "test-sweep/007"
     assert fake_wandb.agent_kwargs == {
         "sweep_id": "fake-sweep-id",
         "count": 2,

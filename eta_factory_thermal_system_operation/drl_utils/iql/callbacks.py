@@ -329,43 +329,39 @@ class IQLWandbSweep:
         self,
         *,
         sweep_config: Mapping[str, Any],
+        sweep_name: str,
         project: str,
         entity: str | None,
-        count: int,
         directory: Path,
         tags: list[str] | None = None,
+        first_trial_number: int = 0,
     ) -> None:
         """Store validated sweep registration and local-agent settings.
 
         Args:
             sweep_config: W&B sweep method, metric, and parameter definitions.
+            sweep_name: Name shown in W&B and used as the prefix of each
+                numbered trial name.
             project: Destination W&B project.
             entity: Optional W&B user or team.
-            count: Number of local trials requested from the W&B agent.
             directory: Local directory used by every trial callback.
             tags: Optional common trial tags.
+            first_trial_number: Number assigned to the first local trial. This
+                allows a resumed sweep to continue local result numbering.
         """
 
-        if count <= 0:
-            raise ValueError("Sweep trial count must be positive.")
-        self.sweep_config = dict(sweep_config)
+        if first_trial_number < 0:
+            raise ValueError("First trial number must not be negative.")
+        self.sweep_config = {**dict(sweep_config), "name": sweep_name}
+        self.sweep_name = sweep_name
         self.project = project
         self.entity = entity
-        self.count = count
         self.directory = Path(directory)
         self.tags = list(tags or ["iql", "offline-rl", "sweep"])
+        self._trial_counter = first_trial_number
 
-    def run(self, trial: Callable[[IQLWandbCallback], None]) -> str:
-        """Register a sweep and execute its trials through fresh callbacks.
-
-        Args:
-            trial: Experiment function that trains and evaluates one candidate.
-                It receives a callback whose ``start`` method obtains the current
-                candidate parameters from W&B.
-
-        Returns:
-            W&B's registered sweep identifier.
-        """
+    def create_sweep(self) -> str:
+        """Register the configured sweep in W&B and return its identifier."""
 
         wandb = importlib.import_module("wandb")
         sweep_id = wandb.sweep(
@@ -373,15 +369,32 @@ class IQLWandbSweep:
             project=self.project,
             entity=self.entity,
         )
+        return str(sweep_id)
+
+    def run_sweep(
+        self,
+        *,
+        sweep_id: str,
+        trial: Callable[[IQLWandbCallback], None],
+        count: int,
+    ) -> None:
+        """Run local trials for a new or existing W&B sweep identifier."""
+
+        if count <= 0:
+            raise ValueError("Sweep trial count must be positive.")
+        wandb = importlib.import_module("wandb")
 
         def execute_trial() -> None:
             """Create an isolated callback and delegate one W&B agent trial."""
 
+            trial_name = f"{self._trial_counter:03d}"
+            self._trial_counter += 1
             callback = IQLWandbCallback(
                 project=self.project,
                 entity=self.entity,
+                run_name=f"{self.sweep_name}/{trial_name}",
                 tags=self.tags,
-                group="iql-sweep",
+                group=self.sweep_name,
                 job_type="iql-sweep-trial",
                 directory=self.directory,
             )
@@ -390,8 +403,19 @@ class IQLWandbSweep:
         wandb.agent(
             sweep_id,
             function=execute_trial,
-            count=self.count,
+            count=count,
             project=self.project,
             entity=self.entity,
         )
-        return str(sweep_id)
+
+    def create_and_run_sweep(
+        self,
+        *,
+        trial: Callable[[IQLWandbCallback], None],
+        count: int,
+    ) -> str:
+        """Create a W&B sweep, run its local trials, and return its identifier."""
+
+        sweep_id = self.create_sweep()
+        self.run_sweep(sweep_id=sweep_id, trial=trial, count=count)
+        return sweep_id

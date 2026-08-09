@@ -1,5 +1,4 @@
 program: eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/iql/sweep.py
-name: iql_hyperparameters
 method: bayes
 metric:
   name: eval/reward_total
