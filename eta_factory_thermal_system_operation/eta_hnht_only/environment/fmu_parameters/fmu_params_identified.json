@@ -1,18 +1,114 @@
 {
-    "name": "identified",
+    "name": "experiment_1",
     "fmu_parameters": {
-        "CHP1System_P_el_nominal": 7799.999999586457,
-        "CHP1System_P_gas_nominal": 28634.182803671414,
-        "CHP1System_P_gas_calibration_factor": 1.1783553777622953,
-        "CHP1System_dp_nominal": 9999.999976214609,
-        "CHP2System_P_el_nominal": 7370.269065442391,
-        "CHP2System_P_gas_nominal": 22981.191410617666,
-        "CHP2System_P_gas_calibration_factor": 1.2899814266761926,
-        "CHP2System_dp_nominal": 5694.165664081583,
-        "CondensingBoilerSystem_P_gas_nominal": 20624.913098479916,
-        "CondensingBoilerSystem_P_gas_calibration_factor": 1.299999999999996,
-        "CondensingBoilerSystem_dp_nominal": 57389.53445473122,
-        "VSIStorageSystem_dp_nominal": 26735.630710700058
+        "CHP1System_P_el_nominal": 7799.998366445433,
+        "CHP1System_P_gas_nominal": 28859.819924421772,
+        "CHP1System_P_gas_calibration_factor": 1.1857896110019797,
+        "CHP1System_dp_nominal": 9999.999999999394,
+        "CHP2System_P_el_nominal": 7425.144983125811,
+        "CHP2System_P_gas_nominal": 23468.04186077391,
+        "CHP2System_P_gas_calibration_factor": 1.2725063404027332,
+        "CHP2System_dp_nominal": 4945.183998383051,
+        "CondensingBoilerSystem_P_gas_nominal": 20739.632640638174,
+        "CondensingBoilerSystem_P_gas_calibration_factor": 1.2999999959560598,
+        "CondensingBoilerSystem_dp_nominal": 55916.933897851406,
+        "VSIStorageSystem_dp_nominal": 26665.47384663971
+    },
+    "fit_metrics": {
+        "metric": "RMSE",
+        "overall": {
+            "rmse_before": 2.9488627914696357,
+            "rmse_after": 2.5974568034620225
+        },
+        "per_output": {
+            "HNHT.CHP1System.P_gas": {
+                "scenario_target": "HNHT_CHP1System_P_gas",
+                "rmse_before": 2.9177004570945893,
+                "rmse_after": 2.074984666370981
+            },
+            "HNHT.CHP1System.P_el": {
+                "scenario_target": "HNHT_CHP1System_P_el",
+                "rmse_before": 0.5311383847990339,
+                "rmse_after": 0.4946440955910339
+            },
+            "HNHT.CHP2System.P_gas": {
+                "scenario_target": "HNHT_CHP2System_P_gas",
+                "rmse_before": 2.8021367944116156,
+                "rmse_after": 1.9585820500999314
+            },
+            "HNHT.CHP2System.P_el": {
+                "scenario_target": "HNHT_CHP2System_P_el",
+                "rmse_before": 0.5830419615432937,
+                "rmse_after": 0.5024308439723397
+            },
+            "HNHT.CondensingBoilerSystem.P_gas": {
+                "scenario_target": "HNHT_CondensingBoilerSystem_P_gas",
+                "rmse_before": 2.9253666330809334,
+                "rmse_after": 2.156899499831351
+            },
+            "HNHT.localState.fLowerTemperature": {
+                "scenario_target": "HNHT_localState_fLowerTemperature",
+                "rmse_before": 5.893341874544412,
+                "rmse_after": 5.797690026988263
+            },
+            "HNHT.localState.fMidTemperature": {
+                "scenario_target": "HNHT_localState_fMidTemperature",
+                "rmse_before": 3.8797445527559615,
+                "rmse_after": 3.3435888996344074
+            },
+            "HNHT.localState.fUpperTemperature": {
+                "scenario_target": "HNHT_localState_fUpperTemperature",
+                "rmse_before": 2.730427222213286,
+                "rmse_after": 2.0622797506179156
+            },
+            "HNHT.VSIStorageSystem.VSIStorage.localState.fLowerTemperature": {
+                "scenario_target": "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature",
+                "rmse_before": 3.1936710074666097,
+                "rmse_after": 2.869347371812501
+            },
+            "HNHT.VSIStorageSystem.VSIStorage.localState.fMidTemperature": {
+                "scenario_target": "HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature",
+                "rmse_before": 0.9822137634144225,
+                "rmse_after": 1.4679013643156729
+            },
+            "HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature": {
+                "scenario_target": "HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature",
+                "rmse_before": 1.3059630652449954,
+                "rmse_after": 1.2206504007988126
+            }
+        },
+        "sim2real_gap": {
+            "buffer_cvrmse": {
+                "before": 6.814972249798059,
+                "after": 6.3083890432211565,
+                "unit": "%"
+            },
+            "vsi_cvrmse": {
+                "before": 3.068731119426218,
+                "after": 2.9480987915087855,
+                "unit": "%"
+            },
+            "el_cvrmse": {
+                "before": -50.60054985689705,
+                "after": -41.69577029110014,
+                "unit": "%"
+            },
+            "gas_cvrmse": {
+                "before": 55.85794423392453,
+                "after": 32.98275317560501,
+                "unit": "%"
+            },
+            "el_energy_relative_error": {
+                "before": -6.844092003381309,
+                "after": -1.9484575171829266,
+                "unit": "%"
+            },
+            "gas_energy_relative_error": {
+                "before": -20.204311050893946,
+                "after": -1.6864284354044328,
+                "unit": "%"
+            }
+        }
     },
     "identification_source": {
         "fmu": "eta_factory_thermal_system_operation\\eta_hnht_only\\environment\\eta_hnht_only.fmu",
