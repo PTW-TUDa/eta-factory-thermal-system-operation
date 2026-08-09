@@ -15,7 +15,7 @@ model CHP2System
   ThermalSystemsControlLib.Components.Valves.ThreeWayValve RV32x(
     redeclare package Medium = Medium,
     k=5,
-    yMin=0.5,
+    yMin=0.9,
     redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData) annotation (Placement(transformation(extent={{60,-40},{80,-20}})));
   ThermalSystemsControlLib.Components.Pumps.Pump PU32x annotation (Placement(transformation(extent={{60,50},{80,70}})));
   ThermalSystemsControlLib.Components.Valves.TwoWayValve SV32x(redeclare ETAFactoryThemalSupplySystems.Records.RV deviceData) annotation (Placement(transformation(extent={{60,-100},{80,-80}})));
