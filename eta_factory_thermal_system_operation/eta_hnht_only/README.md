@@ -142,7 +142,7 @@ The simulation environment is used for controller development, training, and rep
 
 The real-world environment uses the same internal HNHT state representation and maps it to building automation variables via OPC UA. This keeps the simulation and real-world interfaces aligned for sim-to-real transfer.
 
-State-variable configurations are stored beside their experiment entry points under `experiments/`. The former `environment/state_variables/` directory is no longer used.
+State-variable configurations are stored beside their experiment entry points under `experiments/`.
 
 ### Data Conventions
 

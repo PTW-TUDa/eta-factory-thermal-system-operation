@@ -152,8 +152,13 @@ class RewardCalculator:
         state["temperature_costs"] = upper_temp_costs + lower_temp_costs
 
     def _runtime_violation_costs(self, state: dict, previous_state: dict, n_steps: int) -> None:
-        """
-        Calculates the runtime violation costs. Runtime is given in hours.
+        """Calculate runtime violation costs when a CHP is switched off too early.
+
+        CHP runtimes are accumulated by the environments in hours, increasing by
+        ``sampling_time / 3600`` for every timestep that a CHP is on. They can
+        therefore be compared directly with the minimum runtime in hours and
+        remain correct for different experiment sampling times.
+
         Optional settings chp{1,2}_runtime_violation_costs default to 0 (e.g. MBC configs).
         If CHP runtime is not in previous_state, violation terms are skipped (e.g. DRL keeps full state).
         """
@@ -227,11 +232,23 @@ class RewardCalculator:
             )
         )
 
-    def _calc_termination_costs(self, state: dict) -> None:
+    def _calc_termination_costs(self, state: dict, previous_state: dict, n_steps: int) -> None:
+        """Apply termination costs once when algorithm permission becomes unavailable.
+
+        An episode may continue after permission is withdrawn (for example when
+        ``consider_algorithm_permission`` is false). In that case, charging the
+        cost on every following step would make the penalty depend on how long
+        the violation happens to last. A new continuous permission violation is
+        therefore charged only on its first step.
+        """
+        permission_withdrawn = not bool(np.asarray(state["Strategy_localState_bAlgorithmPermission_HNHT"]).squeeze())
+        previous_permission = (
+            bool(np.asarray(previous_state["Strategy_localState_bAlgorithmPermission_HNHT"]).squeeze())
+            if n_steps > 0
+            else True
+        )
         state["termination_costs"] = (
-            self.reward_settings["termination_costs"]
-            if not state["Strategy_localState_bAlgorithmPermission_HNHT"]
-            else 0.0
+            self.reward_settings["termination_costs"] if permission_withdrawn and previous_permission else 0.0
         )
 
     def calc_reward(
@@ -252,7 +269,7 @@ class RewardCalculator:
         self._calc_switch_on_costs(state, previous_state, n_steps)
         self._calc_temperature_costs(state)
         self._runtime_violation_costs(state, previous_state, n_steps)
-        self._calc_termination_costs(state)
+        self._calc_termination_costs(state, previous_state, n_steps)
 
         state["reward_total"] = (
             state["electricity_costs"]
