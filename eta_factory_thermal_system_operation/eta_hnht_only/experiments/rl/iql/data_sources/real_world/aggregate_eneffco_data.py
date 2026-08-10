@@ -7,10 +7,12 @@ from pathlib import Path
 
 import pandas as pd
 
+from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.data_sources.real_world import (
+    plot_eneffco_data,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.eneffco_connector import (
     get_eneffco_data,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +28,19 @@ class EneffcoSignal:
 
     eneffco_id: str
     output_name: str
+    dtype: str
+    valid_min: float | None
+    valid_max: float | None
+    max_change_per_minute: float | None
+    required_for: str
     note: str
     unit: str
+
+
+def _optional_float(value: str | None) -> float | None:
+    """Parse an optional catalog number using either decimal separator."""
+    stripped = (value or "").strip()
+    return float(stripped.replace(",", ".")) if stripped else None
 
 
 def load_signal_catalog(path: Path) -> list[EneffcoSignal]:
@@ -39,6 +52,11 @@ def load_signal_catalog(path: Path) -> list[EneffcoSignal]:
             EneffcoSignal(
                 eneffco_id=(row.get("eneffco_id") or "").strip(),
                 output_name=(row.get("output_name") or row.get("eneffco_id") or "").strip(),
+                dtype=(row.get("dtype") or "float").strip().lower(),
+                valid_min=_optional_float(row.get("valid_min")),
+                valid_max=_optional_float(row.get("valid_max")),
+                max_change_per_minute=_optional_float(row.get("max_change_per_minute")),
+                required_for=(row.get("required_for") or "").strip(),
                 note=(row.get("note") or "").strip(),
                 unit=(row.get("unit") or "").strip(),
             )
@@ -76,11 +94,14 @@ def aggregate_eneffco_data(
 
 
 def save_aggregated_data(data: pd.DataFrame, output_path: Path) -> Path:
-    """Save raw EnEffCo data as a semicolon-separated CSV with named columns."""
+    """Save raw EnEffCo data as a semicolon-separated CSV with UTC timestamps."""
 
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    data.to_csv(output_path, sep=";", decimal=",", index_label="time")
+    data_to_save = data.copy()
+    if isinstance(data_to_save.index, pd.DatetimeIndex) and data_to_save.index.tz is not None:
+        data_to_save.index = data_to_save.index.tz_convert("UTC").tz_localize(None)
+    data_to_save.to_csv(output_path, sep=";", decimal=",", index_label="time")
     logger.info("Saved %s rows and %s signals to %s.", len(data), len(data.columns), output_path)
     return output_path
 
@@ -89,9 +110,11 @@ def main() -> None:
     """Download the enabled signal catalog for the selected historical period."""
 
     signal_catalog = Path(__file__).with_name("eneffco_signals.csv")
-    output_path = HNHT_ROOT / "experiments" / "rl" / "iql" / "data_sources" / "real_world" / "data" / "eneffco_raw.csv"
+    directory = Path(__file__).parent
+    output_path = directory / "data" / "01_eneffco_raw.csv"
+    report_path = directory / "reports" / "01_eneffco_raw.pdf"
     from_time = "2024-08-10 00:00:00"  # 2024-08-10 00:00:00 min time
-    to_time = "2025-02-09 00:00:00"  # 2025-12-09 00:00:00 max time
+    to_time = "2024-08-20 00:00:00"  # 2025-12-09 00:00:00 max time
     interval_seconds = 60
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -106,6 +129,8 @@ def main() -> None:
         interval_seconds=interval_seconds,
     )
     save_aggregated_data(data, output_path)
+
+    plot_eneffco_data.create_catalog_report(data, report_path, signal_catalog)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,9 @@ from pathlib import Path
 
 import pandas as pd
 
+from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.data_sources.real_world import (
+    plot_eneffco_data,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
 logger = logging.getLogger(__name__)
@@ -92,21 +95,41 @@ def prepare_real_world_data(
 
     prepared = raw_data.copy()
     for column in CHP_POWER_COLUMNS:
-        prepared[column] = -prepared[column].abs()
+        prepared[column] = -pd.to_numeric(prepared[column], errors="coerce").abs()
     for column in PUMP_POWER_COLUMNS:
-        prepared[column] = prepared[column].abs()
+        prepared[column] = pd.to_numeric(prepared[column], errors="coerce").abs()
     for column in CHP_GAS_COLUMNS:
-        prepared[column] = prepared[column].abs() * gas_energy_content_kwh_per_m3
-    prepared["HNHT_CondensingBoilerSystem_P_gas"] = prepared["HNHT_CondensingBoilerSystem_P_gas"].abs()
+        prepared[column] = pd.to_numeric(prepared[column], errors="coerce").abs() * gas_energy_content_kwh_per_m3
+    prepared["HNHT_CondensingBoilerSystem_P_gas"] = pd.to_numeric(
+        prepared["HNHT_CondensingBoilerSystem_P_gas"],
+        errors="coerce",
+    ).abs()
 
     prepared["Strategy_localState_bAlgorithmPermission_HNHT"] = derive_algorithm_permission(
         prepared["HNHT_localState_fMidTemperature"], prepared["bproductionmodeactivated"]
     )
-    prepared["hnht_electricity_consumption"] = prepared[[*CHP_POWER_COLUMNS, *PUMP_POWER_COLUMNS]].sum(axis=1)
+    electricity_columns = [*CHP_POWER_COLUMNS, *PUMP_POWER_COLUMNS]
+    prepared["hnht_electricity_consumption"] = prepared[electricity_columns].sum(
+        axis=1,
+        min_count=len(electricity_columns),
+    )
     prepared["eta_without_hnht_electric_power"] = (
         prepared["eta_total_electric_power"] - prepared["hnht_electricity_consumption"]
     )
-    prepared["hnht_gas_consumption"] = prepared[[*CHP_GAS_COLUMNS, "HNHT_CondensingBoilerSystem_P_gas"]].sum(axis=1)
+    gas_columns = [*CHP_GAS_COLUMNS, "HNHT_CondensingBoilerSystem_P_gas"]
+    prepared["hnht_gas_consumption"] = prepared[gas_columns].sum(axis=1, min_count=len(gas_columns))
+
+    scenario_start = scenario_data.index.min()
+    within_scenario = prepared.index >= scenario_start
+    if not within_scenario.any():
+        raise ValueError("Scenario data does not overlap the EnEffCo measurement timestamps")
+    if not within_scenario.all():
+        logger.warning(
+            "Omitting %s EnEffCo rows before scenario coverage begins at %s.",
+            int((~within_scenario).sum()),
+            scenario_start,
+        )
+        prepared = prepared.loc[within_scenario].copy()
 
     scenario_at_measurement_times = scenario_data.reindex(prepared.index, method="ffill")
     if scenario_at_measurement_times[list(SCENARIO_COLUMNS.values())].isna().any().any():
@@ -126,12 +149,16 @@ def load_and_prepare(raw_path: Path, scenario_path: Path) -> pd.DataFrame:
 
 def main() -> None:
     """Prepare the downloaded EnEffCo data and write a separate output CSV."""
-    data_directory = Path(__file__).with_name("data")
-    raw_path = data_directory / "eneffco_raw.csv"
-    output_path = data_directory / "data_prepared.csv"
+    directory = Path(__file__).parent
+    data_directory = directory / "data"
+    raw_path = data_directory / "02_eneffco_cleaned.csv"
+    output_path = data_directory / "03_eneffco_prepared.csv"
+    report_path = directory / "reports" / "03_eneffco_prepared.pdf"
     scenario_path = HNHT_ROOT / "data" / "ETAFactory_HNHT_ScenarioData.csv"
     prepared_data = load_and_prepare(raw_path, scenario_path)
     prepared_data.to_csv(output_path, sep=";", decimal=",", index_label="time")
+
+    plot_eneffco_data.create_catalog_report(prepared_data, report_path, directory / "eneffco_signals.csv")
     logger.info("Prepared %s rows and wrote %s.", len(prepared_data), output_path)
 
 

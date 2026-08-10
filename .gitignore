@@ -1,6 +1,7 @@
 # Data directories
 *results/
 /eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/iql/data_sources/real_world/data/
+/eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/iql/data_sources/real_world/reports/
 
 # Ignore large scenario data files
 /eta_factory_thermal_system_operation/eta_hnht_only/data/*.csv
