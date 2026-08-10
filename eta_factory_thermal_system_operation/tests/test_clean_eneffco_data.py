@@ -35,8 +35,8 @@ def test_cleaning_filters_and_forward_fills_invalid_values() -> None:
     result = clean_eneffco_data.clean_eneffco_data(data, [_signal()])
 
     assert result.data["signal"].tolist() == [1.0, 1.0, 2.0, 2.0, 2.0, 3.0]
-    assert result.invalid_masks["signal"].tolist() == [False, True, False, True, True, False]
-    assert "Filtered total: 3" in result.report_details["signal"]
+    assert result.invalid_masks["signal"].tolist() == [False, True, False, True, False, False]
+    assert "Filtered total: 2" in result.report_details["signal"]
 
 
 def test_cleaning_keeps_leading_invalid_values_missing() -> None:
@@ -73,3 +73,16 @@ def test_blank_optional_filters_are_not_applied() -> None:
 
     assert result.data["signal"].tolist() == [-1000.0, 1000.0]
     assert not result.invalid_masks["signal"].any()
+
+
+def test_maximum_change_is_compared_with_previous_cleaned_value() -> None:
+    index = pd.date_range("2024-01-01", periods=6, freq="min")
+    data = pd.DataFrame({"signal": [50.0, 49.0, 30.0, 31.0, 49.0, 50.0]}, index=index)
+
+    result = clean_eneffco_data.clean_eneffco_data(
+        data,
+        [_signal(valid_min=None, valid_max=None, max_change_per_minute=5.0)],
+    )
+
+    assert result.data["signal"].tolist() == [50.0, 49.0, 49.0, 49.0, 49.0, 50.0]
+    assert result.invalid_masks["signal"].tolist() == [False, False, True, True, False, False]

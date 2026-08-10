@@ -30,7 +30,9 @@ def test_iql_config_uses_project_owned_policy_and_state_variables() -> None:
 
 
 def test_iql_collection_and_evaluation_state_interfaces_are_explicit() -> None:
-    collection = _read_state_roles(IQL_ROOT / "data_sources" / "simulation" / "state_variables_collection.csv")
+    collection = _read_state_roles(
+        IQL_ROOT / "data_sources" / "simulation" / "state_variables_automatic_transition_recording.csv"
+    )
     evaluation = _read_state_roles(IQL_ROOT / "data_sources" / "simulation" / "state_variables.csv")
 
     assert len(collection["actions"]) == 0
@@ -45,7 +47,7 @@ def test_iql_collection_and_evaluation_state_interfaces_are_explicit() -> None:
     assert evaluation["observations"] <= collection["observations"]
 
     collection_external_ids = _read_external_ids(
-        IQL_ROOT / "data_sources" / "simulation" / "state_variables_collection.csv"
+        IQL_ROOT / "data_sources" / "simulation" / "state_variables_automatic_transition_recording.csv"
     )
     assert collection_external_ids["HNHT_CHP1System_selectSetPoint_fSetPoint"] == (
         "HNHT.CHP1System.selectSetPoint.fSetPoint"

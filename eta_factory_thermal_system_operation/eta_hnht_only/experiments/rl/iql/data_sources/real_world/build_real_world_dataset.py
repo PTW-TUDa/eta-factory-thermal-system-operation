@@ -1,0 +1,248 @@
+"""Build a canonical IQL NPZ dataset from prepared real-world measurements."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from eta_factory_thermal_system_operation.drl_utils.iql.dataset import (
+    DATASET_SCHEMA_VERSION,
+    OfflineDataset,
+    dataset_sha256,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.data_sources.simulation.prepare import (
+    read_agent_observation_names,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
+    ActionMapConverter,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.reward_calculation import (
+    RewardCalculator,
+)
+
+logger = logging.getLogger(__name__)
+
+ComponentActionRecovery = Callable[[pd.Series, pd.Series], np.ndarray]
+
+
+def recover_chp1_action(current_state: pd.Series, next_state: pd.Series) -> int:
+    """Recover CHP1 action: 0=off, 1=59 degC, 2=74 degC."""
+    raise NotImplementedError("Implement CHP1 action recovery from the measured current and next state.")
+
+
+def recover_chp2_action(current_state: pd.Series, next_state: pd.Series) -> int:
+    """Recover CHP2 action: 0=off, 1=59 degC, 2=74 degC."""
+    raise NotImplementedError("Implement CHP2 action recovery from the measured current and next state.")
+
+
+def recover_boiler_action(current_state: pd.Series, next_state: pd.Series) -> int:
+    """Recover boiler action: 0=off, 1=59 degC, 2=74 degC."""
+    raise NotImplementedError("Implement boiler action recovery from the measured current and next state.")
+
+
+def recover_vsi_action(current_state: pd.Series, next_state: pd.Series) -> int:
+    """Recover VSI action: 0=discharge, 1=idle, 2=charge."""
+    raise NotImplementedError("Implement VSI action recovery from the measured current and next state.")
+
+
+def recover_component_actions(current_state: pd.Series, next_state: pd.Series) -> np.ndarray:
+    """Recover the common ``[CHP1, CHP2, boiler, VSI]`` action vector."""
+    return np.asarray(
+        [
+            recover_chp1_action(current_state, next_state),
+            recover_chp2_action(current_state, next_state),
+            recover_boiler_action(current_state, next_state),
+            recover_vsi_action(current_state, next_state),
+        ],
+        dtype=np.int64,
+    )
+
+
+def convert_recovered_action(
+    current_state: pd.Series,
+    next_state: pd.Series,
+    action_recovery: ComponentActionRecovery,
+) -> int:
+    """Recover a component action and convert it to ``Discrete(81)``."""
+    component_actions = action_recovery(current_state, next_state)
+    converted = ActionMapConverter.convert(
+        component_actions,
+        source_action_map=ActionMapConverter.MULTI_DISCRETE,
+        target_action_map=ActionMapConverter.DISCRETE,
+    )
+    return int(converted)
+
+
+def select_sampling_boundaries(data: pd.DataFrame, sampling_time_seconds: int) -> pd.DataFrame:
+    """Select exact measurement rows on a regular target sampling grid."""
+    if not isinstance(data.index, pd.DatetimeIndex):
+        raise ValueError("Prepared real-world data must have a DatetimeIndex")
+    if data.index.has_duplicates or not data.index.is_monotonic_increasing:
+        raise ValueError("Prepared real-world timestamps must be sorted and unique")
+    if sampling_time_seconds <= 0:
+        raise ValueError("sampling_time_seconds must be positive")
+
+    frequency = pd.Timedelta(seconds=sampling_time_seconds)
+    first_boundary = data.index[0].ceil(frequency)
+    boundaries = pd.date_range(first_boundary, data.index[-1], freq=frequency)
+    return data.reindex(boundaries)
+
+
+def _reward_config_digest(reward_settings: Mapping[str, Any]) -> str:
+    serialized = json.dumps(dict(reward_settings), sort_keys=True).encode()
+    return hashlib.sha256(serialized).hexdigest()
+
+
+def build_real_world_dataset(
+    prepared_data: pd.DataFrame,
+    *,
+    state_file: Path,
+    reward_settings: Mapping[str, Any],
+    sampling_time_seconds: int,
+    action_recovery: ComponentActionRecovery = recover_component_actions,
+    consider_algorithm_permission: bool = True,
+) -> OfflineDataset:
+    """Build aligned ``(s, a, r, s_next)`` transitions from prepared data.
+
+    Policy observations and their order come from ``state_file``. The prepared
+    input is expected to be complete; missing or non-finite required values
+    fail validation before transition construction. Actions are recovered from
+    the current/next measurement pair, converted from the four-component
+    representation to ``Discrete(81)``, and stored in the canonical
+    :class:`OfflineDataset` schema.
+    """
+    observation_names = read_agent_observation_names(state_file)
+    required_state_columns = tuple(sorted(RewardCalculator.REQUIRED_STATE_KEYS))
+    required_columns = set(observation_names) | set(required_state_columns)
+    missing_columns = required_columns - set(prepared_data.columns)
+    if missing_columns:
+        raise ValueError(f"Prepared real-world data is missing required columns: {sorted(missing_columns)}")
+
+    sampled = select_sampling_boundaries(prepared_data, sampling_time_seconds)
+    finite_columns = tuple(sorted(required_columns))
+    numeric_required = sampled[list(finite_columns)].apply(pd.to_numeric, errors="coerce")
+    non_finite = ~np.isfinite(numeric_required.to_numpy(dtype=float))
+    if non_finite.any():
+        invalid_columns = [
+            column for column, invalid in zip(finite_columns, non_finite.any(axis=0), strict=True) if invalid
+        ]
+        raise ValueError(f"Prepared real-world data contains missing or non-finite values in: {invalid_columns}")
+
+    reward_calculator = RewardCalculator(sampling_time_seconds, dict(reward_settings))
+    observations: list[np.ndarray] = []
+    actions: list[int] = []
+    rewards: list[float] = []
+    next_observations: list[np.ndarray] = []
+    terminated: list[bool] = []
+    truncated: list[bool] = []
+    episode_ids: list[int] = []
+    timesteps: list[int] = []
+    episode_id = 0
+    timestep = 0
+    for position in range(len(sampled) - 1):
+        current_state = sampled.iloc[position]
+        next_state = sampled.iloc[position + 1]
+        if consider_algorithm_permission and not bool(current_state["Strategy_localState_bAlgorithmPermission_HNHT"]):
+            continue
+
+        try:
+            action = convert_recovered_action(current_state, next_state, action_recovery)
+        except (KeyError, TypeError, ValueError, NotImplementedError) as error:
+            timestamp = sampled.index[position]
+            raise ValueError(f"Could not recover action for transition starting at {timestamp}.") from error
+
+        reward_state = next_state.to_dict()
+        previous_state = current_state.to_dict()
+        reward = reward_calculator.calc_reward(reward_state, previous_state, timestep)
+        if not np.isfinite(reward):
+            raise ValueError(f"Reward is non-finite for transition starting at {sampled.index[position]}.")
+
+        observations.append(current_state[list(observation_names)].to_numpy(dtype=np.float32))
+        actions.append(action)
+        rewards.append(reward)
+        next_observations.append(next_state[list(observation_names)].to_numpy(dtype=np.float32))
+        is_terminated = consider_algorithm_permission and not bool(
+            next_state["Strategy_localState_bAlgorithmPermission_HNHT"]
+        )
+        terminated.append(is_terminated)
+        truncated.append(False)
+        episode_ids.append(episode_id)
+        timesteps.append(timestep)
+        if is_terminated:
+            episode_id += 1
+            timestep = 0
+        else:
+            timestep += 1
+
+    if not rewards:
+        raise ValueError("No real-world transitions could be built.")
+    if not terminated[-1]:
+        truncated[-1] = True
+
+    metadata = {
+        "schema_version": DATASET_SCHEMA_VERSION,
+        "observation_names": list(observation_names),
+        "action_map": ActionMapConverter.DISCRETE,
+        "sampling_time_seconds": sampling_time_seconds,
+        "source_type": "real_world",
+        "source_controller": "automatic",
+        "source_interval": {
+            "begin": str(sampled.index[0]),
+            "end": str(sampled.index[-1]),
+        },
+        "reward_config_digest": _reward_config_digest(reward_settings),
+    }
+    return OfflineDataset(
+        observations=np.stack(observations),
+        actions=np.asarray(actions),
+        rewards=np.asarray(rewards),
+        next_observations=np.stack(next_observations),
+        terminated=np.asarray(terminated),
+        truncated=np.asarray(truncated),
+        episode_id=np.asarray(episode_ids),
+        timestep=np.asarray(timesteps),
+        metadata=metadata,
+    )
+
+
+def main() -> None:
+    """Build the selected prepared real-world dataset."""
+    directory = Path(__file__).parent
+    iql_directory = directory.parents[1]
+    input_path = directory / "data" / "03_eneffco_prepared.csv"
+    output_path = directory / "data" / "04_eneffco_dataset.npz"
+    state_file = iql_directory / "data_sources" / "simulation" / "state_variables.csv"
+    config_path = iql_directory / "config.json"
+
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    sampling_time_seconds = int(config["settings"]["sampling_time"])
+    environment_config = config["environment_specific"]
+    prepared_data = pd.read_csv(input_path, sep=";", decimal=",", index_col="time", parse_dates=True)
+    dataset = build_real_world_dataset(
+        prepared_data,
+        state_file=state_file,
+        reward_settings=environment_config["reward_settings"],
+        sampling_time_seconds=sampling_time_seconds,
+        action_recovery=recover_component_actions,
+        consider_algorithm_permission=bool(environment_config["consider_algorithm_permission"]),
+    )
+    dataset.save(output_path)
+    logger.info(
+        "Saved %s transitions from %s episodes to %s (sha256=%s).",
+        dataset.n_transitions,
+        dataset.episode_ids.size,
+        output_path,
+        dataset_sha256(output_path),
+    )
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    main()

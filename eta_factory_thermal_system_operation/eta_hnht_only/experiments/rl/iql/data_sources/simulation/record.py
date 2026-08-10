@@ -19,7 +19,9 @@ def main() -> None:
 
     config_overwrite = {
         "paths": {
-            "state_file_relpath": "experiments/rl/iql/data_sources/simulation/state_variables_collection.csv",
+            "state_file_relpath": (
+                "experiments/rl/iql/data_sources/simulation/state_variables_automatic_transition_recording.csv"
+            ),
         },
         "settings": {
             "sampling_time": 180,

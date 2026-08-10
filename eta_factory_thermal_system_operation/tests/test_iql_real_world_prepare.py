@@ -14,8 +14,15 @@ def test_prepare_real_world_data_adds_permission_prices_and_consistent_reward_un
     index = pd.date_range("2024-08-10 00:00:00", periods=7, freq="min")
     raw_data = pd.DataFrame(
         {
+            "HNHT_localState_fUpperTemperature": [50.0] * 7,
             "HNHT_localState_fMidTemperature": [42.0, 39.0, 44.0, 45.0, 44.0, 49.0, 50.0],
+            "HNHT_CHP1System_CHP_bStatusOn": [False, True, True, False, True, True, True],
+            "HNHT_CHP2System_CHP_bStatusOn": [False] * 7,
+            "HNHT_VSIStorageSystem_PU305_bStatusOn": [False, False, True, True, False, False, False],
             "bproductionmodeactivated": [False, False, False, False, True, True, True],
+            "hex1_thermal_load": [1.0] * 7,
+            "central_machine_heating_thermal_load": [2.0] * 7,
+            "static_heating_thermal_load": [3.0] * 7,
             "eta_total_electric_power": [10.0] * 7,
             "HNHT_CHP1System_P_el": [6.0] * 7,
             "HNHT_CHP2System_P_el": [8.0] * 7,
@@ -31,6 +38,7 @@ def test_prepare_real_world_data_adds_permission_prices_and_consistent_reward_un
     )
     scenario_data = pd.DataFrame(
         {
+            "bheatingmodeactivated": [1.0],
             "electricity_price_euro_per_kWh": [0.2],
             "feed_in_tariff_euro_per_kWh": [0.1],
             "chp_remuneration_self_consumption_euro_per_kWh": [0.05],
@@ -64,6 +72,11 @@ def test_prepare_real_world_data_adds_permission_prices_and_consistent_reward_un
     assert prepared["feed_in_tariff"].tolist() == [0.1] * 7
     assert prepared["chp_remuneration_self_consumption"].tolist() == [0.05] * 7
     assert prepared["price_gas_00h"].tolist() == [0.08] * 7
+    assert prepared["bProductionModeActivated"].tolist() == [0, 0, 0, 0, 1, 1, 1]
+    assert prepared["bHeatingModeActivated"].tolist() == [1.0] * 7
+    assert prepared["HNHT_VSIStorageSystem_localState_bLoading"].tolist() == [0, 0, 1, 1, 0, 0, 0]
+    assert prepared["total_thermal_load"].tolist() == [6.0] * 7
+    assert prepared["absolute_temperature_error"].tolist() == [5.0, 5.0, 5.0, 5.0, 20.0, 20.0, 20.0]
 
 
 def test_save_aggregated_data_converts_timezone_aware_index_to_utc(monkeypatch) -> None:
@@ -83,8 +96,15 @@ def test_prepare_keeps_derived_consumption_missing_when_an_input_is_missing() ->
     index = pd.date_range("2024-08-10", periods=1, freq="min")
     raw_data = pd.DataFrame(
         {
+            "HNHT_localState_fUpperTemperature": [50.0],
             "HNHT_localState_fMidTemperature": [50.0],
+            "HNHT_CHP1System_CHP_bStatusOn": [False],
+            "HNHT_CHP2System_CHP_bStatusOn": [False],
+            "HNHT_VSIStorageSystem_PU305_bStatusOn": [False],
             "bproductionmodeactivated": [False],
+            "hex1_thermal_load": [1.0],
+            "central_machine_heating_thermal_load": [2.0],
+            "static_heating_thermal_load": [3.0],
             "eta_total_electric_power": [10.0],
             "HNHT_CHP1System_P_el": [6.0],
             "HNHT_CHP2System_P_el": [8.0],
@@ -100,6 +120,7 @@ def test_prepare_keeps_derived_consumption_missing_when_an_input_is_missing() ->
     )
     scenario_data = pd.DataFrame(
         {
+            "bheatingmodeactivated": [1.0],
             "electricity_price_euro_per_kWh": [0.2],
             "feed_in_tariff_euro_per_kWh": [0.1],
             "chp_remuneration_self_consumption_euro_per_kWh": [0.05],
@@ -119,8 +140,15 @@ def test_prepare_omits_measurements_outside_scenario_coverage() -> None:
     index = pd.date_range("2024-08-10", periods=2, freq="min")
     raw_data = pd.DataFrame(
         {
+            "HNHT_localState_fUpperTemperature": [50.0, 50.0],
             "HNHT_localState_fMidTemperature": [50.0, 50.0],
+            "HNHT_CHP1System_CHP_bStatusOn": [False, False],
+            "HNHT_CHP2System_CHP_bStatusOn": [False, False],
+            "HNHT_VSIStorageSystem_PU305_bStatusOn": [False, False],
             "bproductionmodeactivated": [False, False],
+            "hex1_thermal_load": [1.0, 1.0],
+            "central_machine_heating_thermal_load": [2.0, 2.0],
+            "static_heating_thermal_load": [3.0, 3.0],
             "eta_total_electric_power": [10.0, 10.0],
             "HNHT_CHP1System_P_el": [6.0, 6.0],
             "HNHT_CHP2System_P_el": [8.0, 8.0],
@@ -136,6 +164,7 @@ def test_prepare_omits_measurements_outside_scenario_coverage() -> None:
     )
     scenario_data = pd.DataFrame(
         {
+            "bheatingmodeactivated": [1.0],
             "electricity_price_euro_per_kWh": [0.2],
             "feed_in_tariff_euro_per_kWh": [0.1],
             "chp_remuneration_self_consumption_euro_per_kWh": [0.05],

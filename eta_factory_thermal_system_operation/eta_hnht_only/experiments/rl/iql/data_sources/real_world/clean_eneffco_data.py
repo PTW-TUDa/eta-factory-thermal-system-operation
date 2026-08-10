@@ -6,6 +6,7 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.data_sources.real_world import (
@@ -31,6 +32,38 @@ def _format_range(values: pd.Series) -> str:
     if finite_values.empty:
         return "not available"
     return f"{finite_values.min():g} to {finite_values.max():g}"
+
+
+def _filter_excessive_changes(
+    values: pd.Series,
+    point_invalid: pd.Series,
+    elapsed_minutes: pd.Series,
+    max_change_per_minute: float,
+) -> tuple[pd.Series, pd.Series]:
+    """Compare each candidate with the previous cleaned value."""
+    filtered = values.to_numpy(dtype=float, copy=True)
+    invalid = point_invalid.to_numpy(dtype=bool)
+    elapsed = elapsed_minutes.to_numpy(dtype=float)
+    excessive_change = np.zeros(len(values), dtype=bool)
+    previous_cleaned: float | None = None
+    for position in range(len(filtered)):
+        if invalid[position]:
+            if previous_cleaned is not None:
+                filtered[position] = previous_cleaned
+            continue
+
+        candidate = filtered[position]
+        if previous_cleaned is not None:
+            allowed_change = max_change_per_minute * elapsed[position]
+            if abs(candidate - previous_cleaned) > allowed_change:
+                excessive_change[position] = True
+                filtered[position] = previous_cleaned
+                continue
+        previous_cleaned = candidate
+    return (
+        pd.Series(filtered, index=values.index, name=values.name),
+        pd.Series(excessive_change, index=values.index),
+    )
 
 
 def clean_eneffco_data(data: pd.DataFrame, signals: list[aggregate_eneffco_data.EneffcoSignal]) -> CleaningResult:
@@ -70,18 +103,26 @@ def clean_eneffco_data(data: pd.DataFrame, signals: list[aggregate_eneffco_data.
         missing = numeric.isna()
         below_min = pd.Series(False, index=data.index)
         above_max = pd.Series(False, index=data.index)
-        excessive_change = pd.Series(False, index=data.index)
         if signal.valid_min is not None:
             below_min = numeric < signal.valid_min
         if signal.valid_max is not None:
             above_max = numeric > signal.valid_max
-        if signal.max_change_per_minute is not None:
-            change_per_minute = numeric.diff().abs().div(elapsed_minutes)
-            excessive_change = change_per_minute > signal.max_change_per_minute
 
-        invalid = missing | below_min | above_max | excessive_change
-        filtered = numeric.mask(invalid)
-        cleaned[column_name] = filtered.ffill()
+        point_invalid = missing | below_min | above_max
+        filtered = numeric.mask(point_invalid)
+        if signal.max_change_per_minute is None:
+            cleaned[column_name] = filtered.ffill()
+            excessive_change = pd.Series(False, index=data.index)
+        else:
+            filtered, excessive_change = _filter_excessive_changes(
+                filtered,
+                point_invalid,
+                elapsed_minutes,
+                signal.max_change_per_minute,
+            )
+            cleaned[column_name] = filtered
+
+        invalid = point_invalid | excessive_change
         invalid_masks[column_name] = invalid
         report_details[column_name] = (
             "Filter results",

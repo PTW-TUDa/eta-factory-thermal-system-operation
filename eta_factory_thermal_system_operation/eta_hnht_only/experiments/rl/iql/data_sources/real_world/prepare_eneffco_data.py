@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.data_sources.real_world import (
@@ -31,11 +32,38 @@ PUMP_POWER_COLUMNS = (
 )
 CHP_POWER_COLUMNS = ("HNHT_CHP1System_P_el", "HNHT_CHP2System_P_el")
 SCENARIO_COLUMNS = {
+    "bHeatingModeActivated": "bheatingmodeactivated",
     "price_electricity_00h": "electricity_price_euro_per_kWh",
     "feed_in_tariff": "feed_in_tariff_euro_per_kWh",
     "chp_remuneration_self_consumption": "chp_remuneration_self_consumption_euro_per_kWh",
     "price_gas_00h": "gas_price_euro_per_kWh",
 }
+
+
+def derive_runtime_hours(status: pd.Series) -> pd.Series:
+    """Derive consecutive component runtime in hours from a status signal."""
+    if not isinstance(status.index, pd.DatetimeIndex):
+        raise ValueError("Runtime derivation requires a DatetimeIndex")
+    sample_interval = status.index.to_series().diff().median() if len(status.index) > 1 else pd.Timedelta(minutes=1)
+    if pd.isna(sample_interval) or sample_interval <= pd.Timedelta(0):
+        sample_interval = pd.Timedelta(minutes=1)
+
+    runtime_hours: list[float] = []
+    runtime = 0.0
+    previous_timestamp: pd.Timestamp | None = None
+    for timestamp, is_on in status.items():
+        if pd.isna(is_on):
+            runtime_hours.append(float("nan"))
+            runtime = 0.0
+        elif bool(is_on):
+            elapsed = sample_interval if previous_timestamp is None else timestamp - previous_timestamp
+            runtime += elapsed.total_seconds() / 3600
+            runtime_hours.append(runtime)
+        else:
+            runtime = 0.0
+            runtime_hours.append(runtime)
+        previous_timestamp = timestamp
+    return pd.Series(runtime_hours, index=status.index)
 
 
 def derive_algorithm_permission(mid_temperature: pd.Series, production_mode: pd.Series) -> pd.Series:
@@ -80,8 +108,15 @@ def prepare_real_world_data(
     aligned to the measurement timestamps using forward fill.
     """
     required_raw_columns = {
+        "HNHT_localState_fUpperTemperature",
         "HNHT_localState_fMidTemperature",
+        "HNHT_CHP1System_CHP_bStatusOn",
+        "HNHT_CHP2System_CHP_bStatusOn",
+        "HNHT_VSIStorageSystem_PU305_bStatusOn",
         "bproductionmodeactivated",
+        "hex1_thermal_load",
+        "central_machine_heating_thermal_load",
+        "static_heating_thermal_load",
         "eta_total_electric_power",
         "HNHT_CondensingBoilerSystem_P_gas",
         *CHP_GAS_COLUMNS,
@@ -107,6 +142,29 @@ def prepare_real_world_data(
 
     prepared["Strategy_localState_bAlgorithmPermission_HNHT"] = derive_algorithm_permission(
         prepared["HNHT_localState_fMidTemperature"], prepared["bproductionmodeactivated"]
+    )
+    prepared["bProductionModeActivated"] = pd.to_numeric(
+        prepared["bproductionmodeactivated"],
+        errors="coerce",
+    )
+    prepared["HNHT_VSIStorageSystem_localState_bLoading"] = pd.to_numeric(
+        prepared["HNHT_VSIStorageSystem_PU305_bStatusOn"],
+        errors="coerce",
+    )
+    prepared["HNHT_CHP1System_CHP_runtime"] = derive_runtime_hours(prepared["HNHT_CHP1System_CHP_bStatusOn"])
+    prepared["HNHT_CHP2System_CHP_runtime"] = derive_runtime_hours(prepared["HNHT_CHP2System_CHP_bStatusOn"])
+    thermal_load_columns = ["hex1_thermal_load", "central_machine_heating_thermal_load", "static_heating_thermal_load"]
+    prepared["total_thermal_load"] = prepared[thermal_load_columns].sum(
+        axis=1,
+        min_count=len(thermal_load_columns),
+    )
+    production_mode = prepared["bProductionModeActivated"]
+    target_temperature = pd.Series(
+        np.where(production_mode == 1, 70.0, 55.0),
+        index=prepared.index,
+    ).mask(production_mode.isna())
+    prepared["absolute_temperature_error"] = (target_temperature - prepared["HNHT_localState_fUpperTemperature"]).clip(
+        lower=0
     )
     electricity_columns = [*CHP_POWER_COLUMNS, *PUMP_POWER_COLUMNS]
     prepared["hnht_electricity_consumption"] = prepared[electricity_columns].sum(
