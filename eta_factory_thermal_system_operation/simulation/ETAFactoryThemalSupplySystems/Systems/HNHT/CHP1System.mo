@@ -15,7 +15,7 @@ model CHP1System
   ThermalSystemsControlLib.Components.Valves.ThreeWayValve RV32x(
     redeclare package Medium = Medium,
     k=5,
-    yMin=0.5,
+    yMin=0.9,
     redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData) annotation (Placement(transformation(extent={{60,-40},{80,-20}})));
   ThermalSystemsControlLib.Components.Pumps.Pump PU32x(pumpType=1) annotation (Placement(transformation(extent={{60,50},{80,70}})));
   ThermalSystemsControlLib.Components.Valves.TwoWayValve SV32x(redeclare ETAFactoryThemalSupplySystems.Records.RV deviceData) annotation (Placement(transformation(extent={{60,-100},{80,-80}})));
@@ -30,7 +30,7 @@ model CHP1System
   Modelica.Blocks.Sources.IntegerExpression integerExpression(y=1) annotation (Placement(transformation(extent={{44,-18},{52,-6}})));
   Modelica.Blocks.Sources.IntegerExpression integerExpression1(y=0) annotation (Placement(transformation(extent={{-20,-80},{0,-60}})));
   Modelica.Blocks.Sources.IntegerExpression integerExpression2(y=2) annotation (Placement(transformation(extent={{38,-50},{46,-36}})));
-  Modelica.Fluid.Sensors.Temperature temperature1(redeclare package Medium = Medium) annotation (Placement(transformation(extent={{146,-44},{126,-24}})));
+  Modelica.Fluid.Sensors.Temperature temperature1(redeclare package Medium = Medium) annotation (Placement(transformation(extent={{146,-52},{126,-32}})));
   Modelica.Blocks.Sources.RealExpression realExpression1(y=20) annotation (Placement(transformation(extent={{-80,-60},{-60,-40}})));
   Modelica.Blocks.Math.Add add(k2=-1) annotation (Placement(transformation(extent={{-20,-40},{0,-20}})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe2(
@@ -62,6 +62,8 @@ model CHP1System
         rotation=180,
         origin={40,158})));
   parameter Boolean use_PressureLoss=true "= true to consider pressure loss";
+  Modelica.Thermal.HeatTransfer.Celsius.FromKelvin fromKelvin annotation (Placement(transformation(extent={{120,-52},{100,-32}})));
+  Modelica.Thermal.HeatTransfer.Celsius.FromKelvin fromKelvin1 annotation (Placement(transformation(extent={{88,40},{78,50}})));
 equation
   connect(CHP.port_a, RV32x.port_b) annotation (Line(points={{80,-8},{80,-20}}, color={0,127,255}));
   connect(SV32x.port_a, port_a) annotation (Line(points={{80,-100},{100,-100}}, color={0,127,255}));
@@ -87,10 +89,8 @@ equation
   connect(PU32x.nControlModeAutomatic,SV32x. nControlModeAutomatic) annotation (Line(points={{58,55},{30,55},{30,-95},{58,-95}}, color={255,127,0}));
   connect(integerExpression2.y,RV32x. nControlModeAutomatic) annotation (Line(points={{46.4,-43},{52,-43},{52,-36},{56,-36},{56,-35},{58,-35}},
                                                                                                                                              color={255,127,0}));
-  connect(temperature1.port,RV32x. port_b) annotation (Line(points={{136,-44},{136,-48},{94,-48},{94,-22},{84,-22},{84,-20},{80,-20}},
+  connect(temperature1.port,RV32x. port_b) annotation (Line(points={{136,-52},{136,-48},{94,-48},{94,-22},{84,-22},{84,-20},{80,-20}},
                                                                                         color={0,127,255}));
-  connect(RV32x.fTemperatureExternal, temperature1.T) annotation (Line(points={{65,-42},{108,-42},{108,-40},{122,-40},{122,-34},{129,-34}},
-                                                                                                                     color={0,0,127}));
   connect(realExpression1.y, add.u2) annotation (Line(points={{-59,-50},{-40,-50},{-40,-36},{-22,-36}}, color={0,0,127}));
   connect(add.u1, CHP.fSetPointAutomatic) annotation (Line(points={{-22,-24},{-30,-24},{-30,30},{52,30},{52,3},{58,3}}, color={0,0,127}));
   connect(add.y,RV32x. fSetPointAutomatic) annotation (Line(points={{1,-30},{58,-30},{58,-29}}, color={0,0,127}));
@@ -104,7 +104,6 @@ equation
   connect(PU32x.fThermalPowerExternal,SV32x. fThermalPowerExternal) annotation (Line(points={{75,48},{76,48},{76,-102},{75,-102}},         color={0,0,127}));
   connect(RV32x.port_a1, pipe2.port_b) annotation (Line(points={{80,-30},{100,-30},{100,20}}, color={0,127,255}));
   connect(pipe2.port_a,PU32x. port_b) annotation (Line(points={{100,40},{100,70},{80,70}}, color={0,127,255}));
-  connect(PU32x.fTemperatureExternal, WMZ32x.fFeedTemperature) annotation (Line(points={{65,48},{68,48},{68,44},{96,44},{96,-60},{82,-60}}, color={0,0,127}));
   connect(SV32x.fTemperatureExternal, SV32x.fThermalPowerExternal) annotation (Line(points={{65,-102},{66,-102},{66,-88},{76,-88},{76,-102},{75,-102}}, color={0,0,127}));
   connect(CHP.port_b, pipe1.port_a) annotation (Line(points={{80,12},{80,20}}, color={0,127,255}));
   connect(pipe1.port_b, PU32x.port_a) annotation (Line(points={{80,40},{80,50}}, color={0,127,255}));
@@ -114,5 +113,9 @@ equation
   connect(gain1.y, P_gas) annotation (Line(points={{88.2,-2},{96,-2},{96,-10},{110,-10}}, color={0,0,127}));
   connect(SV32x.fOperatingPoint, greaterThreshold_SV32x.u) annotation (Line(points={{70,-79},{70,158},{52,158}}, color={0,0,127}));
   connect(greaterThreshold_SV32x.y, systemFlowControl.bStatusOn_Components[1]) annotation (Line(points={{29,158},{-30,158},{-30,81}}, color={255,0,255}));
+  connect(RV32x.fTemperatureExternal, fromKelvin.Celsius) annotation (Line(points={{65,-42},{99,-42}}, color={0,0,127}));
+  connect(fromKelvin1.Celsius, PU32x.fTemperatureExternal) annotation (Line(points={{77.5,45},{72,45},{72,48},{65,48}}, color={0,0,127}));
+  connect(fromKelvin1.Kelvin, temperature.T) annotation (Line(points={{89,45},{91,45},{91,90}}, color={0,0,127}));
+  connect(fromKelvin.Kelvin, temperature1.T) annotation (Line(points={{122,-42},{129,-42}}, color={0,0,127}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(coordinateSystem(preserveAspectRatio=false)));
 end CHP1System;

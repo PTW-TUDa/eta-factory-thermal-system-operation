@@ -122,7 +122,7 @@ equation
   connect(SV306.fTemperatureExternal,PU306. fSetPointAutomatic) annotation (Line(points={{85,72},{84,72},{84,76},{50,76},{50,90},{58,90},{58,89}}, color={0,0,127}));
   connect(SV306.fThermalPowerExternal,PU306. fSetPointAutomatic) annotation (Line(points={{95.2,72},{95.2,76},{50,76},{50,90},{58,90},{58,89}}, color={0,0,127}));
   connect(SV305.fTemperatureExternal, PU306.fSetPointAutomatic) annotation (Line(points={{85,-72},{50,-72},{50,90},{58,90},{58,89}}, color={0,0,127}));
-  connect(SV305.fThermalPowerExternal, PU306.fSetPointAutomatic) annotation (Line(points={{95.2,-72},{50,-72},{50,90},{58,90},{58,89}}, color={0,0,127}));
+  connect(SV305.fThermalPowerExternal, PU306.fSetPointAutomatic) annotation (Line(points={{95.2,-72},{56,-72},{56,80},{58,80},{58,89}}, color={0,0,127}));
   connect(WMZ305.fHeatFlowRate, SV307.fThermalPowerExternal) annotation (Line(points={{79,30},{74,30},{74,-46},{96,-46},{96,-44},{95,-44},{95,-38}},
                                                                                                                                    color={0,0,127}));
   connect(systemFlowControl.bSetStatusOn_Components[1], SV307.bSetStatusOnAutomatic) annotation (Line(points={{-19,70},{10,70},{10,-17},{78,-17}}, color={255,0,255}));
@@ -145,7 +145,7 @@ equation
   connect(temperature2.port, pipe2.port_a) annotation (Line(points={{130,8},{130,14},{148,14},{148,12},{154,12}},
                                                                                                  color={0,127,255}));
   connect(PU305.fTemperatureExternal, temperature2.T) annotation (Line(points={{85,-102},{85,-116},{118,-116},{118,-46},{146,-46},{146,-2},{137,-2}}, color={0,0,127}));
-  connect(PU306.fTemperatureExternal, temperature1.T) annotation (Line(points={{65,102},{120,102},{120,-10},{117,-10}}, color={0,0,127}));
+  connect(PU306.fTemperatureExternal, temperature1.T) annotation (Line(points={{65,102},{124,102},{124,-10},{117,-10}}, color={0,0,127}));
   connect(selectLocalControlModeBoolean.bLoading, SV305.bSetStatusOnAutomatic) annotation (Line(points={{-59,-70},{-22,-70},{-22,-51},{78,-51}}, color={255,0,255}));
   connect(greaterThreshold_SV306.u, SV306.fOperatingPoint) annotation (Line(points={{46,224},{52,224},{52,244},{176,244},{176,49},{90,49}}, color={0,0,127}));
   connect(or1.y, systemFlowControl.bStatusOn_Components[2]) annotation (Line(points={{19,150},{-30,150},{-30,81}}, color={255,0,255}));
