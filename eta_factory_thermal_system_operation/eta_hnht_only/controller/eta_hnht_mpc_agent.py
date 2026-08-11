@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+import csv
+import time
 from datetime import timedelta
 from logging import getLogger
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pandas as pd
 from eta_ctrl.agents import MpcAgent
+from pyomo.environ import Var
+from pyomo.opt import TerminationCondition
 
 if TYPE_CHECKING:
     from typing import Any
@@ -28,12 +34,7 @@ class HnhtMpcAgent(MpcAgent):
         env = kwargs["env"]
         scenario_manager = env.get_attr("scenario_manager", 0)[0]
         # add target temperature of the HNHT to the dataframe
-        scenario_df = scenario_manager.scenarios.copy()
-        scenario_df["target_temp"] = np.where(
-            scenario_df["bproductionmodeactivated"] == 1,
-            68.0,
-            54.0,
-        )
+        scenario_df = self._prepare_mpc_scenario_data(scenario_manager.scenarios)
         scenario_manager.scenarios = scenario_df
         # set scenario time begin
         scenario_time_begin = scenario_manager.start_time
@@ -90,6 +91,10 @@ class HnhtMpcAgent(MpcAgent):
             + observation["HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"][0][0]
         ) / 3
 
+        # Bound heat flow of CB
+        observation["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate"][0][0] = np.clip(
+            float(observation["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate"][0][0]), 0.0, 23.7
+        )
         # handling of indexed observations, such that the model gets the correct values
         # from the scenario
         n_steps = self.env.envs[0].n_steps
@@ -184,4 +189,196 @@ class HnhtMpcAgent(MpcAgent):
         updated_action[0][4] = target_temp_cb
         log.info("Updated action 'target_temp_cb' value: %s °C", np.asarray(target_temp_cb).item())
 
+        if type(self.env.envs[0]).__name__ == "HeatingNetworkHighTemperatureLive":
+            self.env.envs[0].action_space_map.include_sim_only_actions = False
+        else:
+            self.env.envs[0].action_space_map.include_sim_only_actions = True
+
         return updated_action, state
+
+    @staticmethod
+    def _prepare_mpc_scenario_data(scenario_df: pd.DataFrame) -> pd.DataFrame:
+        """Validate scenario data and add columns required by the MPC model."""
+
+        required_source_columns = {
+            "electricity_price_euro_per_kWh",
+            "gas_price_euro_per_kWh",
+            "central_machine_heating_thermal_load",
+            "static_heating_thermal_load",
+            "hex1_thermal_load",
+            "bproductionmodeactivated",
+        }
+        # Raise error if columns are missing
+        missing_columns = required_source_columns.difference(scenario_df.columns)
+        if missing_columns:
+            missing_columns_str = ", ".join(sorted(missing_columns))
+            raise ValueError(
+                "Cannot calculate MPC scenario columns because the following "
+                f"source columns are missing: {missing_columns_str}"
+            )
+
+        # Prepare new scenario columns needed for MPC
+        prepared_df = scenario_df.copy()
+        prepared_df["target_temp"] = np.where(
+            prepared_df["bproductionmodeactivated"] == 1,
+            68.0,
+            54.0,
+        )
+        prepared_df["price_el"] = prepared_df["electricity_price_euro_per_kWh"] / 3600
+        prepared_df["price_gas"] = prepared_df["gas_price_euro_per_kWh"] / 3600
+        prepared_df["consumption"] = -(
+            prepared_df["central_machine_heating_thermal_load"]
+            + prepared_df["static_heating_thermal_load"]
+            + prepared_df["hex1_thermal_load"]
+        )
+        return prepared_df
+
+    # Function needed as long as the MaxTimeLimit is not caught by eta_ctrl
+    def handle_solve_failed(self, result: Any) -> None:
+        termination = result.solver.termination_condition
+
+        if termination == TerminationCondition.maxTimeLimit:
+            solver_model = getattr(self.solver, "_solver_model", None)
+            solution_count = getattr(solver_model, "SolCount", 0)
+
+            if solution_count > 0:
+                self.solver.load_vars()
+                log.warning(
+                    "Gurobi terminated because of MaxTimeLimit; continuing with best solution from %s found solutions.",
+                    solution_count,
+                )
+                return
+
+        super().handle_solve_failed(result)
+
+    # Solve for measuring the solving time of the runs
+    def solve(self):
+        start = time.perf_counter()
+        status = "success"
+        try:
+            self._prepare_partial_warmstart()
+            model = super().solve()
+            solver_model = getattr(self.solver, "_solver_model", None)
+            if solver_model is not None:
+                gurobi_solving_time = getattr(solver_model, "Runtime", None)
+                termination = getattr(solver_model, "Status", None)
+                solution_count = getattr(solver_model, "SolCount", 0)
+                obj_bound = getattr(solver_model, "ObjBound", None)
+                node_count = getattr(solver_model, "NodeCount", None)
+                iteration_count = getattr(solver_model, "IterCount", None)
+                if solution_count > 0:
+                    obj_val = getattr(solver_model, "ObjVal", None)
+                    mip_gap = getattr(solver_model, "MIPGap", None)
+            return model
+        except Exception:
+            status = "failed"
+            raise
+        finally:
+            solving_time = time.perf_counter() - start
+            self._append_solving_time(
+                solving_time=solving_time,
+                gurobi_solving_time=gurobi_solving_time,
+                termination=(str(termination) if termination is not None else None),
+                status=status,
+                obj_val=obj_val,
+                obj_bound=obj_bound,
+                mip_gap=mip_gap,
+                node_count=node_count,
+                iteration_count=iteration_count,
+            )
+
+    def _append_solving_time(
+        self,
+        solving_time: float,
+        gurobi_solving_time: float | None,
+        termination: int | None,
+        status: str,
+        obj_val: float | None,
+        obj_bound: float | None,
+        mip_gap: float | None,
+        node_count: float | None,
+        iteration_count: float | None,
+    ) -> None:
+        results_path = Path(self.env.get_attr("series_results_path", 0)[0])
+        results_path.mkdir(parents=True, exist_ok=True)
+        run_name = self.env.get_attr("config_run", 0)[0].name
+        csv_path = results_path / f"{run_name}_mpc_solving_times.csv"
+        file_exists = csv_path.exists()
+        environment_step = self.env.get_attr("n_steps", 0)[0]
+        fieldnames = [
+            "mpc_run",
+            "solving_time_seconds",
+            "gurobi_solving_time_seconds",
+            "termination_condition",
+            "status",
+            "objective_value",
+            "objective_bound",
+            "mip_gap",
+            "node_count",
+            "iteration_count",
+        ]
+        with csv_path.open(mode="a", newline="", encoding="utf-8") as csv_file:
+            writer = csv.DictWriter(
+                csv_file,
+                fieldnames=fieldnames,
+            )
+            if not file_exists:
+                writer.writeheader()
+            writer.writerow(
+                {
+                    "mpc_run": environment_step + 1,
+                    "solving_time_seconds": solving_time,
+                    "gurobi_solving_time_seconds": gurobi_solving_time,
+                    "termination_condition": termination,
+                    "status": status,
+                    "objective_value": obj_val,
+                    "objective_bound": obj_bound,
+                    "mip_gap": mip_gap,
+                    "node_count": node_count,
+                    "iteration_count": iteration_count,
+                }
+            )
+
+    def _prepare_partial_warmstart(self) -> None:
+        """Keep only selected binary schedules as a partial MIP start."""
+        model = self.model.model
+        warmstart_variable_names = {
+            "is_on_chp1",
+            "is_on_chp2",
+            "is_on_cb",
+        }
+        # Remove stale solution values from every variable that should not
+        # be part of the MIP start.
+        for variable in model.component_objects(Var, active=True):
+            if variable.name not in warmstart_variable_names:
+                for variable_data in variable.values():
+                    variable_data.set_value(
+                        None,
+                        skip_validation=True,
+                    )
+        # Shift the previous binary schedules by one index.
+        time_steps = list(model.t)
+        for variable_name in warmstart_variable_names:
+            variable = getattr(model, variable_name)
+            old_values = [variable[t].value for t in time_steps]
+            for index, t in enumerate(time_steps[:-1]):
+                variable[t].set_value(
+                    old_values[index + 1],
+                    skip_validation=True,
+                )
+            # Continue the last available state at the horizon end.
+            variable[time_steps[-1]].set_value(
+                old_values[-1],
+                skip_validation=True,
+            )
+        # Correct the first values using the current observations.
+        t_first = model.t.first()
+        model.is_on_chp1[t_first].set_value(int(model.HNHT_CHP1System_CHP_bStatusOn.value >= 0.5))
+        model.is_on_chp2[t_first].set_value(int(model.HNHT_CHP2System_CHP_bStatusOn.value >= 0.5))
+        model.is_on_cb[t_first].set_value(int(model.HNHT_CondensingBoilerSystem_controlState_bStatusOn.value >= 0.5))
+        # Make the start consistent with the remaining initial CHP runtimes.
+        for t in model.t:
+            if model.must_run_initial_chp1[t].value >= 0.5:
+                model.is_on_chp1[t].set_value(1)
+            if model.must_run_initial_chp2[t].value >= 0.5:
+                model.is_on_chp2[t].set_value(1)

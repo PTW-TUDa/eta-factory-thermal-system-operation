@@ -5,14 +5,17 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 from eta_ctrl.config import ConfigRun
 from eta_ctrl.envs import LiveEnv, StateConfig
-from eta_ctrl.util.type_annotations import StepResult, TimeStep
+from eta_ctrl.util.type_annotations import TimeStep
+
+if TYPE_CHECKING:
+    from eta_ctrl.util.type_annotations import StepResult
 
 from eta_factory_thermal_system_operation.common import metrics
 from eta_factory_thermal_system_operation.common.data_processing import apply_threshold_to_column, replace_nan
@@ -23,7 +26,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
     AutomaticActionMap,
     BaseActionMap,
     DRLAgentMultiDiscreteActionMap,
-    MPCActionMapLive,
+    MPCActionMap,
     RuleBasedActionMap,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.evaluation import EpisodeEvaluator
@@ -94,7 +97,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
             "AutomaticActionMap": AutomaticActionMap,
             "RuleBasedActionMap": RuleBasedActionMap,
             "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
-            "MPCActionMapLive": MPCActionMapLive,
+            "MPCActionMap": MPCActionMap,
         }
 
         if action_space_map in available_action_maps:

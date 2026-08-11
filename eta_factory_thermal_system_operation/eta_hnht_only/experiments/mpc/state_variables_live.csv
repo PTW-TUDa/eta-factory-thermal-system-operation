@@ -1,7 +1,7 @@
 name;is_agent_action;is_agent_observation;ext_id;is_ext_input;is_ext_output;from_scenario;scenario_id;scenario_scale_mult;ext_scale_mult;low_value;high_value;abort_condition_min;abort_condition_max;duration
 HNHT_CHP1System_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CHP1System.control.bAlgorithmModeActivated;;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CHP1System_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CHP1System.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
-HNHT_CHP1System_setPointState_fOperatingPoint;;;glt_hnht_only.HNHT.CHP1System.setPointState.fOperatingPoint;;True;;;;;;;;;
+HNHT_CHP1System_setPointState_fOperatingPoint;;True;glt_hnht_only.HNHT.CHP1System.setPointState.fOperatingPoint;;True;;;;;;;;;
 HNHT_CHP1System_CHP_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CHP1System.CHP.control.bAlgorithmModeActivated;;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CHP1System_CHP_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CHP1System.CHP.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
 HNHT_CHP1System_CHP_localSetParameters_nControlModeAlgorithm;;;glt_hnht_only.HNHT.CHP1System.CHP.localSetParameters.nControlModeAlgorithm;;;;;;;;;;;
@@ -18,7 +18,7 @@ HNHT_CHP1System_P_el;;True;glt_hnht_only.HNHT.CHP1System.P_el;;True;;;;;;;;;
 HNHT_CHP1System_P_gas;;;glt_hnht_only.HNHT.CHP1System.P_gas;;True;;;;;;;;;
 HNHT_CHP2System_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CHP2System.control.bAlgorithmModeActivated;;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CHP2System_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CHP2System.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
-HNHT_CHP2System_setPointState_fOperatingPoint;;;glt_hnht_only.HNHT.CHP2System.setPointState.fOperatingPoint;;True;;;;;;;;;
+HNHT_CHP2System_setPointState_fOperatingPoint;;True;glt_hnht_only.HNHT.CHP2System.setPointState.fOperatingPoint;;True;;;;;;;;;
 HNHT_CHP2System_CHP_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CHP2System.CHP.control.bAlgorithmModeActivated;;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CHP2System_CHP_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CHP2System.CHP.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
 HNHT_CHP2System_CHP_localSetParameters_nControlModeAlgorithm;;;glt_hnht_only.HNHT.CHP2System.CHP.localSetParameters.nControlModeAlgorithm;;;;;;;;;;;
@@ -97,7 +97,7 @@ T_HNHT_obs;;True;glt_hnht_only.HNHT.localState.fLowerTemperature;;True;;;;;;;;;
 T_VSI_obs;;True;glt_hnht_only.HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature;;True;;;;;;;;;
 control_chp1;True;;;;;;;;;0;1;;;
 control_chp2;True;;;;;;;;;0;1;;;
-control_cb;True;;;;;;;;;0;10;;;
+is_on_cb;True;;;;;;;;;0;1;;;
 q_th_VSI;True;;;;;;;;;-100;100;;;
 q_th_cb;True;;;;;;;;;0;100;;;
 t_env;;True;;;;True;t_amb;;;;;;;100
