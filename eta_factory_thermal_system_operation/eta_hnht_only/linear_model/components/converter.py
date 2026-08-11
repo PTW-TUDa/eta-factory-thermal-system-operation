@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from linear_model.components.base_component import BaseComponent
 from pyomo.environ import Constraint
+
+from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.components.base_component import BaseComponent
 
 if TYPE_CHECKING:
     pass
@@ -63,14 +64,14 @@ class CombinedHeatPower(BaseComponent):
             b_z = getattr(m, self.vars["is_on"].name)
             b_s = getattr(m, self.vars["switch"].name)
             if t == m.t.first():
-                return Constraint.Skip
+                return b_s[t] == 0
             return b_s[t] >= b_z[t] - b_z[m.t.prev(t)]
 
         def switch_constraint_neg(m, t):
             b_z = getattr(m, self.vars["is_on"].name)
             b_s = getattr(m, self.vars["switch"].name)
             if t == m.t.first():
-                return Constraint.Skip
+                return b_s[t] == 0
             return b_s[t] >= b_z[m.t.prev(t)] - b_z[t]
 
         def control_rule_upper(m, t):
@@ -88,7 +89,7 @@ class CombinedHeatPower(BaseComponent):
             b_z = getattr(m, self.vars["is_on"].name)
             b_start = getattr(m, self.vars["startup"].name)
             if t == m.t.first():
-                return Constraint.Skip
+                return b_start[t] == 0
             return b_start[t] >= b_z[t] - b_z[m.t.prev(t)]
 
         # Logic behind this constraint:
@@ -196,7 +197,6 @@ class CondensingBoiler(BaseComponent):
         super().__init__()
         self.params = {"efficiency_th": None, "Q_th_max": None, "switch_cost": None}
         self.vars = {
-            "control_signal": None,  # gamma in Thesis
             "is_on": None,  # b^z in Thesis
             "switch": None,  # b^s in Thesis
             "Q_th": None,
@@ -212,40 +212,40 @@ class CondensingBoiler(BaseComponent):
         unique_name: A unique name for the component.
         """
 
-        # Steuerung aus {0.1, 0.2, ... , 0.9, 1}, deshalb mit 0.1 skalieren
-        def constraint_q_th(m, t):
-            u = getattr(m, self.vars["control_signal"].name)
+        # control between (0,1) derived from q_th --> implemented as target temperature action
+        def control_rule_upper(m, t):
             q_th = getattr(m, self.vars["Q_th"].name)
-            return self.params["Q_th_max"] * (u[t] / 10) == q_th[t]
+            b_z = getattr(m, self.vars["is_on"].name)
+            return q_th[t] <= self.params["Q_th_max"] * b_z[t]
+
+        def control_rule_lower(m, t):
+            q_th = getattr(m, self.vars["Q_th"].name)
+            b_z = getattr(m, self.vars["is_on"].name)
+            return q_th[t] >= 0.1 * self.params["Q_th_max"] * b_z[t]
 
         def switch_constraint_pos(m, t):
             b_z = getattr(m, self.vars["is_on"].name)
             b_s = getattr(m, self.vars["switch"].name)
             if t == m.t.first():
-                return Constraint.Skip
+                return b_s[t] == 0
             return b_s[t] >= b_z[t] - b_z[m.t.prev(t)]
 
         def switch_constraint_neg(m, t):
             b_s = getattr(m, self.vars["switch"].name)
             b_z = getattr(m, self.vars["is_on"].name)
             if t == m.t.first():
-                return Constraint.Skip
+                return b_s[t] == 0
             return b_s[t] >= b_z[m.t.prev(t)] - b_z[t]
-
-        def control_rule_upper(m, t):
-            u = getattr(m, self.vars["control_signal"].name)
-            b_z = getattr(m, self.vars["is_on"].name)
-            return u[t] <= 10 * b_z[t]
-
-        def control_rule_lower(m, t):
-            u = getattr(m, self.vars["control_signal"].name)
-            b_z = getattr(m, self.vars["is_on"].name)
-            return u[t] >= 1 * b_z[t]
 
         setattr(
             model,
-            f"constraint_CB_power_th_{self.unique_name}",
-            Constraint(model.t, rule=constraint_q_th),
+            f"constraint_control_CB_upper_{self.unique_name}",
+            Constraint(model.t, rule=control_rule_upper),
+        )
+        setattr(
+            model,
+            f"constraint_control_CB_lower_{self.unique_name}",
+            Constraint(model.t, rule=control_rule_lower),
         )
         setattr(
             model,
@@ -256,16 +256,6 @@ class CondensingBoiler(BaseComponent):
             model,
             f"switch_CB_neg_{self.unique_name}",
             Constraint(model.t, rule=switch_constraint_neg),
-        )
-        setattr(
-            model,
-            f"constraint_control_CB_upper_{self.unique_name}",
-            Constraint(model.t, rule=control_rule_upper),
-        )
-        setattr(
-            model,
-            f"constraint_control_CB_lower_{self.unique_name}",
-            Constraint(model.t, rule=control_rule_lower),
         )
 
     def calculate_cost_operation(self, model):

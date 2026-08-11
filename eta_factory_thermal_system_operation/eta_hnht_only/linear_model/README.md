@@ -28,7 +28,7 @@ $$
 ### 1.2. Model condensing boiler
 The thermical power of the CB is as well modeled by using the maximum power:
 $$
-    \dot{Q}_{\text{CB},th}(t) = \dot{Q}^{max}_{\text{CB},th}\frac{u_{\text{CB}}(t)}{10}.
+    0.1\dot{Q}^{max}_{\text{CB},th}b^z(t) \leq \dot{Q}_{\text{CB},th}(t) \leq \dot{Q}^{max}_{\text{CB},th}b^z(t).
 $$
 
 ### 1.3. Model storage
