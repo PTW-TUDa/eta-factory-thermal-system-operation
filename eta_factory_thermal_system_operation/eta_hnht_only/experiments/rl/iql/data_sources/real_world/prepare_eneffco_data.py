@@ -112,7 +112,6 @@ def prepare_real_world_data(
         "HNHT_localState_fMidTemperature",
         "HNHT_CHP1System_CHP_bStatusOn",
         "HNHT_CHP2System_CHP_bStatusOn",
-        "HNHT_VSIStorageSystem_PU305_bStatusOn",
         "bproductionmodeactivated",
         "hex1_thermal_load",
         "central_machine_heating_thermal_load",
@@ -147,10 +146,8 @@ def prepare_real_world_data(
         prepared["bproductionmodeactivated"],
         errors="coerce",
     )
-    prepared["HNHT_VSIStorageSystem_localState_bLoading"] = pd.to_numeric(
-        prepared["HNHT_VSIStorageSystem_PU305_bStatusOn"],
-        errors="coerce",
-    )
+    pu305_power = pd.to_numeric(prepared["HNHT_VSIStorageSystem_PU305_P_el"], errors="coerce")
+    prepared["HNHT_VSIStorageSystem_localState_bLoading"] = pu305_power.gt(0).astype(float).mask(pu305_power.isna())
     prepared["HNHT_CHP1System_CHP_runtime"] = derive_runtime_hours(prepared["HNHT_CHP1System_CHP_bStatusOn"])
     prepared["HNHT_CHP2System_CHP_runtime"] = derive_runtime_hours(prepared["HNHT_CHP2System_CHP_bStatusOn"])
     thermal_load_columns = ["hex1_thermal_load", "central_machine_heating_thermal_load", "static_heating_thermal_load"]

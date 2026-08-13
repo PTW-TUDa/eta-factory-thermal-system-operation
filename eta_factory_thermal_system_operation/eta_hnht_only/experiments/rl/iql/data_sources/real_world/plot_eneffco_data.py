@@ -122,6 +122,16 @@ def _plot_missing_intervals(axis: plt.Axes, index: pd.DatetimeIndex, missing: pd
         axis.axvspan(start, end, color="tab:red", alpha=0.18, linewidth=0, label=label)
 
 
+def _configure_datetime_axis(axis: plt.Axes, index: pd.DatetimeIndex) -> None:
+    """Use stable date limits and ticks independent of missing-data spans."""
+    if index.empty:
+        return
+    locator = mdates.AutoDateLocator(minticks=5, maxticks=9, interval_multiples=True)
+    axis.xaxis.set_major_locator(locator)
+    axis.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
+    axis.set_xlim(index.min(), index.max())
+
+
 def _analysis_text(total: int, missing_count: int, note: str, details: tuple[str, ...] = ()) -> str:
     missing_percentage = 100.0 * missing_count / total if total else 0.0
     return "\n".join(
@@ -179,7 +189,7 @@ def _plot_column(
         )
     _plot_missing_intervals(axis, index, missing)
     axis.set(title=column_name, xlabel="Datetime", ylabel=f"Value in {unit}")
-    axis.xaxis.set_major_formatter(mdates.ConciseDateFormatter(axis.xaxis.get_major_locator()))
+    _configure_datetime_axis(axis, index)
     axis.grid(alpha=0.25)
     if reference_values is not None:
         finite_values = numeric_values.dropna()

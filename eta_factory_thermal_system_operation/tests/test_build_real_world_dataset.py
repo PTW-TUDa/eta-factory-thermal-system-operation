@@ -105,3 +105,83 @@ def test_build_real_world_dataset_rejects_incomplete_input() -> None:
             sampling_time_seconds=180,
             action_recovery=lambda current, following: np.asarray([0, 1, 2, 1]),
         )
+
+
+def _automatic_action_states() -> tuple[pd.Series, pd.Series]:
+    current = pd.Series(
+        {
+            "HNHT_CHP1System_nAccessMode": 0,
+            "HNHT_CHP1System_RV321_nAccessMode": 0,
+            "HNHT_CHP1System_PU321_nAccessMode": 0,
+            "HNHT_CHP1System_CHP_nAccessMode": 0,
+            "HNHT_CHP2System_nAccessMode": 0,
+            "HNHT_CHP2System_RV322_nAccessMode": 0,
+            "HNHT_CHP2System_PU322_nAccessMode": 0,
+            "HNHT_CHP2System_CHP_nAccessMode": 0,
+            "HNHT_CondensingBoilerSystem_nAccessMode": 0,
+            "HNHT_CondensingBoilerSystem_SV331_nAccessMode": 0,
+            "HNHT_CondensingBoilerSystem_RV331_nAccessMode": 0,
+            "HNHT_VSIStorageSystem_nAccessMode": 0,
+            "HNHT_VSIStorageSystem_PU305_nAccessMode": 0,
+            "HNHT_VSIStorageSystem_PU306_nAccessMode": 0,
+            "HNHT_VSIStorageSystem_SV305_nAccessMode": 0,
+            "HNHT_VSIStorageSystem_SV306_nAccessMode": 0,
+            "HNHT_VSIStorageSystem_SV307_nAccessMode": 0,
+            "bProductionModeActivated": 0,
+        }
+    )
+    following = pd.Series(
+        {
+            "HNHT_CHP1System_bStatusOn": 1,
+            "HNHT_CHP2System_bStatusOn": 0,
+            "HNHT_CondensingBoilerSystem_controlState_bStatusOn": 1,
+            "HNHT_VSIStorageSystem_controlState_bStatusOn": 1,
+            "HNHT_VSIStorageSystem_PU305_P_el": 0.02,
+            "HNHT_VSIStorageSystem_PU306_P_el": 0.0,
+        }
+    )
+    return current, following
+
+
+def test_recover_component_actions_in_heating_and_production_modes() -> None:
+    current, following = _automatic_action_states()
+
+    assert build_real_world_dataset.recover_component_actions(current, following).tolist() == [1, 0, 1, 2]
+
+    current["bProductionModeActivated"] = 1
+    assert build_real_world_dataset.recover_component_actions(current, following).tolist() == [2, 0, 2, 2]
+
+
+def test_recover_component_actions_marks_unknown_actions() -> None:
+    current, following = _automatic_action_states()
+    current["HNHT_CHP1System_CHP_nAccessMode"] = 1
+    following["HNHT_VSIStorageSystem_PU306_P_el"] = 0.02
+
+    assert build_real_world_dataset.recover_component_actions(current, following).tolist() == [-1, 0, 1, -1]
+
+
+def test_recover_component_actions_rejects_missing_binary_measurement() -> None:
+    current, following = _automatic_action_states()
+    following["HNHT_VSIStorageSystem_PU305_P_el"] = np.nan
+
+    with pytest.raises(ValueError, match="PU305_P_el"):
+        build_real_world_dataset.recover_component_actions(current, following)
+
+
+def test_build_real_world_dataset_excludes_unrecoverable_actions_as_episode_gap() -> None:
+    data = _complete_prepared_data()
+    recovered = iter((np.asarray([0, 1, 2, 1]), np.asarray([-1, 1, 2, 1]), np.asarray([2, 1, 0, 1])))
+
+    dataset = build_real_world_dataset.build_real_world_dataset(
+        data,
+        state_file=STATE_FILE,
+        reward_settings=REWARD_SETTINGS,
+        sampling_time_seconds=180,
+        action_recovery=lambda current, following: next(recovered),
+    )
+
+    assert dataset.actions.tolist() == [16, 64]
+    assert dataset.episode_id.tolist() == [0, 1]
+    assert dataset.timestep.tolist() == [0, 0]
+    assert dataset.truncated.tolist() == [True, True]
+    assert dataset.metadata["excluded_unrecoverable_transitions"] == 1

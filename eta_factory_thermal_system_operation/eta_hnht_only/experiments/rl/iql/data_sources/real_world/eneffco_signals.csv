@@ -1,10 +1,10 @@
 eneffco_id;output_name;dtype;valid_min;valid_max;max_change_per_minute;required_for;note;unit;enabled
-ThSp_VC-100E.395.ThHy_T_ob;HNHT_localState_fUpperTemperature;float;0;100;20;observation;;degC;true
-ThSp_VC-100E.395.ThHy_T_mi;HNHT_localState_fMidTemperature;float;0;100;20;observation;;degC;true
-ThSp_VC-100E.395.ThHy_T_un;HNHT_localState_fLowerTemperature;float;0;100;20;observation;;degC;true
-ThSp_VSI-7.395.ThHy_T_ob;HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature;float;0;100;20;observation;;degC;true
-ThSp_VSI-7.395.ThHy_T_mi;HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature;float;0;100;20;observation;;degC;true
-ThSp_VSI-7.395.ThHy_T_un;HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature;float;0;100;20;observation;;degC;true
+ThSp_VC-100E.395.ThHy_T_ob;HNHT_localState_fUpperTemperature;float;1;99;20;observation;;degC;true
+ThSp_VC-100E.395.ThHy_T_mi;HNHT_localState_fMidTemperature;float;1;99;20;observation;;degC;true
+ThSp_VC-100E.395.ThHy_T_un;HNHT_localState_fLowerTemperature;float;1;99;20;observation;;degC;true
+ThSp_VSI-7.395.ThHy_T_ob;HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature;float;1;99;20;observation;;degC;true
+ThSp_VSI-7.395.ThHy_T_mi;HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature;float;1;99;20;observation;;degC;true
+ThSp_VSI-7.395.ThHy_T_un;HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature;float;1;99;20;observation;;degC;true
 BHKW_VB-EM6-15.321.Zust_B.BHKW321;HNHT_CHP1System_CHP_bStatusOn;bool;0;1;;observation,action;CHP component level;bool;true
 BHKW_VB-EM6-15.321.Zust_Stoer.BHKW321;HNHT_CHP1System_CHP_bError;bool;0;1;;filter;;bool;true
 BHKW_VB-EM6-15.321.Zust_BP;HNHT_CHP1System_setPointState_fOperatingPoint;float;0;100;;action;Realized operating point;degC;true
@@ -38,10 +38,10 @@ ThSp_VSI-7.395.Zust_B;HNHT_VSIStorageSystem_controlState_bStatusOn;bool;0;1;;obs
 ThSp_VSI-7.395.Zust_BM;HNHT_VSIStorageSystem_nAccessMode;bool;0;1;;filter;;bool;true
 ThSp_VSI-7.395.Zust_BP;HNHT_VSIStorageSystem_setPointState_fOperatingPoint;float;0;100;;action;Realized operating point;degC;true
 ThSp_VSI-7.395.Zust_Stoer;HNHT_VSIStorageSystem_bError;bool;0;1;;filter;;bool;true
-ThSp_VSI-7.395.Zust_B.PU305;HNHT_VSIStorageSystem_PU305_bStatusOn;bool;0;1;;action,filter;Used to derive loading direction;bool;true
+ThSp_VSI-7.395.Zust_B.PU305;HNHT_VSIStorageSystem_PU305_bStatusOn;bool;0;1;;;Status signal unavailable in the current export;bool;true
 ThSp_VSI-7.395.Zust_BM.PU305;HNHT_VSIStorageSystem_PU305_nAccessMode;bool;0;1;;filter;;bool;true
 ThSp_VSI-7.395.ThHy_P.PU305;HNHT_VSIStorageSystem_PU305_sensorState_fHeatFlowRate;float;-1000;1000;;observation;;kW;true
-ThSp_VSI-7.395.Zust_B.PU306;HNHT_VSIStorageSystem_PU306_bStatusOn;bool;0;1;;action,filter;Used to derive loading direction;bool;true
+ThSp_VSI-7.395.Zust_B.PU306;HNHT_VSIStorageSystem_PU306_bStatusOn;bool;0;1;;;Status signal unavailable in the current export;bool;true
 ThSp_VSI-7.395.Zust_BM.PU306;HNHT_VSIStorageSystem_PU306_nAccessMode;bool;0;1;;filter;;bool;true
 ThSp_VSI-7.395.ThHy_P.PU306;HNHT_VSIStorageSystem_PU306_sensorState_fHeatFlowRate;float;-1000;1000;;observation;;kW;true
 ThSp_VSI-7.395.ThHy_P.WMZ305;HNHT_VSIStorageSystem_WMZ305_sensorState_fHeatFlowRate;float;-1000;1000;;observation;;kW;true
@@ -61,7 +61,7 @@ BHKW_VB-EM9-20.322.Ress_Q.GM322;HNHT_CHP2System_P_gas;float;0;10;;reward;;m3/h;t
 BHKW_VB-EM6-15.321.Elek_P.PU321;HNHT_CHP1System_PU32x_P_el;float;0;20;;reward;;kW;true
 BHKW_VB-EM9-20.322.Elek_P.PU322;HNHT_CHP2System_PU32x_P_el;float;0;20;;reward;;kW;true
 BWK_VD-200W.331.ThHy_P.GM331;HNHT_CondensingBoilerSystem_P_gas;float;0;1000;;reward;;kW;true
-ThSp_VSI-7.395.Elek_P.PU305;HNHT_VSIStorageSystem_PU305_P_el;float;0;20;;reward;;kW;true
-ThSp_VSI-7.395.Elek_P.PU306;HNHT_VSIStorageSystem_PU306_P_el;float;0;20;;reward;;kW;true
+ThSp_VSI-7.395.Elek_P.PU305;HNHT_VSIStorageSystem_PU305_P_el;float;0;20;;action,reward;Positive power indicates charging;kW;true
+ThSp_VSI-7.395.Elek_P.PU306;HNHT_VSIStorageSystem_PU306_P_el;float;0;20;;action,reward;Positive power indicates discharging;kW;true
 WKM_VC-200-G.242.ThHy_P.WMZ342;HNHT_HP1_bStatusOn;bool;0;1;;filter;Heat pump is excluded;bool;true
 WKM_VC-200-G.242.Zust_B.WMZ342;HNHT_HP1_WMZ342_sensorState_fHeatFlowRate;float;-500;500;;filter;Heat pump is excluded;kW;true

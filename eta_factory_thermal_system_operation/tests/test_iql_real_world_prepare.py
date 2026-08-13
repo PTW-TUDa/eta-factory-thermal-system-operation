@@ -18,7 +18,6 @@ def test_prepare_real_world_data_adds_permission_prices_and_consistent_reward_un
             "HNHT_localState_fMidTemperature": [42.0, 39.0, 44.0, 45.0, 44.0, 49.0, 50.0],
             "HNHT_CHP1System_CHP_bStatusOn": [False, True, True, False, True, True, True],
             "HNHT_CHP2System_CHP_bStatusOn": [False] * 7,
-            "HNHT_VSIStorageSystem_PU305_bStatusOn": [False, False, True, True, False, False, False],
             "bproductionmodeactivated": [False, False, False, False, True, True, True],
             "hex1_thermal_load": [1.0] * 7,
             "central_machine_heating_thermal_load": [2.0] * 7,
@@ -28,7 +27,7 @@ def test_prepare_real_world_data_adds_permission_prices_and_consistent_reward_un
             "HNHT_CHP2System_P_el": [8.0] * 7,
             "HNHT_CHP1System_PU32x_P_el": [-0.2] * 7,
             "HNHT_CHP2System_PU32x_P_el": [0.3] * 7,
-            "HNHT_VSIStorageSystem_PU305_P_el": [-0.4] * 7,
+            "HNHT_VSIStorageSystem_PU305_P_el": [0.0, 0.0, -0.4, 0.4, 0.0, 0.0, 0.0],
             "HNHT_VSIStorageSystem_PU306_P_el": [0.5] * 7,
             "HNHT_CHP1System_P_gas": [2.0] * 7,
             "HNHT_CHP2System_P_gas": [-3.0] * 7,
@@ -61,12 +60,12 @@ def test_prepare_real_world_data_adds_permission_prices_and_consistent_reward_un
     assert prepared["HNHT_CHP1System_P_el"].tolist() == [-6.0] * 7
     assert prepared["HNHT_CHP2System_P_el"].tolist() == [-8.0] * 7
     assert prepared["HNHT_CHP1System_PU32x_P_el"].tolist() == [0.2] * 7
-    assert prepared["HNHT_VSIStorageSystem_PU305_P_el"].tolist() == [0.4] * 7
+    assert prepared["HNHT_VSIStorageSystem_PU305_P_el"].tolist() == [0.0, 0.0, 0.4, 0.4, 0.0, 0.0, 0.0]
     assert prepared["HNHT_CHP1System_P_gas"].tolist() == [22.98] * 7
     assert prepared["HNHT_CHP2System_P_gas"].tolist() == [34.47] * 7
     assert prepared["HNHT_CondensingBoilerSystem_P_gas"].tolist() == [4.0] * 7
-    assert prepared["hnht_electricity_consumption"].tolist() == [-12.6] * 7
-    assert prepared["eta_without_hnht_electric_power"].tolist() == [22.6] * 7
+    assert prepared["hnht_electricity_consumption"].tolist() == [-13.0, -13.0, -12.6, -12.6, -13.0, -13.0, -13.0]
+    assert prepared["eta_without_hnht_electric_power"].tolist() == [23.0, 23.0, 22.6, 22.6, 23.0, 23.0, 23.0]
     assert prepared["hnht_gas_consumption"].tolist() == [61.45] * 7
     assert prepared["price_electricity_00h"].tolist() == [0.2] * 7
     assert prepared["feed_in_tariff"].tolist() == [0.1] * 7
@@ -100,7 +99,6 @@ def test_prepare_keeps_derived_consumption_missing_when_an_input_is_missing() ->
             "HNHT_localState_fMidTemperature": [50.0],
             "HNHT_CHP1System_CHP_bStatusOn": [False],
             "HNHT_CHP2System_CHP_bStatusOn": [False],
-            "HNHT_VSIStorageSystem_PU305_bStatusOn": [False],
             "bproductionmodeactivated": [False],
             "hex1_thermal_load": [1.0],
             "central_machine_heating_thermal_load": [2.0],
@@ -144,7 +142,6 @@ def test_prepare_omits_measurements_outside_scenario_coverage() -> None:
             "HNHT_localState_fMidTemperature": [50.0, 50.0],
             "HNHT_CHP1System_CHP_bStatusOn": [False, False],
             "HNHT_CHP2System_CHP_bStatusOn": [False, False],
-            "HNHT_VSIStorageSystem_PU305_bStatusOn": [False, False],
             "bproductionmodeactivated": [False, False],
             "hex1_thermal_load": [1.0, 1.0],
             "central_machine_heating_thermal_load": [2.0, 2.0],

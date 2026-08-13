@@ -71,6 +71,10 @@ def aggregate_eneffco_data(
     from_time: str,
     to_time: str,
     interval_seconds: int,
+    signal_batch_size: int | None = None,
+    time_chunk_days: int | None = None,
+    username: str | None = None,
+    password: str | None = None,
 ) -> pd.DataFrame:
     """Download the configured EnEffCo series and apply readable column names.
 
@@ -79,11 +83,18 @@ def aggregate_eneffco_data(
     explicit decisions after the raw data quality has been inspected.
     """
 
+    if not signals:
+        return pd.DataFrame()
     data = get_eneffco_data(
         datapoints=[signal.eneffco_id for signal in signals],
         from_time=from_time,
         to_time=to_time,
         interval=interval_seconds,
+        username=username,
+        password=password,
+        use_cache=False,
+        signal_batch_size=signal_batch_size,
+        time_chunk_days=time_chunk_days,
     )
     rename_columns = {signal.eneffco_id: signal.output_name for signal in signals}
     missing_ids = set(rename_columns) - set(data.columns)
@@ -107,15 +118,22 @@ def save_aggregated_data(data: pd.DataFrame, output_path: Path) -> Path:
 
 
 def main() -> None:
-    """Download the enabled signal catalog for the selected historical period."""
+    """
+    Download the enabled signal catalog for the selected historical period.
+
+    max. time range is 2024-08-10 00:00:00  to 2025-12-09 00:00:00
+    from 2025-05-21 onward electrical load of PU305 and PU306 is available
+    """
 
     signal_catalog = Path(__file__).with_name("eneffco_signals.csv")
     directory = Path(__file__).parent
     output_path = directory / "data" / "01_eneffco_raw.csv"
     report_path = directory / "reports" / "01_eneffco_raw.pdf"
-    from_time = "2024-08-10 00:00:00"  # 2024-08-10 00:00:00 min time
-    to_time = "2024-08-20 00:00:00"  # 2025-12-09 00:00:00 max time
+    from_time = "2025-06-01 00:00:00"
+    to_time = "2025-12-09 00:00:00"
     interval_seconds = 60
+    signal_batch_size = 8
+    time_chunk_days = 7
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     signals = load_signal_catalog(signal_catalog)
@@ -127,6 +145,8 @@ def main() -> None:
         from_time=from_time,
         to_time=to_time,
         interval_seconds=interval_seconds,
+        signal_batch_size=signal_batch_size,
+        time_chunk_days=time_chunk_days,
     )
     save_aggregated_data(data, output_path)
 
