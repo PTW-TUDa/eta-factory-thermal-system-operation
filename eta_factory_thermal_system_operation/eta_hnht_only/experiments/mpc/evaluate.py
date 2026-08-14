@@ -35,13 +35,13 @@ def main() -> None:
             "use_random_time_slice": False,
             "n_environments": 1,
             "n_episodes_play": 1,
-            "episode_duration": 100 * 300,  # 100 timesteps
+            "episode_duration": 28 * 3600,  # 28 Stunden
             "sampling_time": 60 * 5,  # 5 minutes
             "plot_interval": 1,
             "prediction_horizon": 86400,
             "agent": {
-                "solver_options": {"MIPGap": 0.01, "TimeLimit": 600, "MIPGapAbs": 0.01, "MIPFocus": 2},
-                "model_parameters": {"number_timesteps_per_timedelta": [20, 20, 20]},
+                "solver_options": {"MIPGap": 0.001, "TimeLimit": 300, "MIPGapAbs": 0.01, "MIPFocus": 2},
+                "model_parameters": {"number_timesteps_per_timedelta": [20, 20, 20], "time_delta_minutes": [5, 15, 50]},
             },
             "environment": {
                 "consider_algorithm_permission": False,
@@ -55,15 +55,89 @@ def main() -> None:
         },
     }
 
-    experiment_1 = EtaCtrl(
-        root_path=HNHT_ROOT,
-        config_name="config",
-        config_overwrite=config_experiment_sim,
-        config_relpath="experiments/mpc",
-    )
+    config_overwrites = {
+        # 24 times 5 min, 24 times 15 min, 24 times x min
+        "14h_variable_24_24_24": {
+            "prediction_horizon": 14 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [24, 24, 24],
+                "time_delta_minutes": [5, 15, 15],
+            },
+        },
+        "28h_variable_24_24_24": {
+            "prediction_horizon": 28 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [24, 24, 24],
+                "time_delta_minutes": [5, 15, 50],
+            },
+        },
+        "56h_variable_24_24_24": {
+            "prediction_horizon": 56 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [24, 24, 24],
+                "time_delta_minutes": [5, 15, 120],
+            },
+        },
+        # 18 times 5 min, 36 times 15 min, 18 times x min
+        "15h_variable_18_36_18": {
+            "prediction_horizon": 15 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [18, 36, 18],
+                "time_delta_minutes": [5, 15, 15],
+            },
+        },
+        "28_5h_variable_18_36_18": {
+            "prediction_horizon": int(28.5 * 3600),
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [18, 36, 18],
+                "time_delta_minutes": [5, 15, 60],
+            },
+        },
+        "55_5h_variable_18_36_18": {
+            "prediction_horizon": int(55.5 * 3600),
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [18, 36, 18],
+                "time_delta_minutes": [5, 15, 150],
+            },
+        },
+        # 72 äquidistante Zeitschritte
+        "12h_equidistant": {
+            "prediction_horizon": 12 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [72],
+                "time_delta_minutes": [10],
+            },
+        },
+        "30h_equidistant": {
+            "prediction_horizon": 30 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [72],
+                "time_delta_minutes": [25],
+            },
+        },
+        "54h_equidistant": {
+            "prediction_horizon": 54 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [72],
+                "time_delta_minutes": [45],
+            },
+        },
+    }
 
-    # run experiment
-    experiment_1.play(series_name="mpc_mode_evaluate_timestep", run_name="60_timesteps_continous_switch")
+    for name, overwrite in config_overwrites.items():
+        config_experiment_sim["settings"]["prediction_horizon"] = overwrite["prediction_horizon"]
+        config_experiment_sim["settings"]["agent"]["model_parameters"].update(overwrite["model_parameters"])
+        experiment = EtaCtrl(
+            root_path=HNHT_ROOT,
+            config_name="config",
+            config_overwrite=config_experiment_sim,
+            config_relpath="experiments/mpc",
+        )
+
+        experiment.play(
+            series_name="mpc_prediction_horizon_study",
+            run_name=f"mpc_{name}",
+        )
 
 
 if __name__ == "__main__":

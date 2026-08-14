@@ -20,7 +20,11 @@ class HNHTonlyModel(PyomoModel):
         self.sampling_time = float(kwargs["sampling_time"])
         self.number_timesteps_per_timedelta = raw_params.pop(
             "number_timesteps_per_timedelta",
-            [20, 20, 20],
+            None,
+        )
+        self.time_delta_minutes = raw_params.pop(
+            "time_delta_minutes",
+            None,
         )
         self.scenario_time_begin = raw_params.pop("scenario_time_begin")
         kwargs["model_parameters"] = raw_params
@@ -94,6 +98,7 @@ class HNHTonlyModel(PyomoModel):
             prediction_duration=self.prediction_horizon,
             sampling_time=self.sampling_time,
             number_timesteps_per_timedelta=self.number_timesteps_per_timedelta,
+            time_delta_minutes=self.time_delta_minutes,
         )
 
         return system.model

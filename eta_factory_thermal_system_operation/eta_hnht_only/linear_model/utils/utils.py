@@ -4,7 +4,13 @@ import numpy as np
 import pandas as pd
 
 
-def generate_variable_time_array(start_time, prediction_duration, sampling_time, number_timesteps_per_timedelta):
+def generate_variable_time_array(
+    start_time,
+    prediction_duration,
+    sampling_time,
+    number_timesteps_per_timedelta,
+    time_delta_minutes,
+):
     """
     Create a time_array which lasts from start_time to end_time. In the beginning it has a high resolution
     decreasing towards the end time. The time_steps are defined in time_delta_minutesteps and
@@ -20,29 +26,28 @@ def generate_variable_time_array(start_time, prediction_duration, sampling_time,
     Series with seconds relative to the starting point, starting with 0
     """
 
-    sampling_time_minutes = sampling_time / 60
-    # number of total timesteps is currently 76
-    mult_factor = [1, max(1, round(15 / sampling_time_minutes)), 0]
-    mult_factor[2] = max(
-        3,
-        round(
-            (
-                prediction_duration / 60
-                - sampling_time_minutes * mult_factor[0] * number_timesteps_per_timedelta[0]
-                - sampling_time_minutes * mult_factor[1] * number_timesteps_per_timedelta[1]
+    # Catch errors:
+    if len(time_delta_minutes) != len(number_timesteps_per_timedelta):
+        raise ValueError("time_delta_minutes and number_timesteps_per_timedelta must have equal lengths.")
+    if any(step % 5 != 0 for step in time_delta_minutes):
+        raise ValueError("All time-step durations must be divisible by 5 minutes.")
+    if not np.isclose(
+        sum(
+            step_minutes * number_steps
+            for step_minutes, number_steps in zip(
+                time_delta_minutes,
+                number_timesteps_per_timedelta,
+                strict=True,
             )
-            / (sampling_time_minutes * number_timesteps_per_timedelta[2])
         ),
-    )
-    time_delta_minutesteps = [
-        sampling_time_minutes * mult_factor[0],
-        sampling_time_minutes * mult_factor[1],
-        sampling_time_minutes * mult_factor[2],
-    ]
+        prediction_duration / 60,
+    ):
+        raise ValueError("Configured time is not equal to the prediction_horizon.")
+
     time_array = [start_time]
     current_time = start_time
 
-    for step_minutes, n_steps in zip(time_delta_minutesteps, number_timesteps_per_timedelta, strict=True):
+    for step_minutes, n_steps in zip(time_delta_minutes, number_timesteps_per_timedelta, strict=True):
         for _ in range(n_steps):
             current_time += timedelta(minutes=step_minutes)
             time_array.append(current_time)

@@ -37,7 +37,7 @@ class ETASystem(BaseSystem):
         self.solver = SolverFactory("gurobi")
 
     def _initialize(
-        self, time_start, prediction_duration, sampling_time, number_timesteps_per_timedelta
+        self, time_start, prediction_duration, sampling_time, number_timesteps_per_timedelta, time_delta_minutes
     ) -> AbstractModel:
         """
         Initializes a concrete model for the HNHT system of the ETA factory of TU Darmstadt.
@@ -53,6 +53,7 @@ class ETASystem(BaseSystem):
             prediction_duration=prediction_duration,
             sampling_time=sampling_time,
             number_timesteps_per_timedelta=number_timesteps_per_timedelta,
+            time_delta_minutes=time_delta_minutes,
         )
         time_in_seconds = [int((time_t - self.time_array[0]).total_seconds()) for time_t in self.time_array]
         self.ts_data = self.ts_data.loc[time_in_seconds]
@@ -262,8 +263,8 @@ class ETASystem(BaseSystem):
             bounds=lambda model, t: (self.BS.params["T_min"], self.BS.params["T_max"]),
         )
         # add debug variable
-        m.DEBUG = Var(m.t, within=NonNegativeReals, bounds=(0, 200))
-        m.DEBUG_neg = Var(m.t, within=NegativeReals, bounds=(-200, 0))
+        m.DEBUG = Var(m.t, within=NonNegativeReals, bounds=(0, 2000))
+        m.DEBUG_neg = Var(m.t, within=NegativeReals, bounds=(-2000, 0))
 
     def _add_initial_state(self, m) -> None:
         # add constraints for fixing the initialized state
