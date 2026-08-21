@@ -256,6 +256,7 @@ class HnhtMpcAgent(MpcAgent):
         start = time.perf_counter()
         status = "success"
         try:
+            self._sanitize_initial_state()
             self._prepare_partial_warmstart()
             model = super().solve()
             solver_model = getattr(self.solver, "_solver_model", None)
@@ -382,3 +383,39 @@ class HnhtMpcAgent(MpcAgent):
                 model.is_on_chp1[t].set_value(1)
             if model.must_run_initial_chp2[t].value >= 0.5:
                 model.is_on_chp2[t].set_value(1)
+
+    def _sanitize_initial_state(self) -> None:
+        model = self.model.model
+
+        # CHP: Modell erlaubt bei "an" nur 50–100 % Last.
+        for chp in ("chp1", "chp2"):
+            status = getattr(model, f"HNHT_CHP{chp[-1]}System_CHP_bStatusOn")
+            operating_point = getattr(
+                model,
+                f"HNHT_CHP{chp[-1]}System_setPointState_fOperatingPoint",
+            )
+
+            if status.value >= 0.5 and operating_point.value < 50:
+                log.warning(
+                    "%s: Status an, aber Last %.1f %% < Mindestlast; "
+                    "für den initialen MPC-Zustand als aus behandelt.",
+                    chp.upper(),
+                    operating_point.value,
+                )
+                status.set_value(1)
+                operating_point.set_value(60)
+
+        # Kessel: Modell erlaubt bei "an" mindestens 10 % von 23.7 kW.
+        cb_status = model.HNHT_CondensingBoilerSystem_controlState_bStatusOn
+        cb_heat_flow = model.HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate
+        cb_minimum = 0.1 * 23.7
+
+        if cb_status.value >= 0.5 and cb_heat_flow.value < cb_minimum:
+            log.warning(
+                "CB: Status an, aber Wärmeleistung %.2f kW < %.2f kW; "
+                "für den initialen MPC-Zustand als aus behandelt.",
+                cb_heat_flow.value,
+                cb_minimum,
+            )
+            cb_status.set_value(1)
+            cb_heat_flow.set_value(3)

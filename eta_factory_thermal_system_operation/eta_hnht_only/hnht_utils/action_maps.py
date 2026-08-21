@@ -239,6 +239,9 @@ class MPCActionMap(BaseActionMap):
             chp2_parameters = 0
 
         # vsi one of three states: off, on/loading, on/discharging
+        # TODO change this to calculate m_dot
+        # Maybe calculation needs to be done in MPC_Agent
+        # as we may not have access to the observations here
         if vsi_power > 0.5:  # discharge
             bsetstatuson, bloading = 1, 0
         elif vsi_power < -0.5:  # charge
@@ -246,6 +249,10 @@ class MPCActionMap(BaseActionMap):
         else:  # idle
             bsetstatuson, bloading = 0, 0
 
+        # TODO map the calculated valve action, such that it
+        # will be sent as an action
+        # Do we still need bsetstatuson, bloading to set the valve action?
+        # TODO change state_var-files as well
         mapped_actions = {
             "HNHT_CHP1System_control_bSetStatusOnAlgorithm": chp1_system_on,
             "HNHT_CHP1System_CHP_control_bSetStatusOnAlgorithm": chp1_on,

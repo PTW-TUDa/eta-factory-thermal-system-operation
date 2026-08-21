@@ -30,17 +30,17 @@ def main() -> None:
             ),
         },
         "settings": {
-            "scenario_time_begin": "2026-01-01 06:00",
-            "scenario_time_end": "2026-01-05 00:00",
+            "scenario_time_begin": "2026-01-01 00:00",
+            "scenario_time_end": "2026-01-08 00:00",
             "use_random_time_slice": False,
             "n_environments": 1,
             "n_episodes_play": 1,
-            "episode_duration": 28 * 3600,  # 28 Stunden
+            "episode_duration": 3 * SECONDS_PER_DAY,  # 28 Stunden
             "sampling_time": 60 * 5,  # 5 minutes
             "plot_interval": 1,
             "prediction_horizon": 86400,
             "agent": {
-                "solver_options": {"MIPGap": 0.001, "TimeLimit": 300, "MIPGapAbs": 0.01, "MIPFocus": 2},
+                "solver_options": {"MIPGap": 0.01, "TimeLimit": 120, "MIPGapAbs": 0.01, "MIPFocus": 2},
                 "model_parameters": {"number_timesteps_per_timedelta": [20, 20, 20], "time_delta_minutes": [5, 15, 50]},
             },
             "environment": {
@@ -57,13 +57,6 @@ def main() -> None:
 
     config_overwrites = {
         # 24 times 5 min, 24 times 15 min, 24 times x min
-        "14h_variable_24_24_24": {
-            "prediction_horizon": 14 * 3600,
-            "model_parameters": {
-                "number_timesteps_per_timedelta": [24, 24, 24],
-                "time_delta_minutes": [5, 15, 15],
-            },
-        },
         "28h_variable_24_24_24": {
             "prediction_horizon": 28 * 3600,
             "model_parameters": {
@@ -76,6 +69,13 @@ def main() -> None:
             "model_parameters": {
                 "number_timesteps_per_timedelta": [24, 24, 24],
                 "time_delta_minutes": [5, 15, 120],
+            },
+        },
+        "14h_variable_24_24_24": {
+            "prediction_horizon": 14 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [24, 24, 24],
+                "time_delta_minutes": [5, 15, 15],
             },
         },
         # 18 times 5 min, 36 times 15 min, 18 times x min
@@ -135,7 +135,7 @@ def main() -> None:
         )
 
         experiment.play(
-            series_name="mpc_prediction_horizon_study",
+            series_name="mpc_ICAE_study_V2",
             run_name=f"mpc_{name}",
         )
 
