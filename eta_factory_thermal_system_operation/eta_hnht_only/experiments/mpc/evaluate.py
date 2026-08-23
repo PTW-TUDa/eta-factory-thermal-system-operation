@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from datetime import datetime
 
 from eta_ctrl import EtaCtrl, log_add_filehandler
@@ -12,13 +13,29 @@ logging.getLogger("gurobipy").propagate = False
 SECONDS_PER_HOUR = 60 * 60
 SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
 
+MPC_VARIANT_NAMES = (
+    "28h_variable_24_24_24",
+    "56h_variable_24_24_24",
+    "14h_variable_24_24_24",
+    "15h_variable_18_36_18",
+    "28_5h_variable_18_36_18",
+    "55_5h_variable_18_36_18",
+    "12h_equidistant",
+    "30h_equidistant",
+    "54h_equidistant",
+)
 
-def main() -> None:
+
+def run_variants(
+    variant_names: Collection[str] | None = None,
+    run_timestamp: str | None = None,
+    log_filename: str = "output.log",
+) -> None:
     """
     This is the main function to run the HNHT optimization using model predictive control (MPC)
     """
     # add a logging file tracking everything
-    log_add_filehandler(filename="output.log")
+    log_add_filehandler(filename=log_filename)
 
     # build experiment
     config_experiment_sim = {
@@ -128,9 +145,18 @@ def main() -> None:
         },
     }
 
+    selected_variants = set(MPC_VARIANT_NAMES if variant_names is None else variant_names)
+    unknown_variants = selected_variants.difference(config_overwrites)
+    if unknown_variants:
+        unknown_names = ", ".join(sorted(unknown_variants))
+        raise ValueError(f"Unknown MPC evaluation variant(s): {unknown_names}")
+
     # Colons in ISO timestamps are replaced because run names become Windows paths.
-    run_timestamp = datetime.now().astimezone().isoformat(timespec="minutes").replace(":", "-")
+    if run_timestamp is None:
+        run_timestamp = datetime.now().astimezone().isoformat(timespec="minutes").replace(":", "-")
     for name, overwrite in config_overwrites.items():
+        if name not in selected_variants:
+            continue
         config_experiment_sim["settings"]["prediction_horizon"] = overwrite["prediction_horizon"]
         config_experiment_sim["settings"]["agent"]["model_parameters"].update(overwrite["model_parameters"])
         experiment = EtaCtrl(
@@ -144,6 +170,11 @@ def main() -> None:
             series_name="mpc_ICAE_study_V3_test",
             run_name=f"mpc_{name}_{run_timestamp}",
         )
+
+
+def main() -> None:
+    """Run all MPC evaluation variants sequentially."""
+    run_variants()
 
 
 if __name__ == "__main__":
