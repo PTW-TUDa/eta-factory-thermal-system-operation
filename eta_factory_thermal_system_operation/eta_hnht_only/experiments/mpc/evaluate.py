@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-# ruff: noqa: ERA001  # Retain disabled MPC horizon variants for reproducible studies.
 import logging
 from datetime import datetime
 
@@ -62,49 +61,49 @@ def main() -> None:
 
     config_overwrites = {
         # 24 times 5 min, 24 times 15 min, 24 times x min
-        # "28h_variable_24_24_24": {
-        #     "prediction_horizon": 28 * 3600,
-        #     "model_parameters": {
-        #         "number_timesteps_per_timedelta": [24, 24, 24],
-        #         "time_delta_minutes": [5, 15, 50],
-        #     },
-        # },
-        # "56h_variable_24_24_24": {
-        #     "prediction_horizon": 56 * 3600,
-        #     "model_parameters": {
-        #         "number_timesteps_per_timedelta": [24, 24, 24],
-        #         "time_delta_minutes": [5, 15, 120],
-        #     },
-        # },
-        # "14h_variable_24_24_24": {
-        #     "prediction_horizon": 14 * 3600,
-        #     "model_parameters": {
-        #         "number_timesteps_per_timedelta": [24, 24, 24],
-        #         "time_delta_minutes": [5, 15, 15],
-        #     },
-        # },
-        # # 18 times 5 min, 36 times 15 min, 18 times x min
-        # "15h_variable_18_36_18": {
-        #     "prediction_horizon": 15 * 3600,
-        #     "model_parameters": {
-        #         "number_timesteps_per_timedelta": [18, 36, 18],
-        #         "time_delta_minutes": [5, 15, 15],
-        #     },
-        # },
-        # "28_5h_variable_18_36_18": {
-        #     "prediction_horizon": int(28.5 * 3600),
-        #     "model_parameters": {
-        #         "number_timesteps_per_timedelta": [18, 36, 18],
-        #         "time_delta_minutes": [5, 15, 60],
-        #     },
-        # },
-        # "55_5h_variable_18_36_18": {
-        #     "prediction_horizon": int(55.5 * 3600),
-        #     "model_parameters": {
-        #         "number_timesteps_per_timedelta": [18, 36, 18],
-        #         "time_delta_minutes": [5, 15, 150],
-        #     },
-        # },
+        "28h_variable_24_24_24": {
+            "prediction_horizon": 28 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [24, 24, 24],
+                "time_delta_minutes": [5, 15, 50],
+            },
+        },
+        "56h_variable_24_24_24": {
+            "prediction_horizon": 56 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [24, 24, 24],
+                "time_delta_minutes": [5, 15, 120],
+            },
+        },
+        "14h_variable_24_24_24": {
+            "prediction_horizon": 14 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [24, 24, 24],
+                "time_delta_minutes": [5, 15, 15],
+            },
+        },
+        # 18 times 5 min, 36 times 15 min, 18 times x min
+        "15h_variable_18_36_18": {
+            "prediction_horizon": 15 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [18, 36, 18],
+                "time_delta_minutes": [5, 15, 15],
+            },
+        },
+        "28_5h_variable_18_36_18": {
+            "prediction_horizon": int(28.5 * 3600),
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [18, 36, 18],
+                "time_delta_minutes": [5, 15, 60],
+            },
+        },
+        "55_5h_variable_18_36_18": {
+            "prediction_horizon": int(55.5 * 3600),
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [18, 36, 18],
+                "time_delta_minutes": [5, 15, 150],
+            },
+        },
         # 72 äquidistante Zeitschritte
         "12h_equidistant": {
             "prediction_horizon": 12 * 3600,
@@ -113,20 +112,20 @@ def main() -> None:
                 "time_delta_minutes": [10],
             },
         },
-        # "30h_equidistant": {
-        #     "prediction_horizon": 30 * 3600,
-        #     "model_parameters": {
-        #         "number_timesteps_per_timedelta": [72],
-        #         "time_delta_minutes": [25],
-        #     },
-        # },
-        # "54h_equidistant": {
-        #     "prediction_horizon": 54 * 3600,
-        #     "model_parameters": {
-        #         "number_timesteps_per_timedelta": [72],
-        #         "time_delta_minutes": [45],
-        #     },
-        # },
+        "30h_equidistant": {
+            "prediction_horizon": 30 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [72],
+                "time_delta_minutes": [25],
+            },
+        },
+        "54h_equidistant": {
+            "prediction_horizon": 54 * 3600,
+            "model_parameters": {
+                "number_timesteps_per_timedelta": [72],
+                "time_delta_minutes": [45],
+            },
+        },
     }
 
     # Colons in ISO timestamps are replaced because run names become Windows paths.
