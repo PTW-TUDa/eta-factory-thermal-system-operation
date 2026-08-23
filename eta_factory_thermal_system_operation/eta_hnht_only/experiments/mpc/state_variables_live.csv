@@ -60,6 +60,8 @@ HNHT_VSIStorageSystem_PU306_P_el;;;glt_hnht_only.HNHT.VSIStorageSystem.PU306.loc
 HNHT_VSIStorageSystem_localState_fHeatFlowRate;;;glt_hnht_only.HNHT.VSIStorageSystem.localState.fHeatFlowRate;;True;;;;;;;;;
 HNHT_VSIStorageSystem_PU306_localState_fVolumeFlowRate;;;glt_hnht_only.HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate;;True;;;;;;;;;
 HNHT_VSIStorageSystem_PU305_localState_fVolumeFlowRate;;;glt_hnht_only.HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate;;True;;;;;;;;;
+HNHT_VSIStorageSystem_SV307_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.VSIStorageSystem.SV307.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
+HNHT_VSIStorageSystem_SV307_setSetPoint_fSetPointAlgorithm;;;glt_hnht_only.HNHT.VSIStorageSystem.SV307.setSetPoint.fSetPointAlgorithm;True;;;;;;0;100;;;
 HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate;;;glt_hnht_only.HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate;;True;;;;;;;;;
 HNHT_HNLT_HeatExchanger1System_PU315_localState_fTemperatureExternal;;;glt_hnht_only.HNHT_HNLT.HeatExchanger1System.PU315.localState.fTemperatureExternal;;True;;;;;;;;;
 HNHT_HNLT_HeatExchanger1System_PU315_localState_fVolumeFlowRate;;;glt_hnht_only.HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate;;True;;;;;;;;;

@@ -18,6 +18,28 @@ if TYPE_CHECKING:
 
 log = getLogger(__name__)
 
+WATER_SPECIFIC_HEAT_CAPACITY_KJ_PER_KG_K = 4.181
+WATER_DENSITY_KG_PER_M3 = 988.0
+MIN_VSI_TEMPERATURE_DIFFERENCE_K = 1.0
+
+
+def calculate_vsi_volume_flow_m3_per_h(
+    q_th_vsi_kw: float,
+    lower_temperature: float,
+    upper_temperature: float,
+    hnht_temperature: float,
+) -> float:
+    """Convert signed VSI heat flow to signed volume flow."""
+    temperature_difference = abs((lower_temperature + upper_temperature) / 2.0 - hnht_temperature)
+    if q_th_vsi_kw == 0.0 or temperature_difference < MIN_VSI_TEMPERATURE_DIFFERENCE_K:
+        return 0.0
+    return (
+        q_th_vsi_kw
+        * 3600.0
+        / (2.0 * temperature_difference * WATER_SPECIFIC_HEAT_CAPACITY_KJ_PER_KG_K * WATER_DENSITY_KG_PER_M3)
+    )
+
+
 """
 Important!
 
@@ -188,6 +210,28 @@ class HnhtMpcAgent(MpcAgent):
 
         updated_action[0][4] = target_temp_cb
         log.info("Updated action 'target_temp_cb' value: %s °C", np.asarray(target_temp_cb).item())
+
+        # Convert the signed VSI heat-flow request from kW (kJ/s) to m³/h.
+        # Direction comes exclusively from q_th_VSI: negative means charging.
+        lower_temperature = float(observation["HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"][0][0])
+        upper_temperature = float(observation["HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"][0][0])
+        hnht_temperature = float(observation["T_HNHT_obs"][0][0])
+        vsi_temperature_difference = abs((lower_temperature + upper_temperature) / 2.0 - hnht_temperature)
+        q_th_vsi_kw = float(action_array[0][3])
+        vsi_volume_flow_m3_per_h = calculate_vsi_volume_flow_m3_per_h(
+            q_th_vsi_kw,
+            lower_temperature,
+            upper_temperature,
+            hnht_temperature,
+        )
+        if q_th_vsi_kw != 0.0 and vsi_temperature_difference < MIN_VSI_TEMPERATURE_DIFFERENCE_K:
+            log.warning(
+                "Cannot convert q_th_VSI=%s kW because the VSI/HNHT temperature difference is below 1 K; "
+                "commanding VSI off.",
+                q_th_vsi_kw,
+            )
+        updated_action[0][3] = vsi_volume_flow_m3_per_h
+        log.info("Updated action 'vsi_volume_flow' value: %s m³/h", vsi_volume_flow_m3_per_h)
 
         if type(self.env.envs[0]).__name__ == "HeatingNetworkHighTemperatureLive":
             self.env.envs[0].action_space_map.include_sim_only_actions = False
@@ -387,7 +431,7 @@ class HnhtMpcAgent(MpcAgent):
     def _sanitize_initial_state(self) -> None:
         model = self.model.model
 
-        # CHP: Modell erlaubt bei "an" nur 50–100 % Last.
+        # The model permits CHP operation only between 50 and 100 percent load.
         for chp in ("chp1", "chp2"):
             status = getattr(model, f"HNHT_CHP{chp[-1]}System_CHP_bStatusOn")
             operating_point = getattr(
@@ -397,23 +441,21 @@ class HnhtMpcAgent(MpcAgent):
 
             if status.value >= 0.5 and operating_point.value < 50:
                 log.warning(
-                    "%s: Status an, aber Last %.1f %% < Mindestlast; "
-                    "für den initialen MPC-Zustand als aus behandelt.",
+                    "%s is on at %.1f %% load, below the minimum; treating it as off for the initial MPC state.",
                     chp.upper(),
                     operating_point.value,
                 )
                 status.set_value(1)
                 operating_point.set_value(60)
 
-        # Kessel: Modell erlaubt bei "an" mindestens 10 % von 23.7 kW.
+        # The model permits boiler operation at no less than 10 percent of 23.7 kW.
         cb_status = model.HNHT_CondensingBoilerSystem_controlState_bStatusOn
         cb_heat_flow = model.HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate
         cb_minimum = 0.1 * 23.7
 
         if cb_status.value >= 0.5 and cb_heat_flow.value < cb_minimum:
             log.warning(
-                "CB: Status an, aber Wärmeleistung %.2f kW < %.2f kW; "
-                "für den initialen MPC-Zustand als aus behandelt.",
+                "CB is on at %.2f kW, below the %.2f kW minimum; treating it as off for the initial MPC state.",
                 cb_heat_flow.value,
                 cb_minimum,
             )

@@ -310,6 +310,24 @@
           "dtype": "bool"
         },
         {
+          "name": "HNHT.VSIStorageSystem.SV307.control.bAlgorithmModeActivated",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.SV307.control.bAlgorithmModeActivated",
+          "dtype": "bool"
+        },
+        {
+          "name": "HNHT.VSIStorageSystem.SV307.control.bSetStatusOnAlgorithm",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.SV307.control.bSetStatusOnAlgorithm",
+          "dtype": "bool"
+        },
+        {
+          "name": "HNHT.VSIStorageSystem.SV307.setSetPoint.fSetPointAlgorithm",
+          "server": "glt",
+          "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.SV307.setSetPoint.fSetPointAlgorithm",
+          "dtype": "float"
+        },
+        {
           "name": "HNHT.VSIStorageSystem.PU305.localState.fPowerElectric",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.HNHT.VSIStorageSystem.PU305.localState.fPowerElectric",
@@ -545,6 +563,7 @@
           "HNHT.CHP2System.CHP.control.bAlgorithmModeActivated": true,
           "HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated": true,
           "HNHT.VSIStorageSystem.control.bAlgorithmModeActivated": true,
+          "HNHT.VSIStorageSystem.SV307.control.bAlgorithmModeActivated": true,
           "HNHT.CHP1System.RV32x.control.bSetStatusOnAlgorithm": true,
           "HNHT.CHP1System.RV32x.setSetPoint.fSetPointAlgorithm": 100,
           "HNHT.CHP1System.CHP.localSetParameters.nControlModeAlgorithm": 0,
@@ -567,7 +586,8 @@
           "HNHT.CHP2System.RV32x.control.bAlgorithmModeActivated": false,
           "HNHT.CHP2System.control.bAlgorithmModeActivated": false,
           "HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated": false,
-          "HNHT.VSIStorageSystem.control.bAlgorithmModeActivated": false
+          "HNHT.VSIStorageSystem.control.bAlgorithmModeActivated": false,
+          "HNHT.VSIStorageSystem.SV307.control.bAlgorithmModeActivated": false
         }
       }
     }
