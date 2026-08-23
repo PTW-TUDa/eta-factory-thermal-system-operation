@@ -33,9 +33,10 @@ def main() -> None:
         },
         "settings": {
             "scenario_time_begin": "2026-01-01 00:00",
-            # January 5 contains synthetic forecast inputs for the prediction
-            # horizon after the final real-data MPC step on January 4.
-            "scenario_time_end": "2026-01-05 23:55",
+            # January 5 and 6 contain synthetic forecast inputs for the prediction
+            # horizon after the final real-data MPC step on January 4. January 6
+            # is required by the longest (56-hour) evaluation configuration.
+            "scenario_time_end": "2026-01-06 23:55",
             "use_random_time_slice": False,
             "n_environments": 1,
             "n_episodes_play": 1,
