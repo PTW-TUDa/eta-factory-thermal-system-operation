@@ -3,7 +3,6 @@ from __future__ import annotations
 from logging import getLogger
 from typing import Any
 
-import numpy as np
 import pyomo.environ as pyo
 from eta_ctrl.simulators.pyomo_model import PyomoModel
 
@@ -85,10 +84,8 @@ class HNHTonlyModel(PyomoModel):
             ["consumption", "price_el", "price_gas", "t_amb", "bproductionmodeactivated"]
         ].copy()
 
-        scenario_data["target_temp"] = np.where(
-            scenario_data["bproductionmodeactivated"] == 1,
-            68.0,
-            54.0,
+        scenario_data["target_temp"] = (
+            54.0 + 14.0 * scenario_data["bproductionmodeactivated"].rolling(window=4, min_periods=1).mean()
         )
 
         # Vielleicht nicht notwendig, da Daten aus Interaction_environment kommen --> also aus observations entnehmen
