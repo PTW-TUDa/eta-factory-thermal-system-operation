@@ -385,6 +385,8 @@ class HnhtMpcAgent(MpcAgent):
             "is_on_chp1",
             "is_on_chp2",
             "is_on_cb",
+            "is_charging_VSI",
+            "is_discharging_VSI",
         }
         # Remove stale solution values from every variable that should not
         # be part of the MIP start.

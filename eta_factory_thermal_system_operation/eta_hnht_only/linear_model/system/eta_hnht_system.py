@@ -20,7 +20,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.components.
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.components.storage import (
     BufferStorage1R1C,
-    Storage1R1C,
+    Storage1R1C_deadband,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.system.base_system import BaseSystem
 from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.utils.utils import generate_variable_time_array
@@ -32,7 +32,7 @@ class ETASystem(BaseSystem):
         self.CHP1 = CombinedHeatPower("CHP1")
         self.CHP2 = CombinedHeatPower("CHP2")
         self.CB = CondensingBoiler("CB")
-        self.VSI = Storage1R1C("VSI")
+        self.VSI = Storage1R1C_deadband("VSI")
         self.BS = BufferStorage1R1C("BS")
         self.solver = SolverFactory("gurobi")
 
@@ -116,7 +116,8 @@ class ETASystem(BaseSystem):
                 "Q_th": m.q_th_VSI,
                 "T": m.T_VSI,
                 "T_HNHT": m.T_HNHT,
-                "loading_possible": m.loading_possible_VSI,
+                "is_charging": m.is_charging_VSI,
+                "is_discharging": m.is_discharging_VSI,
             }
         )
         self.BS.set_variables({"Q_th": m.q_th_BS, "T_HNHT": m.T_HNHT})
@@ -247,7 +248,8 @@ class ETASystem(BaseSystem):
             within=NonNegativeReals,
             bounds=lambda model, t: (self.BS.params["T_min"], self.BS.params["T_max"]),
         )
-        m.loading_possible_VSI = Var(m.t, within=Binary)
+        m.is_charging_VSI = Var(m.t, within=Binary)
+        m.is_discharging_VSI = Var(m.t, within=Binary)
         # BS
         m.q_th_BS = Var(
             m.t,
