@@ -11,15 +11,15 @@ from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 logging.getLogger("gurobipy").propagate = False
 
 MPC_VARIANT_NAMES = (
-    "12h_equidistant",
+    # "12h_equidistant",
     "14h_variable_24_24_24",
     "15h_variable_18_36_18",
     "28_5h_variable_18_36_18",
     "28h_variable_24_24_24",
-    "30h_equidistant",
-    "54h_equidistant",
+    # "30h_equidistant",
+    # "54h_equidistant",
     "55_5h_variable_18_36_18",
-    "56h_variable_24_24_24",
+    # "56h_variable_24_24_24",
 )
 
 # In AAE Paper RuleBased cost 38.6€ for three days
@@ -205,7 +205,7 @@ def run_variants(
 
 def main() -> None:
     """Run all MPC evaluation variants sequentially."""
-    run_variants(variant_names=["12h_equidistant"], live=True)
+    run_variants()
 
 
 if __name__ == "__main__":
