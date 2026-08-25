@@ -67,6 +67,7 @@ class HNHTonlyModel(PyomoModel):
                 "c_p": 4.18,
                 "dot(m)_const": 5000 / (3600 * fehlerfaktor_pumpe),
                 "ua": 0.0153,
+                "delta_t_deadband": 1.0,
             }
         )
         system.BS.set_parameters(
