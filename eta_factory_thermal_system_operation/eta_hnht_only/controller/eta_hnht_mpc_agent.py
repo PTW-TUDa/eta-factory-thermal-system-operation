@@ -25,18 +25,14 @@ MIN_VSI_TEMPERATURE_DIFFERENCE_K = 1.0
 
 def calculate_vsi_volume_flow_m3_per_h(
     q_th_vsi_kw: float,
-    lower_temperature: float,
-    upper_temperature: float,
-    hnht_temperature: float,
+    temperature_difference: float,
 ) -> float:
     """Convert signed VSI heat flow to signed volume flow."""
-    temperature_difference = abs((lower_temperature + upper_temperature) / 2.0 - hnht_temperature)
-    if q_th_vsi_kw == 0.0 or temperature_difference < MIN_VSI_TEMPERATURE_DIFFERENCE_K:
-        return 0.0
+    temperature_difference = abs(temperature_difference)
     return (
         q_th_vsi_kw
         * 3600.0
-        / (2.0 * temperature_difference * WATER_SPECIFIC_HEAT_CAPACITY_KJ_PER_KG_K * WATER_DENSITY_KG_PER_M3)
+        / (temperature_difference * WATER_SPECIFIC_HEAT_CAPACITY_KJ_PER_KG_K * WATER_DENSITY_KG_PER_M3)
     )
 
 
@@ -213,23 +209,18 @@ class HnhtMpcAgent(MpcAgent):
 
         # Convert the signed VSI heat-flow request from kW (kJ/s) to m³/h.
         # Direction comes exclusively from q_th_VSI: negative means charging.
-        lower_temperature = float(observation["HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"][0][0])
-        upper_temperature = float(observation["HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"][0][0])
+        vsi_temperature = float(observation["T_VSI_obs"][0][0])
         hnht_temperature = float(observation["T_HNHT_obs"][0][0])
-        vsi_temperature_difference = abs((lower_temperature + upper_temperature) / 2.0 - hnht_temperature)
+        vsi_temperature_difference = abs(vsi_temperature - hnht_temperature)
         q_th_vsi_kw = float(action_array[0][3])
-        vsi_volume_flow_m3_per_h = calculate_vsi_volume_flow_m3_per_h(
-            q_th_vsi_kw,
-            lower_temperature,
-            upper_temperature,
-            hnht_temperature,
-        )
+        vsi_volume_flow_m3_per_h = calculate_vsi_volume_flow_m3_per_h(q_th_vsi_kw, vsi_temperature_difference)
         if q_th_vsi_kw != 0.0 and vsi_temperature_difference < MIN_VSI_TEMPERATURE_DIFFERENCE_K:
             log.warning(
                 "Cannot convert q_th_VSI=%s kW because the VSI/HNHT temperature difference is below 1 K; "
                 "commanding VSI off.",
                 q_th_vsi_kw,
             )
+            vsi_volume_flow_m3_per_h = 0.0
         updated_action[0][3] = vsi_volume_flow_m3_per_h
         log.info("Updated action 'vsi_volume_flow' value: %s m³/h", vsi_volume_flow_m3_per_h)
 
