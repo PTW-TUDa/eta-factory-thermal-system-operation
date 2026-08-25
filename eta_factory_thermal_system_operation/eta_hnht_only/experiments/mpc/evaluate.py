@@ -25,6 +25,9 @@ MPC_VARIANT_NAMES = (
     "54h_equidistant",
 )
 
+# In AAE Paper RuleBased cost 38.6€ for three days
+RULE_BASED_COST_PER_HOUR = 38.6 / 72
+
 
 def run_variants(
     variant_names: Collection[str] | None = None,
@@ -61,7 +64,7 @@ def run_variants(
             "plot_interval": 1,
             "prediction_horizon": 86400,
             "agent": {
-                "solver_options": {"MIPGap": 0.01, "TimeLimit": 120, "MIPGapAbs": 0.01, "MIPFocus": 2},
+                "solver_options": {"MIPGap": 0.0001, "TimeLimit": 300, "MIPGapAbs": 0.01, "MIPFocus": 2},
                 "model_parameters": {"number_timesteps_per_timedelta": [20, 20, 20], "time_delta_minutes": [5, 15, 50]},
             },
             "environment": {
@@ -80,67 +83,139 @@ def run_variants(
         # 24 times 5 min, 24 times 15 min, 24 times x min
         "28h_variable_24_24_24": {
             "prediction_horizon": 28 * 3600,
-            "model_parameters": {
-                "number_timesteps_per_timedelta": [24, 24, 24],
-                "time_delta_minutes": [5, 15, 50],
+            "agent": {
+                "solver_options": {
+                    "MIPGap": 0.0001,
+                    "TimeLimit": 300,
+                    "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 28 * 0.01,
+                    "MIPFocus": 2,
+                },
+                "model_parameters": {
+                    "number_timesteps_per_timedelta": [24, 24, 24],
+                    "time_delta_minutes": [5, 15, 50],
+                },
             },
         },
         "56h_variable_24_24_24": {
             "prediction_horizon": 56 * 3600,
-            "model_parameters": {
-                "number_timesteps_per_timedelta": [24, 24, 24],
-                "time_delta_minutes": [5, 15, 120],
+            "agent": {
+                "solver_options": {
+                    "MIPGap": 0.0001,
+                    "TimeLimit": 300,
+                    "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 56 * 0.01,
+                    "MIPFocus": 2,
+                },
+                "model_parameters": {
+                    "number_timesteps_per_timedelta": [24, 24, 24],
+                    "time_delta_minutes": [5, 15, 120],
+                },
             },
         },
         "14h_variable_24_24_24": {
             "prediction_horizon": 14 * 3600,
-            "model_parameters": {
-                "number_timesteps_per_timedelta": [24, 24, 24],
-                "time_delta_minutes": [5, 15, 15],
+            "agent": {
+                "solver_options": {
+                    "MIPGap": 0.0001,
+                    "TimeLimit": 300,
+                    "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 14 * 0.01,
+                    "MIPFocus": 2,
+                },
+                "model_parameters": {
+                    "number_timesteps_per_timedelta": [24, 24, 24],
+                    "time_delta_minutes": [5, 15, 15],
+                },
             },
         },
         # 18 times 5 min, 36 times 15 min, 18 times x min
         "15h_variable_18_36_18": {
             "prediction_horizon": 15 * 3600,
-            "model_parameters": {
-                "number_timesteps_per_timedelta": [18, 36, 18],
-                "time_delta_minutes": [5, 15, 15],
+            "agent": {
+                "solver_options": {
+                    "MIPGap": 0.0001,
+                    "TimeLimit": 300,
+                    "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 15 * 0.01,
+                    "MIPFocus": 2,
+                },
+                "model_parameters": {
+                    "number_timesteps_per_timedelta": [18, 36, 18],
+                    "time_delta_minutes": [5, 15, 15],
+                },
             },
         },
         "28_5h_variable_18_36_18": {
             "prediction_horizon": int(28.5 * 3600),
-            "model_parameters": {
-                "number_timesteps_per_timedelta": [18, 36, 18],
-                "time_delta_minutes": [5, 15, 60],
+            "agent": {
+                "solver_options": {
+                    "MIPGap": 0.0001,
+                    "TimeLimit": 300,
+                    "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 28.5 * 0.01,
+                    "MIPFocus": 2,
+                },
+                "model_parameters": {
+                    "number_timesteps_per_timedelta": [18, 36, 18],
+                    "time_delta_minutes": [5, 15, 60],
+                },
             },
         },
         "55_5h_variable_18_36_18": {
             "prediction_horizon": int(55.5 * 3600),
-            "model_parameters": {
-                "number_timesteps_per_timedelta": [18, 36, 18],
-                "time_delta_minutes": [5, 15, 150],
+            "agent": {
+                "solver_options": {
+                    "MIPGap": 0.0001,
+                    "TimeLimit": 300,
+                    "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 55.5 * 0.01,
+                    "MIPFocus": 2,
+                },
+                "model_parameters": {
+                    "number_timesteps_per_timedelta": [18, 36, 18],
+                    "time_delta_minutes": [5, 15, 150],
+                },
             },
         },
         # 72 äquidistante Zeitschritte
         "12h_equidistant": {
             "prediction_horizon": 12 * 3600,
-            "model_parameters": {
-                "number_timesteps_per_timedelta": [72],
-                "time_delta_minutes": [10],
+            "agent": {
+                "solver_options": {
+                    "MIPGap": 0.0001,
+                    "TimeLimit": 300,
+                    "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 12 * 0.01,
+                    "MIPFocus": 2,
+                },
+                "model_parameters": {
+                    "number_timesteps_per_timedelta": [72],
+                    "time_delta_minutes": [10],
+                },
             },
         },
         "30h_equidistant": {
             "prediction_horizon": 30 * 3600,
-            "model_parameters": {
-                "number_timesteps_per_timedelta": [72],
-                "time_delta_minutes": [25],
+            "agent": {
+                "solver_options": {
+                    "MIPGap": 0.0001,
+                    "TimeLimit": 300,
+                    "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 30 * 0.01,
+                    "MIPFocus": 2,
+                },
+                "model_parameters": {
+                    "number_timesteps_per_timedelta": [72],
+                    "time_delta_minutes": [25],
+                },
             },
         },
         "54h_equidistant": {
             "prediction_horizon": 54 * 3600,
-            "model_parameters": {
-                "number_timesteps_per_timedelta": [72],
-                "time_delta_minutes": [45],
+            "agent": {
+                "solver_options": {
+                    "MIPGap": 0.0001,
+                    "TimeLimit": 300,
+                    "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 54 * 0.01,
+                    "MIPFocus": 2,
+                },
+                "model_parameters": {
+                    "number_timesteps_per_timedelta": [72],
+                    "time_delta_minutes": [45],
+                },
             },
         },
     }
@@ -158,7 +233,7 @@ def run_variants(
         if name not in selected_variants:
             continue
         config_experiment_sim["settings"]["prediction_horizon"] = overwrite["prediction_horizon"]
-        config_experiment_sim["settings"]["agent"]["model_parameters"].update(overwrite["model_parameters"])
+        config_experiment_sim["settings"]["agent"].update(overwrite["agent"])
         experiment = EtaCtrl(
             root_path=HNHT_ROOT,
             config_name="config",
