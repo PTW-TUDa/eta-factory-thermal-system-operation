@@ -224,6 +224,7 @@ class BufferStorage1R1C(BaseComponent):
             "T_HNHT": None,
         }
         self.unique_name = unique_name
+        self.t_amb_room = 23
 
     def get_constraints(self, model):
         """
@@ -241,7 +242,7 @@ class BufferStorage1R1C(BaseComponent):
             t_next = m.t.next(t)
             delta_t = t_next - t
             return -q_th[t] == self.params["C"] * (temp_hnht[t_next] - temp_hnht[t]) / delta_t - self.params["ua"] * (
-                m.t_env[t] - temp_hnht[t]
+                self.t_amb_room - temp_hnht[t]
             )
 
         setattr(

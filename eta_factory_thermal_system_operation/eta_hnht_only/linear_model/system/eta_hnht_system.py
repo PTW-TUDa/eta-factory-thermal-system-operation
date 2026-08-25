@@ -167,8 +167,8 @@ class ETASystem(BaseSystem):
             return m.temp_dev[t] >= m.target_temp[t] - m.T_HNHT[t]
 
         def temp_dev_neg_rule(m, t):
-            # don't exceed 70 degrees --> mean of all levels 68°
-            return m.temp_dev[t] >= -(68 - m.T_HNHT[t])
+            # don't exceed 80 degrees
+            return m.temp_dev[t] >= -(80 - m.T_HNHT[t])
 
         m.temp_dev_pos = Constraint(m.t, rule=temp_dev_pos_rule)
         m.temp_dev_neg = Constraint(m.t, rule=temp_dev_neg_rule)
