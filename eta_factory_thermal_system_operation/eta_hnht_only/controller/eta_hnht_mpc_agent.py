@@ -299,6 +299,9 @@ class HnhtMpcAgent(MpcAgent):
     def solve(self):
         start = time.perf_counter()
         status = "success"
+        gurobi_solving_time = termination = solution_count = obj_bound = node_count = iteration_count = obj_val = (
+            mip_gap
+        ) = None
         try:
             self._sanitize_initial_state()
             self._prepare_partial_warmstart()
