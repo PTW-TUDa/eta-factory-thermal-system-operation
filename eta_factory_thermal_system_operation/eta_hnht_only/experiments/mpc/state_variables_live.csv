@@ -39,7 +39,7 @@ HNHT_CondensingBoilerSystem_setPointState_fOperatingPoint;;;glt_hnht_only.HNHT.C
 HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm;;;glt_hnht_only.HNHT.CondensingBoilerSystem.setSetPoint.fSetPointAlgorithm;True;;;;;;;;;;
 HNHT_CondensingBoilerSystem_fOperatingPoint;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.setPointState.fOperatingPoint;;True;;;;;;;;;
 HNHT_CondensingBoilerSystem_controlState_bStatusOn;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.controlState.bStatusOn;;True;;;;;;;;;
-HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate;;;glt_hnht_only.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate;;True;;;;;;;;;
+HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate;;True;;;;;;;;;
 HNHT_CondensingBoilerSystem_WMZ331_sensorState_sensorState_fFeedTemperature;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fFeedTemperature;;True;;;;;;;;;
 HNHT_CondensingBoilerSystem_WMZ331_sensorState_sensorState_fReturnTemperature;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fReturnTemperature;;True;;;;;;;;;
 HNHT_CondensingBoilerSystem_WMZ331_sensorState_fVolumeFlowRate;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate;;True;;;;;;;;;
