@@ -14,15 +14,15 @@ SECONDS_PER_HOUR = 60 * 60
 SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
 
 MPC_VARIANT_NAMES = (
-    "28h_variable_24_24_24",
-    "56h_variable_24_24_24",
+    "12h_equidistant",
     "14h_variable_24_24_24",
     "15h_variable_18_36_18",
     "28_5h_variable_18_36_18",
-    "55_5h_variable_18_36_18",
-    "12h_equidistant",
+    "28h_variable_24_24_24",
     "30h_equidistant",
     "54h_equidistant",
+    "55_5h_variable_18_36_18",
+    "56h_variable_24_24_24",
 )
 
 # In AAE Paper RuleBased cost 38.6€ for three days
