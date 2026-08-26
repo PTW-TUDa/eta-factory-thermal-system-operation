@@ -27,17 +27,19 @@ VSI_ACTIONS = [
 def test_calculate_vsi_volume_flow_preserves_heat_flow_sign() -> None:
     expected = 10.0 * 3600.0 / (20.0 * WATER_SPECIFIC_HEAT_CAPACITY_KJ_PER_KG_K * WATER_DENSITY_KG_PER_M3)
 
-    assert calculate_vsi_volume_flow_m3_per_h(10.0, 60.0, 80.0, 60.0) == pytest.approx(expected)
-    assert calculate_vsi_volume_flow_m3_per_h(-10.0, 60.0, 80.0, 60.0) == pytest.approx(-expected)
+    assert calculate_vsi_volume_flow_m3_per_h(10.0, 20.0) == pytest.approx(expected)
+    assert calculate_vsi_volume_flow_m3_per_h(-10.0, 20.0) == pytest.approx(-expected)
 
 
-@pytest.mark.parametrize("hnht_temperature", [69.6, 70.0, 70.4])
-def test_calculate_vsi_volume_flow_returns_zero_below_one_kelvin_difference(hnht_temperature: float) -> None:
-    assert calculate_vsi_volume_flow_m3_per_h(10.0, 60.0, 80.0, hnht_temperature) == 0.0
+@pytest.mark.parametrize("temperature_difference", [0.0, 0.4, 0.999])
+def test_calculate_vsi_volume_flow_returns_zero_below_one_kelvin_difference(
+    temperature_difference: float,
+) -> None:
+    assert calculate_vsi_volume_flow_m3_per_h(10.0, temperature_difference) == 0.0
 
 
 def test_calculate_vsi_volume_flow_at_one_kelvin_difference() -> None:
-    result = calculate_vsi_volume_flow_m3_per_h(10.0, 60.0, 80.0, 69.0)
+    result = calculate_vsi_volume_flow_m3_per_h(10.0, 1.0)
 
     assert result > 0.0
 
