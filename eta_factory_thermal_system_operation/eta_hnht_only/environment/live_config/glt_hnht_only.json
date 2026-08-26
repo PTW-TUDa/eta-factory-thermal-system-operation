@@ -271,7 +271,7 @@
           "name": "Strategy.localState.aTemperatureLimits_HNHT",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.Strategy.localState.aTemperatureLimits_HNHT",
-          "dtype": "string"
+          "dtype": "float"
         },
         {
           "name": "Strategy.localState.bAlgorithmPermission_HNHT",

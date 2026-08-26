@@ -469,7 +469,7 @@
           "name": "Strategy.localState.aTemperatureLimits_HNHT",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.Strategy.localState.aTemperatureLimits_HNHT",
-          "dtype": "string"
+          "dtype": "float"
         },
         {
           "name": "HNHT.CHP1System.setPointState.fOperatingPoint",
@@ -493,7 +493,7 @@
           "name": "Strategy.localState.bAlgorithmPermission_HNHT",
           "server": "glt",
           "opc_id": "ns=4;s=MAIN.Strategy.localState.bAlgorithmPermission_HNHT",
-          "dtype": "float"
+          "dtype": "bool"
         }
       ],
       "observe": [
