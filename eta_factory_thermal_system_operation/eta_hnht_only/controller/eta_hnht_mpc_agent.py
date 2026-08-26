@@ -29,6 +29,8 @@ def calculate_vsi_volume_flow_m3_per_h(
 ) -> float:
     """Convert signed VSI heat flow to signed volume flow."""
     temperature_difference = abs(temperature_difference)
+    if q_th_vsi_kw == 0.0 or temperature_difference < MIN_VSI_TEMPERATURE_DIFFERENCE_K:
+        return 0.0
     return (
         q_th_vsi_kw
         * 3600.0
