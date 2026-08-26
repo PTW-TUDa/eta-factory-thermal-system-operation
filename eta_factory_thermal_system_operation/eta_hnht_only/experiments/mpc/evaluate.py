@@ -33,7 +33,6 @@ MPC_VARIANTS = {
         "agent": {
             "solver_options": {
                 "MIPGap": 0.0001,
-                "TimeLimit": 300,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 28 * 0.01,
                 "MIPFocus": 2,
             },
@@ -48,7 +47,6 @@ MPC_VARIANTS = {
         "agent": {
             "solver_options": {
                 "MIPGap": 0.0001,
-                "TimeLimit": 300,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 56 * 0.01,
                 "MIPFocus": 2,
             },
@@ -63,7 +61,6 @@ MPC_VARIANTS = {
         "agent": {
             "solver_options": {
                 "MIPGap": 0.0001,
-                "TimeLimit": 300,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 14 * 0.01,
                 "MIPFocus": 2,
             },
@@ -79,7 +76,6 @@ MPC_VARIANTS = {
         "agent": {
             "solver_options": {
                 "MIPGap": 0.0001,
-                "TimeLimit": 300,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 15 * 0.01,
                 "MIPFocus": 2,
             },
@@ -94,7 +90,6 @@ MPC_VARIANTS = {
         "agent": {
             "solver_options": {
                 "MIPGap": 0.0001,
-                "TimeLimit": 300,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 28.5 * 0.01,
                 "MIPFocus": 2,
             },
@@ -109,7 +104,6 @@ MPC_VARIANTS = {
         "agent": {
             "solver_options": {
                 "MIPGap": 0.0001,
-                "TimeLimit": 300,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 55.5 * 0.01,
                 "MIPFocus": 2,
             },
@@ -125,7 +119,6 @@ MPC_VARIANTS = {
         "agent": {
             "solver_options": {
                 "MIPGap": 0.0001,
-                "TimeLimit": 300,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 12 * 0.01,
                 "MIPFocus": 2,
             },
@@ -140,7 +133,6 @@ MPC_VARIANTS = {
         "agent": {
             "solver_options": {
                 "MIPGap": 0.0001,
-                "TimeLimit": 300,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 30 * 0.01,
                 "MIPFocus": 2,
             },
@@ -155,7 +147,6 @@ MPC_VARIANTS = {
         "agent": {
             "solver_options": {
                 "MIPGap": 0.0001,
-                "TimeLimit": 300,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 54 * 0.01,
                 "MIPFocus": 2,
             },
