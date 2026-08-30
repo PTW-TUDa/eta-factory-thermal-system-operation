@@ -1130,7 +1130,7 @@ examples = ["cplex (>=22.1.2.0,<23.0.0.0)", "keyboard (>=0.13.5,<0.14.0)", "matp
 type = "git"
 url = "https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-ctrl.git"
 reference = "hotfix-for-icae-experiments"
-resolved_reference = "84951a18d906ea086b6639fcd4606dfb015c750b"
+resolved_reference = "8c087f39113745d6476b7d8783a9913d42b4ab0f"
 
 [[package]]
 name = "eta-nexus"
