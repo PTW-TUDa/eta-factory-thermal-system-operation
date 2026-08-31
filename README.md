@@ -81,6 +81,27 @@ Live experiments require access to the ETA Factory building automation system. T
 poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.automatic.live
 ```
 
+### Monitor a Live Experiment From Another Machine
+
+`live_experiment_watchdog` is a separate, read-only process. It is intended to run on a different machine from the
+experiment and sends one email when either of two algorithm-permission nodes becomes false after both had been true.
+It does not start, stop, or otherwise interact with an experiment.
+
+Install this project and configure the watchdog machine with a TOML file based on
+`common/live_experiment_watchdog.toml.example`. The default path is
+`eta_factory_thermal_system_operation/common/live_experiment_watchdog.toml`, which is ignored by Git because it
+contains the OPC UA and SMTP credentials:
+
+```powershell
+poetry run python -m eta_factory_thermal_system_operation.common.live_experiment_watchdog
+```
+
+`opcua.username` and `opcua.password` are optional when the endpoint permits anonymous reads.
+
+The watchdog reads `HNHT.CHP1System.control.bAlgorithmModeActivated` and
+`HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated`. It does not alert while both nodes are initially
+false, so it can be started before the experiment.
+
 ## Simulation Model
 
 The Modelica package is available in `eta_factory_thermal_system_operation/simulation/ETAFactoryThemalSupplySystems`. To open the model in Dymola, clone the [ThermalSystemsControlLib](https://doi.org/10.5281/zenodo.19823023) and adjust `eta_factory_thermal_system_operation/simulation/Dymola_setup.mos` according to your local system paths.
