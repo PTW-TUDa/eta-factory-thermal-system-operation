@@ -4,7 +4,7 @@ import multiprocessing
 from datetime import datetime
 
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.mpc.evaluate import (
-    MPC_VARIANT_NAMES,
+    MPC_SIM1_NAMES,
     run_variants,
 )
 
@@ -30,7 +30,7 @@ def main() -> None:
             args=(variant_name, run_timestamp),
             name=f"mpc-{variant_name}",
         )
-        for variant_name in MPC_VARIANT_NAMES
+        for variant_name in MPC_SIM1_NAMES
     ]
 
     for process in processes:

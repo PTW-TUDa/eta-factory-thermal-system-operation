@@ -11,17 +11,31 @@ from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 logging.getLogger("gurobipy").propagate = False
 
 MPC_VARIANT_NAMES = (
-    # "12h_equidistant",
+    "12h_equidistant",
     "14h_variable_24_24_24",
     "15h_variable_18_36_18",
     "28_5h_variable_18_36_18",
     "28h_variable_24_24_24",
-    # "30h_equidistant",
-    # "54h_equidistant",
+    "30h_equidistant",
+    "54h_equidistant",
     "55_5h_variable_18_36_18",
-    # "56h_variable_24_24_24",
+    "56h_variable_24_24_24",
 )
 
+MPC_SIM1_NAMES = (
+    "14h_variable_24_24_24",
+    "15h_variable_18_36_18",
+    "28h_variable_24_24_24",
+    "54h_equidistant",
+    "55_5h_variable_18_36_18",
+)
+
+MPC_SIM2_NAMES = (
+    "12h_equidistant",
+    "28_5h_variable_18_36_18",
+    "30h_equidistant",
+    "56h_variable_24_24_24",
+)
 # In AAE Paper RuleBased cost 38.6€ for three days
 RULE_BASED_COST_PER_HOUR = 38.6 / 72
 
@@ -32,9 +46,7 @@ MPC_VARIANTS = {
         "prediction_horizon": 28 * 3600,
         "agent": {
             "solver_options": {
-                "MIPGap": 0.0001,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 28 * 0.01,
-                "MIPFocus": 2,
             },
             "model_parameters": {
                 "number_timesteps_per_timedelta": [24, 24, 24],
@@ -46,9 +58,7 @@ MPC_VARIANTS = {
         "prediction_horizon": 56 * 3600,
         "agent": {
             "solver_options": {
-                "MIPGap": 0.0001,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 56 * 0.01,
-                "MIPFocus": 2,
             },
             "model_parameters": {
                 "number_timesteps_per_timedelta": [24, 24, 24],
@@ -60,9 +70,7 @@ MPC_VARIANTS = {
         "prediction_horizon": 14 * 3600,
         "agent": {
             "solver_options": {
-                "MIPGap": 0.0001,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 14 * 0.01,
-                "MIPFocus": 2,
             },
             "model_parameters": {
                 "number_timesteps_per_timedelta": [24, 24, 24],
@@ -75,9 +83,7 @@ MPC_VARIANTS = {
         "prediction_horizon": 15 * 3600,
         "agent": {
             "solver_options": {
-                "MIPGap": 0.0001,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 15 * 0.01,
-                "MIPFocus": 2,
             },
             "model_parameters": {
                 "number_timesteps_per_timedelta": [18, 36, 18],
@@ -89,9 +95,7 @@ MPC_VARIANTS = {
         "prediction_horizon": int(28.5 * 3600),
         "agent": {
             "solver_options": {
-                "MIPGap": 0.0001,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 28.5 * 0.01,
-                "MIPFocus": 2,
             },
             "model_parameters": {
                 "number_timesteps_per_timedelta": [18, 36, 18],
@@ -103,9 +107,7 @@ MPC_VARIANTS = {
         "prediction_horizon": int(55.5 * 3600),
         "agent": {
             "solver_options": {
-                "MIPGap": 0.0001,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 55.5 * 0.01,
-                "MIPFocus": 2,
             },
             "model_parameters": {
                 "number_timesteps_per_timedelta": [18, 36, 18],
@@ -118,9 +120,7 @@ MPC_VARIANTS = {
         "prediction_horizon": 12 * 3600,
         "agent": {
             "solver_options": {
-                "MIPGap": 0.0001,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 12 * 0.01,
-                "MIPFocus": 2,
             },
             "model_parameters": {
                 "number_timesteps_per_timedelta": [72],
@@ -132,9 +132,7 @@ MPC_VARIANTS = {
         "prediction_horizon": 30 * 3600,
         "agent": {
             "solver_options": {
-                "MIPGap": 0.0001,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 30 * 0.01,
-                "MIPFocus": 2,
             },
             "model_parameters": {
                 "number_timesteps_per_timedelta": [72],
@@ -146,9 +144,7 @@ MPC_VARIANTS = {
         "prediction_horizon": 54 * 3600,
         "agent": {
             "solver_options": {
-                "MIPGap": 0.0001,
                 "MIPGapAbs": RULE_BASED_COST_PER_HOUR * 54 * 0.01,
-                "MIPFocus": 2,
             },
             "model_parameters": {
                 "number_timesteps_per_timedelta": [72],
@@ -196,7 +192,7 @@ def run_variants(
 
 def main() -> None:
     """Run all MPC evaluation variants sequentially."""
-    run_variants(variant_names=["55_5h_variable_18_36_18"], live=True)
+    # run_variants(variant_names=["55_5h_variable_18_36_18"], live=True)  # noqa: ERA001
 
 
 if __name__ == "__main__":
