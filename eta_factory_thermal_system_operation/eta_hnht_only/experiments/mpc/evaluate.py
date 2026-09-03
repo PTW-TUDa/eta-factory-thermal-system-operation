@@ -185,14 +185,14 @@ def run_variants(
         )
 
         experiment.play(
-            series_name="mpc_ICAE_study_V5_noCHP2",
+            series_name="mpc_ICAE_study_V6_noCHP2",
             run_name=f"mpc_{name}_{run_timestamp}",
         )
 
 
 def main() -> None:
     """Run all MPC evaluation variants sequentially."""
-    # run_variants(variant_names=["55_5h_variable_18_36_18"], live=True)  # noqa: ERA001
+    run_variants(variant_names=["28_5h_variable_18_36_18"])
 
 
 if __name__ == "__main__":
