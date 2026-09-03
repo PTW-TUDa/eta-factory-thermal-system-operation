@@ -14,7 +14,7 @@ HNHT_CHP1System_RV32x_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CHP1S
 HNHT_CHP1System_RV32x_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CHP1System.RV32x.control.bSetStatusOnAlgorithm;;;;;;;;;;;
 HNHT_CHP1System_RV32x_setSetPoint_fSetPointAlgorithm;;;glt_hnht_only.HNHT.CHP1System.RV32x.setSetPoint.fSetPointAlgorithm;;;;;;;;;;;
 HNHT_CHP1System_PU32x_P_el;;;glt_hnht_only.HNHT.CHP1System.PU32x.localState.fPowerElectric;;True;;;;1e-3;;;;;
-HNHT_CHP1System_P_el;;True;glt_hnht_only.HNHT.CHP1System.P_el;;True;;;;;;;;;
+HNHT_CHP1System_P_el;;True;glt_hnht_only.HNHT.CHP1System.P_el;;True;;;;-1;;;;;
 HNHT_CHP1System_P_gas;;;glt_hnht_only.HNHT.CHP1System.P_gas;;True;;;;;;;;;
 HNHT_CHP2System_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CHP2System.control.bAlgorithmModeActivated;;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CHP2System_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CHP2System.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
@@ -31,7 +31,7 @@ HNHT_CHP2System_RV32x_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CHP2S
 HNHT_CHP2System_RV32x_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CHP2System.RV32x.control.bSetStatusOnAlgorithm;;;;;;;;;;;
 HNHT_CHP2System_RV32x_setSetPoint_fSetPointAlgorithm;;;glt_hnht_only.HNHT.CHP2System.RV32x.setSetPoint.fSetPointAlgorithm;;;;;;;;;;;
 HNHT_CHP2System_PU32x_P_el;;;glt_hnht_only.HNHT.CHP2System.PU32x.localState.fPowerElectric;;True;;;;1e-3;;;;;
-HNHT_CHP2System_P_el;;True;glt_hnht_only.HNHT.CHP2System.P_el;;True;;;;;;;;;
+HNHT_CHP2System_P_el;;True;glt_hnht_only.HNHT.CHP2System.P_el;;True;;;;-1;;;;;
 HNHT_CHP2System_P_gas;;;glt_hnht_only.HNHT.CHP2System.P_gas;;True;;;;;;;;;
 HNHT_CondensingBoilerSystem_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated;;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CondensingBoilerSystem.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
