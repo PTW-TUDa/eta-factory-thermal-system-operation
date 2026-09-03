@@ -23,7 +23,10 @@ from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.components.
     Storage1R1C_deadband,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.system.base_system import BaseSystem
-from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.utils.utils import generate_variable_time_array
+from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.utils.utils import (
+    aggregate_to_variable_time_grid,
+    generate_variable_time_array,
+)
 
 
 class ETASystem(BaseSystem):
@@ -56,7 +59,7 @@ class ETASystem(BaseSystem):
             time_delta_minutes=time_delta_minutes,
         )
         time_in_seconds = [int((time_t - self.time_array[0]).total_seconds()) for time_t in self.time_array]
-        self.ts_data = self.ts_data.loc[time_in_seconds]
+        self.ts_data = aggregate_to_variable_time_grid(self.ts_data, time_in_seconds)
         self.cost_temperature_per_degree = 1
         # create model
         m = AbstractModel()

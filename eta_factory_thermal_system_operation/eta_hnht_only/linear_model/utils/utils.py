@@ -71,3 +71,29 @@ def datetime_index_to_seconds(idx: pd.DatetimeIndex) -> pd.Series:
     index = (np.array(pd.to_datetime(idx).astype("int64") / 10**9) - pd.to_datetime(idx)[0].timestamp()).astype("int64")
 
     return np.array(index)
+
+
+def aggregate_to_variable_time_grid(ts_data: pd.DataFrame, target_seconds: list[int]) -> pd.DataFrame:
+    """Aggregate time-series data to a variable grid using interval means.
+
+    The value at each target time is the mean over the interval since the
+    previous target time, i.e. ``(target[i - 1], target[i]]``. The first target
+    time retains the value at that exact time.
+    """
+    target = np.asarray(target_seconds, dtype=np.int64)
+    if target.ndim != 1 or target.size == 0 or np.any(np.diff(target) <= 0):
+        raise ValueError("target_seconds must be a non-empty, strictly increasing sequence.")
+
+    source = ts_data.sort_index()
+    source_seconds = source.index.to_numpy(dtype=np.int64)
+    group_ids = np.searchsorted(target, source_seconds, side="left")
+    inside_horizon = (source_seconds >= target[0]) & (group_ids < target.size)
+
+    aggregated = source.loc[inside_horizon].groupby(group_ids[inside_horizon]).mean()
+    aggregated = aggregated.reindex(range(target.size))
+    if aggregated.isna().any(axis=None):
+        missing_times = target[aggregated.isna().any(axis=1)].tolist()
+        raise ValueError(f"No complete source data available for target times {missing_times}.")
+
+    aggregated.index = target
+    return aggregated
