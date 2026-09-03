@@ -18,7 +18,6 @@ if TYPE_CHECKING:
     from eta_ctrl.util.type_annotations import StepResult
 
 from eta_factory_thermal_system_operation.common import metrics
-from eta_factory_thermal_system_operation.common.data_processing import apply_threshold_to_column, replace_nan
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.plot_bidding_log import (
     maybe_render_mbc_bidding_plots_after_episode,
 )
@@ -29,8 +28,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
     MPCActionMap,
     RuleBasedActionMap,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.evaluation import EpisodeEvaluator
-from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.render import MetricRender, Plotter
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.live_episode_render import LiveEpisodeRenderer
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.reward_calculation import RewardCalculator
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -310,146 +308,23 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         self.episode_df["time"] = self.episode_df["time"].dt.strftime("%Y-%m-%d %H:%M:%S")  # render expects strings
 
         file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
-
-        # define file names
-        self.file_name_episode_df = Path(f"{file_name_prefix}_episode.csv")
-        self.file_name_episode_df_raw = Path(f"{file_name_prefix}_episode_raw.csv")
-        self.file_name_episode_df_real2sim = Path(f"{file_name_prefix}_episode_real2sim.csv")
-
-        self.metric_file_name = Path(f"{file_name_prefix}_episode_evaluation.json")
-        self.metric_render_file_name = Path(f"{file_name_prefix}_episode_evaluation.pdf")
-        self.plot_file_name = Path(f"{file_name_prefix}_episode.png")
-
-        self._clean_and_save_df()
-        self._save_real2sim_df()
-        self._evaluate_episode()
-
-        metric_render = MetricRender(path_results=self.series_results_path)
-        metric_render.render_hnht_only_evaluation_metrics(
-            save_name=self.metric_render_file_name, episode_evaluation_dict=self.episode_evaluation_dict
+        render_result = LiveEpisodeRenderer(self.series_results_path, self.sampling_time, self.episode_duration).render(
+            self.episode_df, file_name_prefix, save_raw=True
         )
 
-        plotter = Plotter(
-            path_results=self.series_results_path,
-            episode_df=self.episode_df,
-            sampling_time=self.sampling_time,
-            episode_duration=self.episode_duration,
-            episode_datetime_begin=self.scenario_time_begin,
-        )
-        plotter.render_hnht_only_live_episode(save_name=self.plot_file_name)
+        self.episode_df = render_result.episode_df
+        self.episode_evaluation_dict = render_result.episode_evaluation
+        self.file_name_episode_df = render_result.file_names["episode"]
+        self.file_name_episode_df_raw = render_result.file_names["episode_raw"]
+        self.file_name_episode_df_real2sim = render_result.file_names["real2sim"]
+        self.metric_file_name = render_result.file_names["evaluation"]
+        self.metric_render_file_name = render_result.file_names["evaluation_pdf"]
+        self.plot_file_name = render_result.file_names["plot"]
+
         maybe_render_mbc_bidding_plots_after_episode(
             series_results_path=self.series_results_path,
             config_run=self.config_run,
             file_name_prefix=file_name_prefix,
-        )
-
-    def _evaluate_episode(self):
-        epsidoe_evaluater = EpisodeEvaluator(
-            path_results=self.series_results_path,
-            episode_df=self.episode_df,
-            sampling_time=self.sampling_time,
-            episode_duration=self.episode_duration,
-        )
-        self.episode_evaluation_dict = epsidoe_evaluater.evaluate_hnht_only_episode(save_name=self.metric_file_name)
-
-    def _clean_and_save_df(self):
-        # save raw df without any cleaning
-        self.episode_df.to_csv(
-            path_or_buf=Path(self.series_results_path) / self.file_name_episode_df_raw,
-            sep=";",
-            decimal=",",
-        )
-
-        # filter heat counter values
-        heat_flow_names_to_filer = [
-            "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate",
-            "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate",
-            "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate",
-            "HNHT_VSIStorageSystem_localState_fHeatFlowRate",
-            "HNHT_VSIStorageSystem_WMZ305_sensorState_fHeatFlowRate",
-            "HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate",
-            "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate",
-            "HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate",
-        ]
-
-        self.episode_df = apply_threshold_to_column(
-            self.episode_df, heat_flow_names_to_filer, lower_threshold=-10000, upper_threshold=10000
-        )
-        self.episode_df = replace_nan(self.episode_df, heat_flow_names_to_filer)
-
-        # apply threshold since sensor cannot measure negative volume flows and gives faulty values during startup
-        volume_flow_names_to_filter = [
-            "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fVolumeFlowRate",
-            "HNHT_StaticHeatingSystem_WMZ350_sensorState_fVolumeFlowRate",
-        ]
-        self.episode_df = apply_threshold_to_column(
-            self.episode_df, volume_flow_names_to_filter, lower_threshold=0, upper_threshold=10
-        )
-        self.episode_df = replace_nan(self.episode_df, volume_flow_names_to_filter)
-
-        self.episode_df.to_csv(
-            path_or_buf=Path(self.series_results_path) / self.file_name_episode_df,
-            sep=";",
-            decimal=",",
-        )
-
-    def _save_real2sim_df(self):
-        # save extra episode df for real2sim simulation
-        episode_df_real2sim = pd.DataFrame()
-        episode_df_real2sim = pd.DataFrame(
-            {
-                "static_heating_thermal_load": -self.episode_df[
-                    "HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate"
-                ],
-                "central_machine_heating_thermal_load": -self.episode_df[
-                    "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate"
-                ],
-                "hex1_thermal_load": -self.episode_df[
-                    "HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate"
-                ],
-                "central_machine_heating_volume_flow": self.episode_df[
-                    "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fVolumeFlowRate"
-                ],
-                "static_heating_volume_flow": self.episode_df[
-                    "HNHT_StaticHeatingSystem_WMZ350_sensorState_fVolumeFlowRate"
-                ],
-                "hex1_volume_flow_hnht": self.episode_df[
-                    "HNHT_HeatExchanger1System_WMZxxx_sensorState_fVolumeFlowRate"
-                ],
-                "bproductionmodeactivated": self.episode_df["bProductionModeActivated"].astype(float),
-                "bheatingmodeactivated": self.episode_df["bHeatingModeActivated"].astype(float),
-                "t_amb": self.episode_df["T_ambient"],
-                "electricity_price_sin": self.episode_df["price_electricity_00h"],
-                "eta_without_hnht_electric_power": self.episode_df["eta_without_hnht_electric_power"],
-                "buffer_storage_upper_temperature": self.episode_df["HNHT_localState_fUpperTemperature"],
-                "buffer_storage_mid_temperature": self.episode_df["HNHT_localState_fMidTemperature"],
-                "buffer_storage_lower_temperature": self.episode_df["HNHT_localState_fLowerTemperature"],
-                "vsi_storage_upper_temperature": self.episode_df[
-                    "HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"
-                ],
-                "vsi_storage_mid_temperature": self.episode_df[
-                    "HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature"
-                ],
-                "vsi_storage_lower_temperature": self.episode_df[
-                    "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"
-                ],
-                "time": self.episode_df["time"],
-                "electricity_price_euro_per_kWh": self.episode_df["price_electricity_00h"],
-                "feed_in_tariff_euro_per_kWh": self.episode_df["feed_in_tariff"],
-                "chp_remuneration_self_consumption_euro_per_kWh": self.episode_df["chp_remuneration_self_consumption"],
-                "electricity_CO2_intensity_gCO2_per_kWh": self.episode_df["electricity_CO2_intensity_gCO2_per_kWh"],
-                "gas_CO2_intensity_gCO2_per_kWh": self.episode_df["gas_CO2_intensity_gCO2_per_kWh"],
-                "gas_price_euro_per_kWh": self.episode_df["price_gas_00h"],
-            }
-        )
-
-        episode_df_real2sim = episode_df_real2sim.set_index("time")  # optional, only if not already set
-
-        episode_df_real2sim.to_csv(
-            path_or_buf=Path(self.series_results_path) / self.file_name_episode_df_real2sim,
-            sep=";",
-            decimal=",",
-            index=True,
         )
 
     def action_masks(self) -> np.ndarray:
