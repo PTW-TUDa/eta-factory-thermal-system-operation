@@ -59,7 +59,7 @@ class ETASystem(BaseSystem):
             time_delta_minutes=time_delta_minutes,
         )
         time_in_seconds = [int((time_t - self.time_array[0]).total_seconds()) for time_t in self.time_array]
-        self.ts_data = aggregate_to_variable_time_grid(self.ts_data, time_in_seconds)
+        self.ts_data = aggregate_to_variable_time_grid(self.ts_data, time_in_seconds, int(sampling_time))
         self.cost_temperature_per_degree = 1
         # create model
         m = AbstractModel()
