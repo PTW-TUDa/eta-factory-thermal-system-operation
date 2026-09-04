@@ -1,15 +1,8 @@
 from __future__ import annotations
 
-import logging
-
-from eta_ctrl.core import EtaCtrl
+from eta_ctrl import EtaCtrl
 
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
-
-SECONDS_PER_MINUTE = 60
-SECONDS_PER_HOUR = 60 * 60
-SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
-logger = logging.getLogger(__name__)
 
 
 def main() -> None:
