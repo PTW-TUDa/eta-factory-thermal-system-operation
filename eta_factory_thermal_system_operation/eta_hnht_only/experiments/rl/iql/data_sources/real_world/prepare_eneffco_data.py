@@ -6,6 +6,7 @@ derived reward signals and does not modify either of the source CSV files.
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 
@@ -13,6 +14,8 @@ import numpy as np
 import pandas as pd
 
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.data_sources.real_world import (
+    aggregate_eneffco_data,
+    clean_eneffco_data,
     plot_eneffco_data,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
@@ -37,6 +40,29 @@ SCENARIO_COLUMNS = {
     "feed_in_tariff": "feed_in_tariff_euro_per_kWh",
     "chp_remuneration_self_consumption": "chp_remuneration_self_consumption_euro_per_kWh",
     "price_gas_00h": "gas_price_euro_per_kWh",
+}
+DERIVED_COLUMN_DEPENDENCIES = {
+    "Strategy_localState_bAlgorithmPermission_HNHT": (
+        "HNHT_localState_fMidTemperature",
+        "bproductionmodeactivated",
+    ),
+    "bProductionModeActivated": ("bproductionmodeactivated",),
+    "HNHT_VSIStorageSystem_localState_bLoading": ("HNHT_VSIStorageSystem_PU305_P_el",),
+    "HNHT_CHP1System_CHP_runtime": ("HNHT_CHP1System_CHP_bStatusOn",),
+    "HNHT_CHP2System_CHP_runtime": ("HNHT_CHP2System_CHP_bStatusOn",),
+    "total_thermal_load": (
+        "hex1_thermal_load",
+        "central_machine_heating_thermal_load",
+        "static_heating_thermal_load",
+    ),
+    "absolute_temperature_error": ("HNHT_localState_fUpperTemperature", "bproductionmodeactivated"),
+    "hnht_electricity_consumption": (*CHP_POWER_COLUMNS, *PUMP_POWER_COLUMNS),
+    "eta_without_hnht_electric_power": (
+        "eta_total_electric_power",
+        *CHP_POWER_COLUMNS,
+        *PUMP_POWER_COLUMNS,
+    ),
+    "hnht_gas_consumption": (*CHP_GAS_COLUMNS, "HNHT_CondensingBoilerSystem_P_gas"),
 }
 
 
@@ -202,18 +228,59 @@ def load_and_prepare(raw_path: Path, scenario_path: Path) -> pd.DataFrame:
     return prepare_real_world_data(raw_data, scenario_data)
 
 
+def propagate_error_masks(
+    prepared_data: pd.DataFrame,
+    source_error_masks: dict[str, dict[str, pd.Series]],
+) -> dict[str, dict[str, pd.Series]]:
+    """Carry source error causes into direct and derived prepared columns."""
+    propagated: dict[str, dict[str, pd.Series]] = {}
+    for column in prepared_data.columns:
+        dependencies = DERIVED_COLUMN_DEPENDENCIES.get(column, (column,))
+        column_masks: dict[str, pd.Series] = {}
+        for reason in plot_eneffco_data.ERROR_STYLES:
+            combined = pd.Series(False, index=prepared_data.index)
+            for dependency in dependencies:
+                dependency_mask = source_error_masks.get(dependency, {}).get(reason)
+                if dependency_mask is not None:
+                    combined |= dependency_mask.reindex(prepared_data.index, fill_value=False).astype(bool)
+            column_masks[reason] = combined
+        propagated[column] = column_masks
+    return propagated
+
+
 def main() -> None:
     """Prepare the downloaded EnEffCo data and write a separate output CSV."""
     directory = Path(__file__).parent
     data_directory = directory / "data"
+    raw_measurement_path = data_directory / "01_eneffco_raw.csv"
     raw_path = data_directory / "02_eneffco_cleaned.csv"
     output_path = data_directory / "03_eneffco_prepared.csv"
     report_path = directory / "reports" / "03_eneffco_prepared.pdf"
+    filtering_summary_path = directory / "reports" / "03_transition_filtering_summary.json"
     scenario_path = HNHT_ROOT / "data" / "ETAFactory_HNHT_ScenarioData.csv"
     prepared_data = load_and_prepare(raw_path, scenario_path)
     prepared_data.to_csv(output_path, sep=";", decimal=",", index_label="time")
 
-    plot_eneffco_data.create_catalog_report(prepared_data, report_path, directory / "eneffco_signals.csv")
+    signal_catalog_path = directory / "eneffco_signals.csv"
+    source_data = plot_eneffco_data.load_eneffco_data(raw_measurement_path)
+    signals = aggregate_eneffco_data.load_signal_catalog(signal_catalog_path)
+    diagnostics = clean_eneffco_data.clean_eneffco_data(source_data, signals)
+    error_masks = propagate_error_masks(prepared_data, diagnostics.error_masks)
+    iql_config = json.loads((directory.parents[1] / "config.json").read_text(encoding="utf-8"))
+    sampling_time_seconds = int(iql_config["settings"]["sampling_time"])
+    filtering_summary = plot_eneffco_data.create_transition_filtering_summary(
+        error_masks,
+        prepared_data.index,
+        sampling_time_seconds,
+    )
+    plot_eneffco_data.save_transition_filtering_summary(filtering_summary, filtering_summary_path)
+    plot_eneffco_data.create_catalog_report(
+        prepared_data,
+        report_path,
+        signal_catalog_path,
+        error_masks=error_masks,
+        filtering_summary=filtering_summary,
+    )
     logger.info("Prepared %s rows and wrote %s.", len(prepared_data), output_path)
 
 

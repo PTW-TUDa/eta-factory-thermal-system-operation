@@ -129,7 +129,8 @@ def main() -> None:
     directory = Path(__file__).parent
     output_path = directory / "data" / "01_eneffco_raw.csv"
     report_path = directory / "reports" / "01_eneffco_raw.pdf"
-    from_time = "2025-06-01 00:00:00"
+    # Earlier June data contains a known faulty VSI mid-temperature period.
+    from_time = "2025-06-07 00:00:00"
     to_time = "2025-12-09 00:00:00"
     interval_seconds = 60
     signal_batch_size = 8
@@ -150,7 +151,21 @@ def main() -> None:
     )
     save_aggregated_data(data, output_path)
 
-    plot_eneffco_data.create_catalog_report(data, report_path, signal_catalog)
+    # Import locally to avoid a module-level cycle: cleaning uses the signal
+    # catalog types from this module.
+    from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.data_sources.real_world import (  # noqa: PLC0415
+        clean_eneffco_data,
+    )
+
+    diagnostics = clean_eneffco_data.clean_eneffco_data(data, signals)
+    plot_eneffco_data.create_catalog_report(
+        data,
+        report_path,
+        signal_catalog,
+        error_masks=diagnostics.error_masks,
+        extra_details=diagnostics.report_details,
+        include_filter_details=True,
+    )
 
 
 if __name__ == "__main__":

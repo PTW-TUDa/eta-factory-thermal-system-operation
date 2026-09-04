@@ -17,15 +17,15 @@ from eta_factory_thermal_system_operation.drl_utils.iql.dataset import (
     OfflineDataset,
     dataset_sha256,
 )
+from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import IQL_ROOT
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
     DRLAgentDiscreteActionMap,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
 logger = logging.getLogger(__name__)
 # Experiment settings: edit these values before running this module.
-DATASET_PATH = HNHT_ROOT / "results" / "iql_datasets" / "automatic_simulation_v0.1.npz"
-OUTPUT_DIRECTORY: Path | None = None
+DATASET_PATH = IQL_ROOT / "data_sources" / "real_world" / "data" / "04_eneffco_dataset.npz"
+OUTPUT_DIRECTORY = IQL_ROOT / "data_sources" / "real_world" / "reports" / "04_eneffco_dataset_analysis"
 
 
 def summarize_dataset(dataset: OfflineDataset, *, path: Path) -> dict[str, Any]:

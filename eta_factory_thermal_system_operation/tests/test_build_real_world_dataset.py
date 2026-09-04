@@ -140,6 +140,9 @@ def _automatic_action_states() -> tuple[pd.Series, pd.Series]:
             "HNHT_VSIStorageSystem_PU306_P_el": 0.0,
         }
     )
+    for name in current.index:
+        if name.endswith("nAccessMode"):
+            following[name] = current[name]
     return current, following
 
 
@@ -158,6 +161,27 @@ def test_recover_component_actions_marks_unknown_actions() -> None:
     following["HNHT_VSIStorageSystem_PU306_P_el"] = 0.02
 
     assert build_real_world_dataset.recover_component_actions(current, following).tolist() == [-1, 0, 1, -1]
+
+
+@pytest.mark.parametrize(
+    ("next_access_mode", "component_index"),
+    [
+        ("HNHT_CHP1System_nAccessMode", 0),
+        ("HNHT_CHP2System_nAccessMode", 1),
+        ("HNHT_CondensingBoilerSystem_nAccessMode", 2),
+        ("HNHT_VSIStorageSystem_nAccessMode", 3),
+    ],
+)
+def test_recover_component_actions_requires_automatic_mode_at_next_state(
+    next_access_mode: str,
+    component_index: int,
+) -> None:
+    current, following = _automatic_action_states()
+    following[next_access_mode] = 1
+
+    actions = build_real_world_dataset.recover_component_actions(current, following)
+
+    assert actions[component_index] == -1
 
 
 def test_recover_component_actions_rejects_missing_binary_measurement() -> None:

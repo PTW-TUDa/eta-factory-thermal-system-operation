@@ -7,6 +7,7 @@ import pandas as pd
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.data_sources.real_world import (
     aggregate_eneffco_data,
     clean_eneffco_data,
+    plot_eneffco_data,
 )
 
 
@@ -36,6 +37,9 @@ def test_cleaning_filters_and_forward_fills_invalid_values() -> None:
 
     assert result.data["signal"].tolist() == [1.0, 1.0, 2.0, 2.0, 2.0, 3.0]
     assert result.invalid_masks["signal"].tolist() == [False, True, False, True, False, False]
+    assert result.error_masks["signal"]["missing_or_non_numeric"].tolist() == [False, True, False, False, False, False]
+    assert result.error_masks["signal"]["outside_valid_range"].tolist() == [False, False, False, True, False, False]
+    assert not result.error_masks["signal"]["excessive_change"].any()
     assert "Filtered total: 2" in result.report_details["signal"]
 
 
@@ -54,12 +58,17 @@ def test_signal_catalog_loads_cleaning_configuration() -> None:
 
     signals = aggregate_eneffco_data.load_signal_catalog(catalog_path)
     production_mode = next(signal for signal in signals if signal.output_name == "bproductionmodeactivated")
+    vsi_mid_temperature = next(
+        signal
+        for signal in signals
+        if signal.output_name == "HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature"
+    )
 
     assert production_mode.dtype == "bool"
     assert production_mode.valid_min == 0.0
     assert production_mode.valid_max == 1.0
     assert production_mode.required_for == "observation"
-    assert len(signals) == 66
+    assert vsi_mid_temperature.valid_min == 20.0
 
 
 def test_blank_optional_filters_are_not_applied() -> None:
@@ -86,3 +95,26 @@ def test_maximum_change_is_compared_with_previous_cleaned_value() -> None:
 
     assert result.data["signal"].tolist() == [50.0, 49.0, 49.0, 49.0, 49.0, 50.0]
     assert result.invalid_masks["signal"].tolist() == [False, False, True, True, False, False]
+
+
+def test_transition_summary_assigns_each_invalid_transition_to_one_reason() -> None:
+    index = pd.date_range("2024-01-01", periods=5, freq="min")
+    false = pd.Series(False, index=index)
+    error_masks = {
+        "first": {
+            "missing_or_non_numeric": pd.Series([False, True, False, False, False], index=index),
+            "outside_valid_range": false,
+            "excessive_change": false,
+        },
+        "second": {
+            "missing_or_non_numeric": false,
+            "outside_valid_range": pd.Series([False, False, True, False, False], index=index),
+            "excessive_change": pd.Series([False, False, False, True, False], index=index),
+        },
+    }
+
+    summary = plot_eneffco_data.create_transition_filtering_summary(error_masks, index)
+
+    assert summary["potential_transitions"] == 4
+    assert [stage["excluded_transitions"] for stage in summary["stages"]] == [2, 1, 1]
+    assert summary["valid_transitions"] == 0

@@ -4,16 +4,25 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import logging
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.patches import Patch
 
 logger = logging.getLogger(__name__)
+
+ERROR_STYLES = {
+    "missing_or_non_numeric": ("Missing/non-numeric", "tab:red"),
+    "outside_valid_range": ("Outside min/max", "tab:orange"),
+    "excessive_change": ("Excessive change", "tab:purple"),
+}
 
 
 DERIVED_UNITS = {
@@ -35,7 +44,7 @@ DERIVED_UNITS = {
     "price_gas_00h": "EUR/kWh",
 }
 DERIVED_NOTES = {
-    "all_columns_available": "derived data completeness signal",
+    "all_columns_available": "true only when every column is present and passes its configured filters",
     "Strategy_localState_bAlgorithmPermission_HNHT": "derived algorithm permission",
     "bProductionModeActivated": "renamed production-mode observation",
     "bHeatingModeActivated": "scenario value aligned to measurement time",
@@ -122,6 +131,35 @@ def _plot_missing_intervals(axis: plt.Axes, index: pd.DatetimeIndex, missing: pd
         axis.axvspan(start, end, color="tab:red", alpha=0.18, linewidth=0, label=label)
 
 
+def _plot_error_intervals(
+    axis: plt.Axes,
+    index: pd.DatetimeIndex,
+    error_masks: dict[str, pd.Series],
+) -> list[Patch]:
+    """Draw rasterized background bands and return compact legend handles."""
+    legend_handles: list[Patch] = []
+    for reason, (label, color) in ERROR_STYLES.items():
+        mask = error_masks.get(reason)
+        if mask is None:
+            continue
+        aligned = mask.reindex(index, fill_value=False).astype(bool)
+        if not aligned.any():
+            continue
+        intervals = list(missing_intervals(index, aligned))
+        ranges = [(mdates.date2num(start), mdates.date2num(end) - mdates.date2num(start)) for start, end in intervals]
+        axis.broken_barh(
+            ranges,
+            (0, 1),
+            transform=axis.get_xaxis_transform(),
+            facecolors=color,
+            alpha=0.18,
+            linewidth=0,
+            rasterized=True,
+        )
+        legend_handles.append(Patch(facecolor=color, alpha=0.18, label=label))
+    return legend_handles
+
+
 def _configure_datetime_axis(axis: plt.Axes, index: pd.DatetimeIndex) -> None:
     """Use stable date limits and ticks independent of missing-data spans."""
     if index.empty:
@@ -158,7 +196,7 @@ def _plot_column(
     missing: pd.Series | None = None,
     details: tuple[str, ...] = (),
     reference_values: pd.Series | None = None,
-    invalid: pd.Series | None = None,
+    error_masks: dict[str, pd.Series] | None = None,
 ) -> None:
     missing = values.isna() if missing is None else missing
     figure, (axis, analysis_axis) = plt.subplots(
@@ -170,24 +208,18 @@ def _plot_column(
     numeric_values = pd.to_numeric(values, errors="coerce")
     if reference_values is not None:
         numeric_reference = pd.to_numeric(reference_values, errors="coerce")
-        axis.plot(index, numeric_reference, color="0.7", linewidth=0.7, label="Raw")
+        axis.plot(index, numeric_reference, color="0.7", linewidth=0.7, label="Raw", rasterized=True)
     if pd.api.types.is_bool_dtype(values):
-        axis.step(index, values.astype(int), where="post", color="tab:blue", label="Value")
+        axis.step(index, values.astype(int), where="post", color="tab:blue", label="Value", rasterized=True)
         axis.set_ylim(-0.1, 1.1)
     else:
         label = "Cleaned" if reference_values is not None else "Value"
-        axis.plot(index, numeric_values, color="tab:blue", linewidth=0.8, label=label)
-    if invalid is not None:
-        replacement_values = numeric_values.where(invalid)
-        axis.scatter(
-            index,
-            replacement_values,
-            color="tab:red",
-            marker="x",
-            s=12,
-            label="Filtered and forward-filled",
-        )
-    _plot_missing_intervals(axis, index, missing)
+        axis.plot(index, numeric_values, color="tab:blue", linewidth=0.8, label=label, rasterized=True)
+    if error_masks is None:
+        _plot_missing_intervals(axis, index, missing)
+        error_legend_handles: list[Patch] = []
+    else:
+        error_legend_handles = _plot_error_intervals(axis, index, error_masks)
     axis.set(title=column_name, xlabel="Datetime", ylabel=f"Value in {unit}")
     _configure_datetime_axis(axis, index)
     axis.grid(alpha=0.25)
@@ -199,6 +231,8 @@ def _plot_column(
             margin = 0.05 * span if span > 0 else max(0.05 * abs(float(lower)), 0.1)
             axis.set_ylim(float(lower) - margin, float(upper) + margin)
     handles, labels = axis.get_legend_handles_labels()
+    handles.extend(error_legend_handles)
+    labels.extend(handle.get_label() for handle in error_legend_handles)
     if handles:
         axis.legend(handles, labels, loc="best")
 
@@ -216,6 +250,95 @@ def _plot_column(
     plt.close(figure)
 
 
+def create_transition_filtering_summary(
+    error_masks: dict[str, dict[str, pd.Series]],
+    index: pd.DatetimeIndex,
+    sampling_time_seconds: int | None = None,
+) -> dict[str, Any]:
+    """Summarize row errors as sequential, mutually exclusive transition losses."""
+    if sampling_time_seconds is not None:
+        if sampling_time_seconds <= 0:
+            raise ValueError("sampling_time_seconds must be positive")
+        frequency = pd.Timedelta(seconds=sampling_time_seconds)
+        sampled_index = pd.date_range(index[0].ceil(frequency), index[-1], freq=frequency)
+    else:
+        sampled_index = index
+    total = max(len(sampled_index) - 1, 0)
+    remaining = pd.Series(True, index=sampled_index[:-1])
+    stages: list[dict[str, int | float | str]] = []
+    for reason, (label, _) in ERROR_STYLES.items():
+        row_error = pd.Series(False, index=sampled_index)
+        if reason == "missing_or_non_numeric":
+            row_error |= ~sampled_index.isin(index)
+        for column_masks in error_masks.values():
+            mask = column_masks.get(reason)
+            if mask is not None:
+                row_error |= mask.reindex(sampled_index, fill_value=False).astype(bool)
+        transition_error = row_error.iloc[:-1].to_numpy() | row_error.iloc[1:].to_numpy()
+        excluded = remaining & transition_error
+        excluded_count = int(excluded.sum())
+        remaining &= ~transition_error
+        stages.append(
+            {
+                "reason": reason,
+                "label": label,
+                "excluded_transitions": excluded_count,
+                "percent_of_potential": 100.0 * excluded_count / total if total else 0.0,
+                "remaining_transitions": int(remaining.sum()),
+            }
+        )
+
+    valid = int(remaining.sum())
+    return {
+        "transition_definition": (
+            "Two consecutive sampled timestamps; an error in any column at either endpoint invalidates the transition."
+        ),
+        "sampling_time_seconds": sampling_time_seconds,
+        "exclusion_order": list(ERROR_STYLES),
+        "potential_transitions": total,
+        "stages": stages,
+        "valid_transitions": valid,
+        "valid_percent": 100.0 * valid / total if total else 0.0,
+        "per_column_error_counts": {
+            column: {reason: int(mask.reindex(index, fill_value=False).sum()) for reason, mask in masks.items()}
+            for column, masks in error_masks.items()
+        },
+    }
+
+
+def save_transition_filtering_summary(summary: dict[str, Any], output_path: Path) -> Path:
+    """Write the filtering audit in a machine-readable form."""
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    return output_path
+
+
+def _plot_transition_filtering_summary(pdf: PdfPages, summary: dict[str, Any]) -> None:
+    """Add a compact 100% stacked bar showing transition exclusions."""
+    total = int(summary["potential_transitions"])
+    stages = summary["stages"]
+    labels = [stage["label"] for stage in stages] + ["Valid transitions"]
+    counts = [int(stage["excluded_transitions"]) for stage in stages] + [int(summary["valid_transitions"])]
+    colors = [ERROR_STYLES[str(stage["reason"])][1] for stage in stages] + ["tab:green"]
+
+    figure, axis = plt.subplots(figsize=(12, 4.5))
+    left = 0.0
+    for label, count, color in zip(labels, counts, colors, strict=True):
+        percentage = 100.0 * count / total if total else 0.0
+        axis.barh([0], [percentage], left=left, color=color, label=f"{label}: {count:,} ({percentage:.2f}%)")
+        if percentage >= 5:
+            axis.text(left + percentage / 2, 0, f"{percentage:.1f}%", ha="center", va="center", color="white")
+        left += percentage
+    axis.set(xlim=(0, 100), xlabel="Share of potentially available transitions (%)", yticks=[])
+    axis.set_title(f"Transition filtering across all columns ({total:,} potential transitions)")
+    axis.grid(axis="x", alpha=0.25)
+    axis.legend(loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=2)
+    figure.tight_layout()
+    pdf.savefig(figure)
+    plt.close(figure)
+
+
 def create_eneffco_report(
     data: pd.DataFrame,
     output_path: Path,
@@ -223,7 +346,8 @@ def create_eneffco_report(
     notes: dict[str, str] | None = None,
     details: dict[str, tuple[str, ...]] | None = None,
     reference_data: pd.DataFrame | None = None,
-    invalid_masks: dict[str, pd.Series] | None = None,
+    error_masks: dict[str, dict[str, pd.Series]] | None = None,
+    filtering_summary: dict[str, Any] | None = None,
 ) -> Path:
     """Write one PDF page per data column plus combined availability."""
     if not isinstance(data.index, pd.DatetimeIndex):
@@ -231,13 +355,14 @@ def create_eneffco_report(
     if reference_data is not None and not reference_data.index.equals(data.index):
         raise ValueError("Reference and report data must use the same timestamps")
 
-    data_with_availability = add_all_columns_available(data)
     notes = {} if notes is None else notes
     details = {} if details is None else details
-    invalid_masks = {} if invalid_masks is None else invalid_masks
+    error_masks = {} if error_masks is None else error_masks
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with PdfPages(output_path) as pdf:
+        if filtering_summary is not None:
+            _plot_transition_filtering_summary(pdf, filtering_summary)
         for column_name in data.columns:
             _plot_column(
                 pdf,
@@ -248,10 +373,24 @@ def create_eneffco_report(
                 notes.get(column_name, "-"),
                 details=details.get(column_name, ()),
                 reference_values=None if reference_data is None else reference_data[column_name],
-                invalid=invalid_masks.get(column_name),
+                error_masks=error_masks.get(column_name),
             )
 
-        all_available = data_with_availability["all_columns_available"]
+        if error_masks:
+            combined_error_masks = {
+                reason: pd.concat(
+                    [
+                        masks.get(reason, pd.Series(False, index=data.index)).reindex(data.index, fill_value=False)
+                        for masks in error_masks.values()
+                    ],
+                    axis=1,
+                ).any(axis=1)
+                for reason in ERROR_STYLES
+            }
+            all_available = ~pd.concat(combined_error_masks.values(), axis=1).any(axis=1)
+        else:
+            combined_error_masks = None
+            all_available = add_all_columns_available(data)["all_columns_available"]
         _plot_column(
             pdf,
             data.index,
@@ -260,6 +399,7 @@ def create_eneffco_report(
             DERIVED_UNITS["all_columns_available"],
             DERIVED_NOTES["all_columns_available"],
             missing=~all_available,
+            error_masks=combined_error_masks,
         )
     return output_path
 
@@ -270,9 +410,10 @@ def create_catalog_report(
     signal_catalog_path: Path,
     *,
     reference_data: pd.DataFrame | None = None,
-    invalid_masks: dict[str, pd.Series] | None = None,
+    error_masks: dict[str, dict[str, pd.Series]] | None = None,
     extra_details: dict[str, tuple[str, ...]] | None = None,
     include_filter_details: bool = False,
+    filtering_summary: dict[str, Any] | None = None,
 ) -> Path:
     """Create a report using units, notes, and filter rules from the catalog."""
     metadata = load_catalog_metadata(signal_catalog_path)
@@ -286,7 +427,8 @@ def create_catalog_report(
         {**{name: row["note"] for name, row in metadata.items()}, **DERIVED_NOTES},
         details,
         reference_data,
-        invalid_masks,
+        error_masks,
+        filtering_summary,
     )
 
 
@@ -304,7 +446,24 @@ def main() -> None:
     args = parser.parse_args()
 
     signal_catalog_path = directory / "eneffco_signals.csv"
-    output_path = create_catalog_report(load_eneffco_data(args.input), args.output, signal_catalog_path)
+    data = load_eneffco_data(args.input)
+    from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.data_sources.real_world import (  # noqa: PLC0415
+        aggregate_eneffco_data,
+        clean_eneffco_data,
+    )
+
+    diagnostics = clean_eneffco_data.clean_eneffco_data(
+        data,
+        aggregate_eneffco_data.load_signal_catalog(signal_catalog_path),
+    )
+    output_path = create_catalog_report(
+        data,
+        args.output,
+        signal_catalog_path,
+        error_masks=diagnostics.error_masks,
+        extra_details=diagnostics.report_details,
+        include_filter_details=True,
+    )
     logger.info("Wrote EnEffCo data report to %s", output_path)
 
 

@@ -23,6 +23,7 @@ class CleaningResult:
 
     data: pd.DataFrame
     invalid_masks: dict[str, pd.Series]
+    error_masks: dict[str, dict[str, pd.Series]]
     report_details: dict[str, tuple[str, ...]]
 
 
@@ -83,6 +84,7 @@ def clean_eneffco_data(data: pd.DataFrame, signals: list[aggregate_eneffco_data.
     signal_by_name = {signal.output_name: signal for signal in signals}
     cleaned = data.copy()
     invalid_masks: dict[str, pd.Series] = {}
+    error_masks: dict[str, dict[str, pd.Series]] = {}
     report_details: dict[str, tuple[str, ...]] = {}
     elapsed_minutes = data.index.to_series().diff().dt.total_seconds().div(60)
 
@@ -94,6 +96,11 @@ def clean_eneffco_data(data: pd.DataFrame, signals: list[aggregate_eneffco_data.
             invalid = numeric.isna()
             cleaned[column_name] = numeric.ffill()
             invalid_masks[column_name] = invalid
+            error_masks[column_name] = {
+                "missing_or_non_numeric": invalid,
+                "outside_valid_range": pd.Series(False, index=data.index),
+                "excessive_change": pd.Series(False, index=data.index),
+            }
             report_details[column_name] = (f"Filtered values: {int(invalid.sum()):,}",)
             continue
         if signal.dtype not in {"float", "bool"}:
@@ -124,6 +131,11 @@ def clean_eneffco_data(data: pd.DataFrame, signals: list[aggregate_eneffco_data.
 
         invalid = point_invalid | excessive_change
         invalid_masks[column_name] = invalid
+        error_masks[column_name] = {
+            "missing_or_non_numeric": missing,
+            "outside_valid_range": below_min | above_max,
+            "excessive_change": excessive_change,
+        }
         report_details[column_name] = (
             "Filter results",
             f"Observed raw range: {_format_range(numeric)}",
@@ -137,7 +149,7 @@ def clean_eneffco_data(data: pd.DataFrame, signals: list[aggregate_eneffco_data.
             f"Remaining missing: {int(cleaned[column_name].isna().sum()):,}",
         )
 
-    return CleaningResult(cleaned, invalid_masks, report_details)
+    return CleaningResult(cleaned, invalid_masks, error_masks, report_details)
 
 
 def main() -> None:
@@ -158,7 +170,7 @@ def main() -> None:
         result.data,
         report_path,
         signal_catalog_path,
-        invalid_masks=result.invalid_masks,
+        error_masks=result.error_masks,
         extra_details=result.report_details,
         include_filter_details=True,
     )

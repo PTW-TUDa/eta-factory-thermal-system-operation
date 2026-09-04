@@ -4,10 +4,12 @@ from pathlib import Path
 
 import numpy as np
 
+from eta_factory_thermal_system_operation.drl_utils.iql import training
 from eta_factory_thermal_system_operation.drl_utils.iql.callbacks import (
     IQLRunMetadata,
     IQLTrainingCallback,
 )
+from eta_factory_thermal_system_operation.drl_utils.iql.trainer import IQLConfig
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import train
 
 
@@ -60,12 +62,12 @@ class _Trainer:
 def test_train_iql_uses_sweep_resolved_n_steps(monkeypatch, tmp_path: Path) -> None:
     """Ensure ``n_steps`` is swept but never passed into ``IQLConfig``."""
 
-    monkeypatch.setattr(train.OfflineDataset, "load", lambda path: _Dataset())
-    monkeypatch.setattr(train, "dataset_sha256", lambda path: "dataset-hash")
-    monkeypatch.setattr(train, "fit_normalization", lambda observations: None)
-    monkeypatch.setattr(train, "IQLTrainer", _Trainer)
+    monkeypatch.setattr(training.OfflineDataset, "load", lambda path: _Dataset())
+    monkeypatch.setattr(training, "dataset_sha256", lambda path: "dataset-hash")
+    monkeypatch.setattr(training, "fit_normalization", lambda observations: None)
+    monkeypatch.setattr(training, "IQLTrainer", _Trainer)
 
-    trainer, _ = train.train_iql(
+    trainer, _ = training.train_iql(
         dataset_path=tmp_path / "dataset.npz",
         checkpoint_path=tmp_path / "model.pt",
         config_values={"expectile": 0.7},
@@ -76,3 +78,21 @@ def test_train_iql_uses_sweep_resolved_n_steps(monkeypatch, tmp_path: Path) -> N
 
     assert trainer.training_steps == 17
     assert trainer.config_values == {"expectile": 0.7}
+
+
+def test_real_world_training_entry_uses_valid_preset(monkeypatch) -> None:
+    captured: dict = {}
+
+    def capture_training(**kwargs) -> None:
+        captured.update(kwargs)
+
+    monkeypatch.setattr(train, "run_training", capture_training)
+
+    train.main()
+
+    config = IQLConfig.from_mapping(captured["config_values"], observation_dim=19)
+    assert config.hidden_dims == (512, 512)
+    assert config.batch_size == 512
+    assert config.device == "auto"
+    assert captured["n_steps"] == 50_000
+    assert captured["dataset_path"].name == "04_eneffco_dataset.npz"

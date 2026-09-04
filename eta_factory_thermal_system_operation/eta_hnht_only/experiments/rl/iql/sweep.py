@@ -1,10 +1,9 @@
 from __future__ import annotations
 
+from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import IQL_ROOT
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.simulation_sweep import (
     IQLSimulationSweep,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.train import IQL_ROOT
-from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 
 
@@ -12,9 +11,9 @@ def main() -> None:
     """Configure and run an IQL hyperparameter sweep."""
 
     sweep = IQLSimulationSweep(
-        dataset_path=HNHT_ROOT / "results" / "iql_datasets" / "automatic_simulation_v0.1.npz",
+        dataset_path=(IQL_ROOT / "data_sources" / "real_world" / "data" / "04_eneffco_dataset.npz").resolve(),
         sweep_config_path=IQL_ROOT / "sweeps" / "sweep.yaml",
-        sweep_name="iql_sweep_0",
+        sweep_name="iql_sweep_realworld_dataset_0",
         project="eta_hnht_only",
         entity="ETA-Research-Factory",
         wandb_directory=WANDB_ROOT,

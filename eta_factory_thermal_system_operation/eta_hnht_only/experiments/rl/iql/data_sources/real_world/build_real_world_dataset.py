@@ -40,9 +40,18 @@ def _binary_value(state: pd.Series, name: str) -> bool:
     return bool(value)
 
 
-def _is_automatic(current_state: pd.Series, access_mode_names: tuple[str, ...]) -> bool:
+def _is_automatic(state: pd.Series, access_mode_names: tuple[str, ...]) -> bool:
     """Return whether all system components were controlled automatically."""
-    return not any(_binary_value(current_state, name) for name in access_mode_names)
+    return not any(_binary_value(state, name) for name in access_mode_names)
+
+
+def _is_automatic_transition(
+    current_state: pd.Series,
+    next_state: pd.Series,
+    access_mode_names: tuple[str, ...],
+) -> bool:
+    """Return whether all components are automatic at both transition endpoints."""
+    return _is_automatic(current_state, access_mode_names) and _is_automatic(next_state, access_mode_names)
 
 
 def _pump_is_on(state: pd.Series, power_name: str) -> bool:
@@ -58,10 +67,12 @@ def recover_chp1_action(current_state: pd.Series, next_state: pd.Series) -> int:
 
     The building automation maps ``bSetStatusOn`` directly to ``bStatusOn``.
     The unavailable temperature setpoint is reconstructed from production mode.
-    Recovery is only possible while all CHP1 components are in automatic mode.
+    Recovery is only possible when all CHP1 components are in automatic mode at
+    both transition endpoints.
     """
-    automatic_operation = _is_automatic(
+    automatic_operation = _is_automatic_transition(
         current_state,
+        next_state,
         (
             "HNHT_CHP1System_nAccessMode",
             "HNHT_CHP1System_RV321_nAccessMode",
@@ -80,8 +91,9 @@ def recover_chp1_action(current_state: pd.Series, next_state: pd.Series) -> int:
 
 def recover_chp2_action(current_state: pd.Series, next_state: pd.Series) -> int:
     """Recover the CHP2 action using the same rules as CHP1."""
-    automatic_operation = _is_automatic(
+    automatic_operation = _is_automatic_transition(
         current_state,
+        next_state,
         (
             "HNHT_CHP2System_nAccessMode",
             "HNHT_CHP2System_RV322_nAccessMode",
@@ -103,10 +115,12 @@ def recover_boiler_action(current_state: pd.Series, next_state: pd.Series) -> in
 
     The building automation maps ``bSetStatusOn`` directly to ``bStatusOn``.
     The unavailable temperature setpoint is reconstructed from production mode.
-    Recovery is only possible while all boiler components are in automatic mode.
+    Recovery is only possible when all boiler components are in automatic mode
+    at both transition endpoints.
     """
-    automatic_operation = _is_automatic(
+    automatic_operation = _is_automatic_transition(
         current_state,
+        next_state,
         (
             "HNHT_CondensingBoilerSystem_nAccessMode",
             "HNHT_CondensingBoilerSystem_SV331_nAccessMode",
@@ -127,8 +141,9 @@ def recover_vsi_action(current_state: pd.Series, next_state: pd.Series) -> int:
 
     PU305 indicates charging and PU306 indicates discharging.
     """
-    automatic_operation = _is_automatic(
+    automatic_operation = _is_automatic_transition(
         current_state,
+        next_state,
         (
             "HNHT_VSIStorageSystem_nAccessMode",
             "HNHT_VSIStorageSystem_PU305_nAccessMode",

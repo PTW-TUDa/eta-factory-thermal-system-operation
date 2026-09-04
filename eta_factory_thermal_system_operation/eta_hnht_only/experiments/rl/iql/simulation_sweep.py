@@ -13,14 +13,11 @@ from eta_factory_thermal_system_operation.drl_utils.iql.callbacks import (
     IQLWandbCallback,
     IQLWandbSweep,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.evaluate_simulation import (
+from eta_factory_thermal_system_operation.drl_utils.iql.training import load_config, train_iql
+from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import IQL_ROOT
+from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.simulation_evaluation import (
     evaluate_iql,
     evaluation_config,
-)
-from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.train import (
-    IQL_ROOT,
-    load_config,
-    train_iql,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
