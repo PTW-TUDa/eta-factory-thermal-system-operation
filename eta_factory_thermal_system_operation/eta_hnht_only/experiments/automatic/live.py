@@ -9,7 +9,7 @@ def main() -> None:
     ## --- settings for every experiment --- ##
 
     series_name = "eta_hnht_only_live_ICAE_study_noCHP2"
-    run_name = "baseline_for_v5_noCHP2/6_noCHP2"
+    run_name = "baseline_for_v6_noCHP2"
 
     ## --- start live env --- ##
 
