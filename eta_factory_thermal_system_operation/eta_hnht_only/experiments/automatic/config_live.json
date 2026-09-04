@@ -12,14 +12,14 @@
     },
     "settings": {
         "sampling_time": 60,
-        "episode_duration": 262800,
+        "episode_duration": 259200,
         "sim_steps_per_sample": 1,
         "n_episodes_play": 1,
         "scenario_time_begin": "2026-01-01 00:00",
         "scenario_time_end": "2026-01-04 23:00",
         "use_random_time_slice" : false,
         "n_environments": 1,
-        "verbose": 2,
+        "verbose": 1,
         "seed": 123
     },
     "environment_specific": {
@@ -38,11 +38,11 @@
             "chp1_maintenance_costs": 0.41,
             "chp2_maintenance_costs": 0.41,
             "termination_costs": 200,
-            "temperature_costs":0.004
+            "temperature_costs":0.01
         },
         "scenario_files":
             [{
-                "path": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
+                "path": "ETAFactory_HNHT_ScenarioData_LiveScenario_ICAE_continuous_temp.csv",
                 "interpolation_method": "ffill",
                 "time_conversion_str": "%Y-%m-%d %H:%M:%S",
                 "scale_factors": {}
