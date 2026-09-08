@@ -13,6 +13,8 @@ def _make_consumer(
     *,
     demand: str | None = None,
     demand_signal: str | None = None,
+    forecast_provider: str | None = None,
+    forecast_source_cadence_s: int | None = None,
     short_product_forecast_mode: str | None = None,
     short_product_forecast_margin: float | None = None,
     short_product_forecast_std_factor: float | None = None,
@@ -32,6 +34,10 @@ def _make_consumer(
         model_parameters["demand_signal"] = demand_signal
     elif demand is not None:
         model_parameters["demand_signal"] = "static_heating_thermal_load"
+    if forecast_provider is not None:
+        model_parameters["forecast_provider"] = forecast_provider
+    if forecast_source_cadence_s is not None:
+        model_parameters["forecast_source_cadence_s"] = forecast_source_cadence_s
     if short_product_forecast_mode is not None:
         model_parameters["short_product_forecast_mode"] = short_product_forecast_mode
     if short_product_forecast_margin is not None:
@@ -106,6 +112,37 @@ def test_consumer_trade_falls_back_to_meter_delta_without_forecast(experiment_co
     agent.get_state(obs1, 1)
     agent.trade({"product_type": 900, "lead_time": 0})
     assert agent.min_demand == pytest.approx(-2.5)
+
+
+def test_consumer_persistence_uses_completed_value_for_bid(experiment_config, monkeypatch):
+    windows: list[tuple[float, float]] = []
+
+    class FakeDynamicObject:
+        def __init__(self, filename: str | float, sheet_name: str, signal_name: str | None = None):
+            pass
+
+        def get_values(self, start_time: float, end_time: float) -> pd.DataFrame:
+            windows.append((start_time, end_time))
+            return pd.DataFrame({"value": [-12.0]}, index=[840.0])
+
+    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    agent = _make_consumer(
+        experiment_config,
+        demand="dummy.xlsx",
+        forecast_provider="persistence",
+        forecast_source_cadence_s=60,
+    )
+    obs0 = make_observation(time=840, **{"fHeatEnergy_StaticHeating": 100.0})
+    obs1 = make_observation(time=900, **{"fHeatEnergy_StaticHeating": 100.0})
+    agent.get_state(obs0, 0)
+    agent.get_state(obs1, 1)
+
+    short_msgs = agent.trade({"product_type": 900, "lead_time": 0})
+    long_msgs = agent.trade({"product_type": 3600, "lead_time": 7200})
+
+    assert short_msgs[0]["quantity"] == pytest.approx(3.0)
+    assert long_msgs[0]["quantity"] == pytest.approx(12.0)
+    assert windows == [(840, 900), (840, 900)]
 
 
 def test_consumer_forecast_uses_lead_time_window(experiment_config, monkeypatch):

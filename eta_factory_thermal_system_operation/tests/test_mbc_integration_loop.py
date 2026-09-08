@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pandas as pd
+
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import ConsumerAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.converter import ConverterAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.market import MarketAgent
@@ -151,3 +153,57 @@ def test_two_agent_mbc_consumer_buys_converter_sells_clearing(agents_config, tmp
     if len(trades) > 0:
         assert any(m["trade_type"] == "buy" for m in trades), "Clearing must produce buy trade messages"
         assert any(m["trade_type"] == "sell" for m in trades), "Clearing must produce sell trade messages"
+
+
+def test_di1_persistence_runs_through_hnht_bidding_and_clearing(agents_config, tmp_path):
+    timestamps = pd.date_range("2025-01-01", periods=196, freq="60s")
+    scenario = pd.DataFrame(
+        {
+            "Time (UTC)": timestamps,
+            "static_heating_thermal_load": 12.0,
+            "central_machine_heating_thermal_load": 0.0,
+            "hex1_thermal_load": 0.0,
+            "electricity_price_euro_per_kWh": 0.2,
+            "gas_price_euro_per_kWh": 0.08,
+            "feed_in_tariff_euro_per_kWh": 0.07,
+        }
+    )
+    scenario.to_csv(tmp_path / "ETAFactory_HNHT_ScenarioData.csv", sep=";", decimal=",", index=False)
+    exp = {**agents_config["environment_specific"], "scenario_data_dir": str(tmp_path)}
+    markets, traders, _ = _build_agents({**agents_config, "environment_specific": exp})
+    static_heating = traders["StaticHeatingSystem"]
+    assert static_heating.demand_forecast_provider.provider_id == "persistence"
+
+    obs = make_observation(time=900, scenario_time=900, upper_temp=66.0, lower_temp=66.0)
+    for name in (
+        "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate",
+        "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate",
+        "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate",
+        "fHeatEnergy_StaticHeating",
+        "fHeatEnergy_CentralMachineHeating",
+        "fHeatEnergy_HeatExchanger1",
+    ):
+        obs[name] = 0.0
+    obs["HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"] = 65.0
+    obs["HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"] = 55.0
+    for trader in traders.values():
+        trader.get_state(obs, 0)
+
+    product = {"product_type": 900, "lead_time": 0}
+    market = markets["HNHT"]
+    orders = []
+    for trader in traders.values():
+        for msg in trader.trade(product):
+            orders.append(msg)
+            market.process_msg(msg)
+
+    static_orders = [msg for msg in orders if msg["sender_id"] == "StaticHeatingSystem"]
+    assert len(static_orders) == 1
+    assert static_orders[0]["order_type"] == "buy"
+    assert static_orders[0]["quantity"] == 3.0
+
+    trades = market.clear(product, 900.0)
+    assert any(
+        msg["reciever_id"] == "StaticHeatingSystem" and msg["trade_type"] == "buy"
+        for msg in trades
+    )

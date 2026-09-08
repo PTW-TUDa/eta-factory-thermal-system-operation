@@ -88,6 +88,7 @@ class ConsumerAgent(TraderAgent):
         self.short_product_forecast_margin = float(model_parameters["short_product_forecast_margin"])
         self.short_product_forecast_std_factor = float(model_parameters["short_product_forecast_std_factor"])
         self.short_product_volatility_threshold = float(model_parameters["short_product_volatility_threshold"])
+        self.forecast_source_cadence_s = model_parameters.get("forecast_source_cadence_s", 60)
         if model_parameters.get("demand"):
             demand_file = model_parameters["demand"]
             try:
@@ -118,6 +119,7 @@ class ConsumerAgent(TraderAgent):
                     demand_source=self.demands,
                     short_product_s=self.shorttime_product,
                     short_product_aggregator=self._aggregate_short_product_demand,
+                    source_cadence_s=self.forecast_source_cadence_s,
                 )
 
     def _aggregate_short_product_demand(self, values: np.ndarray) -> float:

@@ -49,11 +49,16 @@ class DynamicObject:
         if not signal_name:
             raise ValueError("CSV forecast input requires a signal_name.")
 
-        df_raw = pd.read_csv(filename, sep=";", decimal=",")
-        if "Time (UTC)" not in df_raw.columns:
-            raise ValueError("CSV forecast input is missing required 'Time (UTC)' column.")
-        if signal_name not in df_raw.columns:
-            raise ValueError(f"CSV forecast input is missing signal column: {signal_name}")
+        required_columns = ["Time (UTC)", signal_name]
+        try:
+            df_raw = pd.read_csv(filename, sep=";", decimal=",", usecols=required_columns)
+        except ValueError as exc:
+            columns = pd.read_csv(filename, sep=";", decimal=",", nrows=0).columns
+            if "Time (UTC)" not in columns:
+                raise ValueError("CSV forecast input is missing required 'Time (UTC)' column.") from exc
+            if signal_name not in columns:
+                raise ValueError(f"CSV forecast input is missing signal column: {signal_name}") from exc
+            raise
 
         datetimes = pd.to_datetime(df_raw["Time (UTC)"], errors="coerce")
         valid_mask = datetimes.notna()

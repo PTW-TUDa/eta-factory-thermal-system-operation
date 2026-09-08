@@ -14,6 +14,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
 )
 
 LEGACY_SCENARIO_WINDOW_PROVIDER = "legacy_scenario_window"
+PERSISTENCE_PROVIDER = "persistence"
 
 
 class LegacyScenarioWindowForecastProvider:
@@ -62,12 +63,61 @@ class LegacyScenarioWindowForecastProvider:
         )
 
 
+class PersistenceForecastProvider:
+    """Use the last fully completed source value before the forecast origin."""
+
+    provider_id = PERSISTENCE_PROVIDER
+
+    def __init__(self, demand_source: Any, *, source_cadence_s: int) -> None:
+        if isinstance(source_cadence_s, bool) or not isinstance(source_cadence_s, int) or source_cadence_s <= 0:
+            raise ValueError("source_cadence_s must be a positive integer")
+        self._demand_source = demand_source
+        self._source_cadence_s = source_cadence_s
+        self.model_version = f"last-completed-{source_cadence_s}s-v1"
+
+    def predict(self, request: DemandForecastRequest) -> DemandForecast:
+        history_start_s = request.issued_at_s - self._source_cadence_s
+        demand_values = self._demand_source.get_values(
+            start_time=history_start_s,
+            end_time=request.issued_at_s,
+        )
+        if demand_values.empty or "value" not in demand_values:
+            raise ForecastUnavailableError(
+                f"{self.provider_id} has no completed demand value for "
+                f"[{history_start_s}, {request.issued_at_s})"
+            )
+
+        valid_values = demand_values["value"].dropna()
+        if valid_values.empty:
+            raise ForecastUnavailableError(
+                f"{self.provider_id} has no finite completed demand value before {request.issued_at_s}"
+            )
+        point_kw = float(valid_values.iloc[-1])
+        information_cutoff_s = float(valid_values.index[-1])
+        if not np.isfinite(point_kw) or not np.isfinite(information_cutoff_s):
+            raise ForecastUnavailableError(
+                f"{self.provider_id} returned a non-finite demand value or timestamp"
+            )
+
+        return DemandForecast(
+            point_kw=point_kw,
+            provider_id=self.provider_id,
+            model_version=self.model_version,
+            status=ForecastStatus.OK,
+            issued_at_s=request.issued_at_s,
+            target_start_s=request.target_start_s,
+            target_end_s=request.target_end_s,
+            information_cutoff_s=information_cutoff_s,
+        )
+
+
 def build_demand_forecast_provider(
     provider_id: str,
     *,
     demand_source: Any,
     short_product_s: int,
     short_product_aggregator: Callable[[np.ndarray], float],
+    source_cadence_s: int = 60,
 ) -> DemandForecastProvider:
     """Build a configured provider while rejecting unknown information modes."""
 
@@ -77,5 +127,10 @@ def build_demand_forecast_provider(
             demand_source,
             short_product_s=short_product_s,
             short_product_aggregator=short_product_aggregator,
+        )
+    if normalized == PERSISTENCE_PROVIDER:
+        return PersistenceForecastProvider(
+            demand_source,
+            source_cadence_s=source_cadence_s,
         )
     raise ValueError(f"Unsupported demand forecast provider: {provider_id!r}")

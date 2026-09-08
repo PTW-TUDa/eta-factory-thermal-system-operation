@@ -58,7 +58,11 @@ class MBCController(RuleBased):
             self.config = json.load(f)
         logger.info("Loaded MBC agents config: %s", agents_config_path.resolve())
         if "scenario_data_dir" not in self.config["environment_specific"]:
-            self.config["environment_specific"]["scenario_data_dir"] = str(agents_config_path.resolve().parents[3])
+            configured_data_dir = os.environ.get("MBC_SCENARIO_DATA_DIR")
+            default_data_dir = pathlib.Path(__file__).resolve().parents[1] / "data"
+            self.config["environment_specific"]["scenario_data_dir"] = str(
+                pathlib.Path(configured_data_dir) if configured_data_dir else default_data_dir
+            )
 
         _env = self.config["environment_specific"]
         if "mbc_observation_mode" not in _env:
@@ -101,6 +105,7 @@ class MBCController(RuleBased):
             else:
                 self.traders[name] = obj
             obj.setup_agent()
+        self._forecast_source_origin = self._find_forecast_source_origin()
 
         self.bidding_history: list[dict[str, object]] = []
         self._bidding_log_path = os.environ.get("MBC_BIDDING_LOG_PATH")
@@ -129,7 +134,8 @@ class MBCController(RuleBased):
     def control_rules(self, observation: np.ndarray | dict[str, object]) -> np.ndarray:  # noqa: PLR0912
         obs = self._observation_to_dict(observation)
         local_time = float(self.time)
-        scenario_time = self._resolve_scenario_time(obs, local_time)
+        source_aligned_time = self._source_aligned_scenario_time(local_time)
+        scenario_time = self._resolve_scenario_time(obs, source_aligned_time)
         # Align forecast queries with the scenario timeline (important for random time slices).
         obs["time"] = scenario_time
         obs["scenario_time"] = scenario_time
@@ -256,6 +262,31 @@ class MBCController(RuleBased):
         if np.isnan(scenario_time):
             return fallback_time
         return float(scenario_time)
+
+    def _find_forecast_source_origin(self):
+        for trader in self.traders.values():
+            demand_source = getattr(trader, "demands", None)
+            if demand_source is None or "datetime" not in demand_source.df:
+                continue
+            datetimes = demand_source.df["datetime"]
+            if not datetimes.empty:
+                origin = datetimes.iloc[0]
+                return origin.to_pydatetime() if hasattr(origin, "to_pydatetime") else origin
+        return None
+
+    def _source_aligned_scenario_time(self, elapsed_time_s: float) -> float:
+        if self._forecast_source_origin is None:
+            return elapsed_time_s
+        environment = self.env.envs[0]
+        scenario_manager = getattr(environment, "scenario_manager", None)
+        scenario_offset = getattr(environment, "_scenario_offset", None)
+        if scenario_manager is None or scenario_offset is None or scenario_manager.scenarios.empty:
+            return elapsed_time_s
+        scenario_start = scenario_manager.scenarios.index[int(scenario_offset)]
+        if hasattr(scenario_start, "to_pydatetime"):
+            scenario_start = scenario_start.to_pydatetime()
+        offset_s = (scenario_start - self._forecast_source_origin).total_seconds()
+        return offset_s + elapsed_time_s
 
     def _to_mbc_action_vector(self, action: dict[str, float]) -> np.ndarray:
         chp1_on = action.get("HNHT_CHP1System_control_bSetStatusOnAlgorithm", 0) > 0.5

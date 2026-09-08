@@ -9,6 +9,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
     ForecastStatus,
     ForecastUnavailableError,
     LegacyScenarioWindowForecastProvider,
+    PersistenceForecastProvider,
     build_demand_forecast_provider,
 )
 
@@ -23,11 +24,16 @@ class RecordingDemandSource:
         return pd.DataFrame({"value": self.values})
 
 
-def _request(*, product_duration_s: int = 3600, lead_time_s: int = 7200) -> DemandForecastRequest:
+def _request(
+    *,
+    issued_at_s: float = 30.0,
+    product_duration_s: int = 3600,
+    lead_time_s: int = 7200,
+) -> DemandForecastRequest:
     return DemandForecastRequest(
         agent_id="StaticHeatingSystem",
         signal_id="static_heating_thermal_load",
-        issued_at_s=30.0,
+        issued_at_s=issued_at_s,
         product_duration_s=product_duration_s,
         lead_time_s=lead_time_s,
     )
@@ -74,6 +80,34 @@ def test_legacy_provider_reports_unavailable_window():
         provider.predict(_request())
 
 
+def test_persistence_uses_last_completed_value_without_future_access():
+    class IndexedDemandSource:
+        def __init__(self):
+            self.windows: list[tuple[float, float]] = []
+
+        def get_values(self, start_time: float, end_time: float) -> pd.DataFrame:
+            self.windows.append((start_time, end_time))
+            return pd.DataFrame({"value": [-8.0]}, index=[60.0])
+
+    indexed_source = IndexedDemandSource()
+    provider = PersistenceForecastProvider(indexed_source, source_cadence_s=60)
+
+    forecast = provider.predict(_request(issued_at_s=120.0, product_duration_s=3600, lead_time_s=7200))
+
+    assert forecast.point_kw == pytest.approx(-8.0)
+    assert forecast.status is ForecastStatus.OK
+    assert forecast.information_cutoff_s == 60.0
+    assert forecast.target_start_s == 7320.0
+    assert indexed_source.windows == [(60.0, 120.0)]
+
+
+def test_persistence_reports_unavailable_completed_interval():
+    provider = PersistenceForecastProvider(RecordingDemandSource([]), source_cadence_s=60)
+
+    with pytest.raises(ForecastUnavailableError, match="no completed demand value"):
+        provider.predict(_request())
+
+
 def test_provider_factory_is_explicit_and_rejects_unknown_modes():
     source = RecordingDemandSource([-1.0])
     provider = build_demand_forecast_provider(
@@ -84,6 +118,14 @@ def test_provider_factory_is_explicit_and_rejects_unknown_modes():
     )
 
     assert isinstance(provider, DemandForecastProvider)
+    persistence = build_demand_forecast_provider(
+        "persistence",
+        demand_source=source,
+        short_product_s=900,
+        short_product_aggregator=lambda values: float(np.mean(values)),
+        source_cadence_s=60,
+    )
+    assert isinstance(persistence, PersistenceForecastProvider)
     with pytest.raises(ValueError, match="Unsupported demand forecast provider"):
         build_demand_forecast_provider(
             "DI-3-not-yet-integrated",
