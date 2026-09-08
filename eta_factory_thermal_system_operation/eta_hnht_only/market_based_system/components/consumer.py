@@ -8,6 +8,13 @@ import numpy as np
 
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.dynamic_object import DynamicObject
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.trader import TraderAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting import (
+    LEGACY_SCENARIO_WINDOW_PROVIDER,
+    DemandForecastProvider,
+    DemandForecastRequest,
+    ForecastUnavailableError,
+    build_demand_forecast_provider,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.pricing_models import demand_pricing
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.quantity_models import (
     demand_prescribed,
@@ -71,14 +78,18 @@ class ConsumerAgent(TraderAgent):
         self.min_demand = 0.0
         self.has_demand = False
         self.demands: DynamicObject | None = None
+        self.demand_forecast_provider: DemandForecastProvider | None = None
         model_parameters = self.agent_config["model_config"]["model_parameters"]
+        self.demand_signal = str(model_parameters.get("demand_signal", self.name))
+        self.demand_forecast_provider_id = str(
+            model_parameters.get("forecast_provider", LEGACY_SCENARIO_WINDOW_PROVIDER)
+        )
         self.short_product_forecast_mode = str(model_parameters["short_product_forecast_mode"])
         self.short_product_forecast_margin = float(model_parameters["short_product_forecast_margin"])
         self.short_product_forecast_std_factor = float(model_parameters["short_product_forecast_std_factor"])
         self.short_product_volatility_threshold = float(model_parameters["short_product_volatility_threshold"])
         if model_parameters.get("demand"):
             demand_file = model_parameters["demand"]
-            demand_signal = model_parameters["demand_signal"]
             try:
                 path = Path(demand_file)
                 if not path.is_absolute():
@@ -93,10 +104,21 @@ class ConsumerAgent(TraderAgent):
                         )
                     path = Path(base) / demand_file
                 demand_path = str(path)
-                self.demands = DynamicObject(filename=demand_path, sheet_name=self.name, signal_name=demand_signal)
+                self.demands = DynamicObject(
+                    filename=demand_path,
+                    sheet_name=self.name,
+                    signal_name=self.demand_signal,
+                )
                 self.has_demand = True
             except BaseException:
                 self.has_demand = False
+            if self.demands is not None:
+                self.demand_forecast_provider = build_demand_forecast_provider(
+                    self.demand_forecast_provider_id,
+                    demand_source=self.demands,
+                    short_product_s=self.shorttime_product,
+                    short_product_aggregator=self._aggregate_short_product_demand,
+                )
 
     def _aggregate_short_product_demand(self, values: np.ndarray) -> float:
         mode = self.short_product_forecast_mode
@@ -171,16 +193,18 @@ class ConsumerAgent(TraderAgent):
             * 3600
             / self.trading_time
         )
-        if self.has_demand and self.demands is not None:
-            start_time = self.scenario_time + product["lead_time"]
-            end_time = start_time + product["product_type"]
-            demand_values = self.demands.get_values(start_time=start_time, end_time=end_time)
-            if not demand_values.empty and "value" in demand_values:
-                values = demand_values["value"].to_numpy(dtype=float)
-                if product["product_type"] == self.shorttime_product:
-                    demand_power = self._aggregate_short_product_demand(values)
-                else:
-                    demand_power = float(np.mean(values))
+        if self.has_demand and self.demand_forecast_provider is not None:
+            request = DemandForecastRequest(
+                agent_id=self.name,
+                signal_id=self.demand_signal,
+                issued_at_s=self.scenario_time,
+                product_duration_s=product["product_type"],
+                lead_time_s=product["lead_time"],
+            )
+            try:
+                demand_power = self.demand_forecast_provider.predict(request).point_kw
+            except ForecastUnavailableError:
+                pass
         physical["model_inputs"]["demand"] = demand_power
         quantities = demand_prescribed(physical)
         if physical["model_inputs"]["shorttime_product"]:
