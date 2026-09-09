@@ -6,6 +6,9 @@ from types import SimpleNamespace
 import pandas as pd
 
 from eta_factory_thermal_system_operation.eta_hnht_only.controller.mbc_controller import MBCController
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import (
+    ConsumerAgent,
+)
 
 
 def test_resolve_scenario_time_prefers_observation_value():
@@ -31,8 +34,7 @@ def test_source_aligned_scenario_time_uses_episode_slice_and_random_offset():
     controller.env = SimpleNamespace(envs=[environment])
 
     expected_offset = (
-        pd.Timestamp("2025-02-01 00:03").to_pydatetime()
-        - pd.Timestamp("2024-08-10").to_pydatetime()
+        pd.Timestamp("2025-02-01 00:03").to_pydatetime() - pd.Timestamp("2024-08-10").to_pydatetime()
     ).total_seconds()
     assert controller._source_aligned_scenario_time(900.0) == expected_offset + 900.0
 
@@ -42,3 +44,27 @@ def test_source_aligned_scenario_time_falls_back_without_source_origin():
     controller._forecast_source_origin = None
 
     assert controller._source_aligned_scenario_time(900.0) == 900.0
+
+
+def test_decision_log_enrichment_keeps_forecast_and_interval_balancing_distinct():
+    controller = object.__new__(MBCController)
+    consumer = object.__new__(ConsumerAgent)
+    consumer.latest_forecasts = {
+        (900, 0): {
+            "forecast_point_kw": -4.0,
+            "forecast_target_start_s": 100.0,
+            "forecast_target_end_s": 1000.0,
+        }
+    }
+    consumer.demands = None
+    consumer.trading_table_longtime = [{"balancing_energy_HNHT": 0.5, "cost_balancing_energy_HNHT": 0.3}]
+    controller.traders = {"StaticHeatingSystem": consumer}
+    entry = {"product_type": 900, "lead_time": 0}
+
+    controller._enrich_decision_log_entry(entry)
+
+    forecast = entry["forecast_diagnostics"]["StaticHeatingSystem"]
+    balancing = entry["interval_balancing"]["StaticHeatingSystem"]
+    assert forecast["forecast_point_kw"] == -4.0
+    assert forecast["actual_target_kw"] == ""
+    assert balancing == {"energy": 0.5, "price": 0.3}

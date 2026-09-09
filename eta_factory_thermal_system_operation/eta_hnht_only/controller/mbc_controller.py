@@ -145,6 +145,7 @@ class MBCController(RuleBased):
             trader.get_state(obs, self.control_step)
 
         if self.control_step == 0:
+            decision_entries: list[dict[str, object]] = []
             tradable = (
                 self.products
                 if self.trading_step == 0
@@ -160,12 +161,16 @@ class MBCController(RuleBased):
                             self.traders[msg["reciever_id"]].process_msg(msg)
                         if market.trading_table_longtime:
                             entry = market.trading_table_longtime[-1].copy()
+                            entry["scenario_time"] = scenario_time
                             self.bidding_history.append(entry)
-                            self._write_bidding_log_row(entry)
+                            decision_entries.append(entry)
             for trader in self.traders.values():
                 if trader.return_agent_type() == "system_operator":
                     for msg in trader.return_balancing_energy_price():
                         self.traders[msg["reciever_id"]].process_msg(msg)
+            for entry in decision_entries:
+                self._enrich_decision_log_entry(entry)
+                self._write_bidding_log_row(entry)
             self.trading_step = (self.trading_step + 1) % self.num_trading_steps
 
         for trader in self.traders.values():
@@ -200,6 +205,7 @@ class MBCController(RuleBased):
             trader_names = sorted(self.traders.keys())
             header = [
                 "time",
+                "scenario_time",
                 "product_type",
                 "lead_time",
                 "total_buy_qty",
@@ -213,10 +219,28 @@ class MBCController(RuleBased):
             ]
             for n in trader_names:
                 header.extend([f"cleared_sell_{n}", f"cleared_buy_{n}", f"buy_bid_{n}", f"sell_bid_{n}"])
+            for n in self._consumer_names():
+                header.extend(
+                    [
+                        f"forecast_point_kw_{n}",
+                        f"forecast_market_demand_kw_{n}",
+                        f"actual_target_kw_{n}",
+                        f"forecast_provider_id_{n}",
+                        f"forecast_model_version_{n}",
+                        f"forecast_status_{n}",
+                        f"forecast_fallback_from_{n}",
+                        f"forecast_information_cutoff_s_{n}",
+                        f"forecast_target_start_s_{n}",
+                        f"forecast_target_end_s_{n}",
+                        f"interval_balancing_energy_{n}",
+                        f"interval_balancing_price_{n}",
+                    ]
+                )
             self._bidding_log_writer.writerow(header)
         trader_names = sorted(self.traders.keys())
         row = [
             entry.get("time", ""),
+            entry.get("scenario_time", ""),
             entry.get("product_type", ""),
             entry.get("lead_time", ""),
             entry.get("total_buy_qty", 0),
@@ -237,8 +261,51 @@ class MBCController(RuleBased):
             row.append(cleared_buyer.get(n, 0))
             row.append(buy_bid.get(n, 0))
             row.append(sell_bid.get(n, 0))
+        forecasts = entry.get("forecast_diagnostics") or {}
+        balancing = entry.get("interval_balancing") or {}
+        for n in self._consumer_names():
+            forecast = forecasts.get(n) or {}
+            interval = balancing.get(n) or {}
+            row.extend(
+                [
+                    forecast.get("forecast_point_kw", ""),
+                    forecast.get("forecast_market_demand_kw", ""),
+                    forecast.get("actual_target_kw", ""),
+                    forecast.get("forecast_provider_id", ""),
+                    forecast.get("forecast_model_version", ""),
+                    forecast.get("forecast_status", ""),
+                    forecast.get("forecast_fallback_from", ""),
+                    forecast.get("forecast_information_cutoff_s", ""),
+                    forecast.get("forecast_target_start_s", ""),
+                    forecast.get("forecast_target_end_s", ""),
+                    interval.get("energy", ""),
+                    interval.get("price", ""),
+                ]
+            )
         self._bidding_log_writer.writerow(row)
         self._bidding_log_file.flush()
+
+    def _consumer_names(self) -> list[str]:
+        return sorted(name for name, trader in self.traders.items() if isinstance(trader, ConsumerAgent))
+
+    def _enrich_decision_log_entry(self, entry: dict[str, object]) -> None:
+        product = {
+            "product_type": int(entry["product_type"]),
+            "lead_time": int(entry["lead_time"]),
+        }
+        entry["forecast_diagnostics"] = {
+            name: trader.forecast_diagnostics(product)
+            for name, trader in self.traders.items()
+            if isinstance(trader, ConsumerAgent)
+        }
+        entry["interval_balancing"] = {
+            name: {
+                "energy": trader.trading_table_longtime[-1].get("balancing_energy_HNHT", ""),
+                "price": trader.trading_table_longtime[-1].get("cost_balancing_energy_HNHT", ""),
+            }
+            for name, trader in self.traders.items()
+            if isinstance(trader, ConsumerAgent) and trader.trading_table_longtime
+        }
 
     def _observation_to_dict(self, observation: np.ndarray | dict[str, object]) -> dict[str, float]:
         obs_dict: dict[str, float] = {}

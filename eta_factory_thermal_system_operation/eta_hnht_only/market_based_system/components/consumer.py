@@ -10,6 +10,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.trader import TraderAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting import (
     LEGACY_SCENARIO_WINDOW_PROVIDER,
+    RIDGE_REGRESSION_PROVIDER,
     DemandForecastProvider,
     DemandForecastRequest,
     DemandSignConvention,
@@ -79,7 +80,9 @@ class ConsumerAgent(TraderAgent):
         self.min_demand = 0.0
         self.has_demand = False
         self.demands: DynamicObject | None = None
+        self.ambient_forecast_source: DynamicObject | None = None
         self.demand_forecast_provider: DemandForecastProvider | None = None
+        self.latest_forecasts: dict[tuple[int, int], dict[str, Any]] = {}
         model_parameters = self.agent_config["model_config"]["model_parameters"]
         self.demand_signal = str(model_parameters.get("demand_signal", self.name))
         self.demand_forecast_provider_id = str(
@@ -118,6 +121,20 @@ class ConsumerAgent(TraderAgent):
             except BaseException:
                 self.has_demand = False
             if self.demands is not None:
+                model_artifact_path = None
+                if self.demand_forecast_provider_id.strip().lower() == RIDGE_REGRESSION_PROVIDER:
+                    ambient_signal = str(model_parameters.get("forecast_ambient_signal", "t_amb"))
+                    self.ambient_forecast_source = DynamicObject(
+                        filename=demand_path,
+                        sheet_name=self.name,
+                        signal_name=ambient_signal,
+                    )
+                    configured_artifact = model_parameters.get("forecast_model_artifact")
+                    if not configured_artifact:
+                        raise ValueError("ridge_regression requires forecast_model_artifact")
+                    model_artifact_path = Path(configured_artifact)
+                    if not model_artifact_path.is_absolute():
+                        model_artifact_path = Path(__file__).resolve().parents[2] / model_artifact_path
                 self.demand_forecast_provider = build_demand_forecast_provider(
                     self.demand_forecast_provider_id,
                     demand_source=self.demands,
@@ -125,6 +142,9 @@ class ConsumerAgent(TraderAgent):
                     short_product_aggregator=self._aggregate_short_product_demand,
                     source_cadence_s=self.forecast_source_cadence_s,
                     sign_convention=self.forecast_sign_convention,
+                    demand_signal=self.demand_signal,
+                    ambient_source=self.ambient_forecast_source,
+                    model_artifact_path=model_artifact_path,
                 )
 
     @staticmethod
@@ -161,6 +181,25 @@ class ConsumerAgent(TraderAgent):
             q_abs = float(np.quantile(values_abs, quantile))
             return direction * max(mean_abs, q_abs) * margin
         return mean_val
+
+    def forecast_diagnostics(self, product: dict[str, int]) -> dict[str, Any]:
+        """Return decision metadata plus a post-hoc target value used only for evaluation."""
+
+        key = (product["product_type"], product["lead_time"])
+        diagnostics = dict(self.latest_forecasts.get(key, {}))
+        diagnostics["actual_target_kw"] = ""
+        if self.demands is None or not diagnostics:
+            return diagnostics
+        values = self.demands.get_values(
+            start_time=float(diagnostics["forecast_target_start_s"]),
+            end_time=float(diagnostics["forecast_target_end_s"]),
+        )
+        expected = product["product_type"] // self.forecast_source_cadence_s
+        if "value" in values and len(values) == expected:
+            actual = values["value"].to_numpy(dtype=float)
+            if np.all(np.isfinite(actual)):
+                diagnostics["actual_target_kw"] = float(np.mean(actual))
+        return diagnostics
 
     def get_state(self, observation: dict[str, float], control_step: int) -> None:
         super().get_state(observation, control_step)
@@ -220,8 +259,29 @@ class ConsumerAgent(TraderAgent):
                     forecast.point_kw,
                     forecast.sign_convention,
                 )
+                self.latest_forecasts[(product["product_type"], product["lead_time"])] = {
+                    "forecast_point_kw": forecast.point_kw,
+                    "forecast_market_demand_kw": demand_power,
+                    "forecast_provider_id": forecast.provider_id,
+                    "forecast_model_version": forecast.model_version,
+                    "forecast_status": forecast.status.value,
+                    "forecast_fallback_from": forecast.fallback_from or "",
+                    "forecast_information_cutoff_s": forecast.information_cutoff_s,
+                    "forecast_target_start_s": forecast.target_start_s,
+                    "forecast_target_end_s": forecast.target_end_s,
+                }
             except ForecastUnavailableError:
-                pass
+                self.latest_forecasts[(product["product_type"], product["lead_time"])] = {
+                    "forecast_point_kw": "",
+                    "forecast_market_demand_kw": demand_power,
+                    "forecast_provider_id": self.demand_forecast_provider.provider_id,
+                    "forecast_model_version": self.demand_forecast_provider.model_version,
+                    "forecast_status": "unavailable_meter_fallback",
+                    "forecast_fallback_from": "",
+                    "forecast_information_cutoff_s": "",
+                    "forecast_target_start_s": request.target_start_s,
+                    "forecast_target_end_s": request.target_end_s,
+                }
         physical["model_inputs"]["demand"] = demand_power
         quantities = demand_prescribed(physical)
         if physical["model_inputs"]["shorttime_product"]:

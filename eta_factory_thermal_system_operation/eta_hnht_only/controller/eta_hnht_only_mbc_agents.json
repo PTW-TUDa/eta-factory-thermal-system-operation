@@ -223,6 +223,8 @@
                         "forecast_provider": "persistence",
                         "forecast_sign_convention": "negative_for_consumption",
                         "forecast_source_cadence_s": 60,
+                        "forecast_ambient_signal": "t_amb",
+                        "forecast_model_artifact": "market_based_system/forecasting/models/hnht-static-heating-di3-ridge-v1.json",
                         "short_product_forecast_mode": "max_mean_p95",
                         "short_product_forecast_margin": 0.05,
                         "short_product_forecast_std_factor": 1.0,

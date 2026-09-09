@@ -50,11 +50,7 @@ class DemandForecastRequest:
             or self.product_duration_s <= 0
         ):
             raise ForecastContractError("product_duration_s must be a positive integer")
-        if (
-            isinstance(self.lead_time_s, bool)
-            or not isinstance(self.lead_time_s, int)
-            or self.lead_time_s < 0
-        ):
+        if isinstance(self.lead_time_s, bool) or not isinstance(self.lead_time_s, int) or self.lead_time_s < 0:
             raise ForecastContractError("lead_time_s must be a non-negative integer")
 
     @property
@@ -79,6 +75,7 @@ class DemandForecast:
     target_start_s: float
     target_end_s: float
     information_cutoff_s: float | None
+    fallback_from: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "status", ForecastStatus(self.status))
@@ -99,6 +96,10 @@ class DemandForecast:
             and self.information_cutoff_s > self.issued_at_s
         ):
             raise ForecastContractError("causal forecast information exceeds issued_at_s")
+        if self.status is ForecastStatus.FALLBACK and not self.fallback_from:
+            raise ForecastContractError("fallback forecasts must identify the failed primary provider")
+        if self.status is not ForecastStatus.FALLBACK and self.fallback_from is not None:
+            raise ForecastContractError("fallback_from is only valid for fallback forecasts")
 
 
 @runtime_checkable

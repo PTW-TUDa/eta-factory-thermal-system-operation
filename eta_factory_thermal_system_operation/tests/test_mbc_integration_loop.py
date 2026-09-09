@@ -155,7 +155,7 @@ def test_two_agent_mbc_consumer_buys_converter_sells_clearing(agents_config, tmp
         assert any(m["trade_type"] == "sell" for m in trades), "Clearing must produce sell trade messages"
 
 
-def test_di1_persistence_runs_through_hnht_bidding_and_clearing(agents_config, tmp_path):
+def test_di3_falls_back_to_di1_and_runs_through_hnht_bidding_and_clearing(agents_config, tmp_path):
     timestamps = pd.date_range("2025-01-01", periods=196, freq="60s")
     scenario = pd.DataFrame(
         {
@@ -163,16 +163,19 @@ def test_di1_persistence_runs_through_hnht_bidding_and_clearing(agents_config, t
             "static_heating_thermal_load": -12.0,
             "central_machine_heating_thermal_load": 0.0,
             "hex1_thermal_load": 0.0,
+            "t_amb": 5.0,
             "electricity_price_euro_per_kWh": 0.2,
             "gas_price_euro_per_kWh": 0.08,
             "feed_in_tariff_euro_per_kWh": 0.07,
         }
     )
     scenario.to_csv(tmp_path / "ETAFactory_HNHT_ScenarioData.csv", sep=";", decimal=",", index=False)
+    static_config = next(agent for agent in agents_config["agents"] if agent["name"] == "StaticHeatingSystem")
+    static_config["config"]["model_config"]["model_parameters"]["forecast_provider"] = "ridge_regression"
     exp = {**agents_config["environment_specific"], "scenario_data_dir": str(tmp_path)}
     markets, traders, _ = _build_agents({**agents_config, "environment_specific": exp})
     static_heating = traders["StaticHeatingSystem"]
-    assert static_heating.demand_forecast_provider.provider_id == "persistence"
+    assert static_heating.demand_forecast_provider.provider_id == ("ridge_regression-with-persistence-fallback")
 
     obs = make_observation(time=900, scenario_time=900, upper_temp=66.0, lower_temp=66.0)
     for name in (
@@ -201,12 +204,13 @@ def test_di1_persistence_runs_through_hnht_bidding_and_clearing(agents_config, t
     assert len(static_orders) == 1
     assert static_orders[0]["order_type"] == "buy"
     assert static_orders[0]["quantity"] == 3.0
+    forecast = static_heating.latest_forecasts[(900, 0)]
+    assert forecast["forecast_status"] == "fallback"
+    assert forecast["forecast_fallback_from"] == "ridge_regression"
+    assert static_heating.forecast_diagnostics(product)["actual_target_kw"] == -12.0
 
     trades = market.clear(product, 900.0)
-    assert any(
-        msg["reciever_id"] == "StaticHeatingSystem" and msg["trade_type"] == "buy"
-        for msg in trades
-    )
+    assert any(msg["reciever_id"] == "StaticHeatingSystem" and msg["trade_type"] == "buy" for msg in trades)
 
 
 def test_hnht_scenario_consumers_declare_negative_consumption_sign(agents_config):
@@ -214,7 +218,6 @@ def test_hnht_scenario_consumers_declare_negative_consumption_sign(agents_config
 
     assert consumers
     assert all(
-        agent["config"]["model_config"]["model_parameters"]["forecast_sign_convention"]
-        == "negative_for_consumption"
+        agent["config"]["model_config"]["model_parameters"]["forecast_sign_convention"] == "negative_for_consumption"
         for agent in consumers
     )

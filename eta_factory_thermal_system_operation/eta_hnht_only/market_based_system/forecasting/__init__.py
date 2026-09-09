@@ -10,22 +10,38 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting.providers import (
     LEGACY_SCENARIO_WINDOW_PROVIDER,
+    ORACLE_MEAN_PROVIDER,
     PERSISTENCE_PROVIDER,
+    FallbackForecastProvider,
     LegacyScenarioWindowForecastProvider,
+    OracleMeanForecastProvider,
     PersistenceForecastProvider,
     build_demand_forecast_provider,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting.ridge import (
+    RIDGE_REGRESSION_PROVIDER,
+    RidgeForecastProvider,
+    RidgeModelArtifact,
+    load_ridge_model_artifact,
 )
 
 __all__ = [
     "LEGACY_SCENARIO_WINDOW_PROVIDER",
+    "ORACLE_MEAN_PROVIDER",
     "PERSISTENCE_PROVIDER",
+    "RIDGE_REGRESSION_PROVIDER",
     "DemandForecast",
     "DemandForecastProvider",
     "DemandForecastRequest",
     "DemandSignConvention",
+    "FallbackForecastProvider",
     "ForecastStatus",
     "ForecastUnavailableError",
     "LegacyScenarioWindowForecastProvider",
+    "OracleMeanForecastProvider",
     "PersistenceForecastProvider",
+    "RidgeForecastProvider",
+    "RidgeModelArtifact",
     "build_demand_forecast_provider",
+    "load_ridge_model_artifact",
 ]
