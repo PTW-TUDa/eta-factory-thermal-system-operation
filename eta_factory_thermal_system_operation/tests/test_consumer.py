@@ -14,6 +14,7 @@ def _make_consumer(
     demand: str | None = None,
     demand_signal: str | None = None,
     forecast_provider: str | None = None,
+    forecast_sign_convention: str | None = None,
     forecast_source_cadence_s: int | None = None,
     short_product_forecast_mode: str | None = None,
     short_product_forecast_margin: float | None = None,
@@ -36,6 +37,8 @@ def _make_consumer(
         model_parameters["demand_signal"] = "static_heating_thermal_load"
     if forecast_provider is not None:
         model_parameters["forecast_provider"] = forecast_provider
+    if forecast_sign_convention is not None:
+        model_parameters["forecast_sign_convention"] = forecast_sign_convention
     if forecast_source_cadence_s is not None:
         model_parameters["forecast_source_cadence_s"] = forecast_source_cadence_s
     if short_product_forecast_mode is not None:
@@ -80,7 +83,7 @@ def test_consumer_set_actions_returns_empty_when_no_outputs(experiment_config):
     assert agent.set_actions() == {}
 
 
-def test_consumer_trade_uses_forecast_demand_when_configured(experiment_config, monkeypatch):
+def test_consumer_converts_negative_consumption_forecast_to_buy_demand(experiment_config, monkeypatch):
     windows: list[tuple[float, float]] = []
 
     class FakeDynamicObject:
@@ -94,13 +97,18 @@ def test_consumer_trade_uses_forecast_demand_when_configured(experiment_config, 
             return pd.DataFrame({"value": [-12.0, -12.0]})
 
     monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
-    agent = _make_consumer(experiment_config, demand="dummy.xlsx")
+    agent = _make_consumer(
+        experiment_config,
+        demand="dummy.xlsx",
+        forecast_sign_convention="negative_for_consumption",
+    )
     obs0 = make_observation(time=0, **{"fHeatEnergy_StaticHeating": 100.0})
     obs1 = make_observation(time=30, **{"fHeatEnergy_StaticHeating": 102.5})
     agent.get_state(obs0, 0)
     agent.get_state(obs1, 1)
-    agent.trade({"product_type": 900, "lead_time": 0})
-    assert agent.min_demand == pytest.approx(-3.15)
+    messages = agent.trade({"product_type": 900, "lead_time": 0})
+    assert agent.min_demand == pytest.approx(3.15)
+    assert messages[0]["order_type"] == "buy"
     assert windows == [(30, 930)]
 
 
@@ -110,8 +118,18 @@ def test_consumer_trade_falls_back_to_meter_delta_without_forecast(experiment_co
     obs1 = make_observation(time=30, **{"fHeatEnergy_StaticHeating": 102.5})
     agent.get_state(obs0, 0)
     agent.get_state(obs1, 1)
-    agent.trade({"product_type": 900, "lead_time": 0})
-    assert agent.min_demand == pytest.approx(-2.5)
+    messages = agent.trade({"product_type": 900, "lead_time": 0})
+    assert agent.min_demand == pytest.approx(2.5)
+    assert messages[0]["order_type"] == "buy"
+
+
+def test_consumer_rejects_unknown_forecast_sign_convention(experiment_config):
+    with pytest.raises(ValueError, match="invalid-sign"):
+        _make_consumer(
+            experiment_config,
+            demand="dummy.xlsx",
+            forecast_sign_convention="invalid-sign",
+        )
 
 
 def test_consumer_persistence_uses_completed_value_for_bid(experiment_config, monkeypatch):
@@ -130,6 +148,7 @@ def test_consumer_persistence_uses_completed_value_for_bid(experiment_config, mo
         experiment_config,
         demand="dummy.xlsx",
         forecast_provider="persistence",
+        forecast_sign_convention="negative_for_consumption",
         forecast_source_cadence_s=60,
     )
     obs0 = make_observation(time=840, **{"fHeatEnergy_StaticHeating": 100.0})
@@ -141,7 +160,9 @@ def test_consumer_persistence_uses_completed_value_for_bid(experiment_config, mo
     long_msgs = agent.trade({"product_type": 3600, "lead_time": 7200})
 
     assert short_msgs[0]["quantity"] == pytest.approx(3.0)
+    assert short_msgs[0]["order_type"] == "buy"
     assert long_msgs[0]["quantity"] == pytest.approx(12.0)
+    assert long_msgs[0]["order_type"] == "buy"
     assert windows == [(840, 900), (840, 900)]
 
 

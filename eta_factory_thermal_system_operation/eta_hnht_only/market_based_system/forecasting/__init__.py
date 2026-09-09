@@ -4,6 +4,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
     DemandForecast,
     DemandForecastProvider,
     DemandForecastRequest,
+    DemandSignConvention,
     ForecastStatus,
     ForecastUnavailableError,
 )
@@ -21,6 +22,7 @@ __all__ = [
     "DemandForecast",
     "DemandForecastProvider",
     "DemandForecastRequest",
+    "DemandSignConvention",
     "ForecastStatus",
     "ForecastUnavailableError",
     "LegacyScenarioWindowForecastProvider",

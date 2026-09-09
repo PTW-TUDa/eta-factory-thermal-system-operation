@@ -9,6 +9,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
     DemandForecast,
     DemandForecastProvider,
     DemandForecastRequest,
+    DemandSignConvention,
     ForecastStatus,
     ForecastUnavailableError,
 )
@@ -29,10 +30,12 @@ class LegacyScenarioWindowForecastProvider:
         *,
         short_product_s: int,
         short_product_aggregator: Callable[[np.ndarray], float],
+        sign_convention: DemandSignConvention = DemandSignConvention.POSITIVE_FOR_CONSUMPTION,
     ) -> None:
         self._demand_source = demand_source
         self._short_product_s = short_product_s
         self._short_product_aggregator = short_product_aggregator
+        self._sign_convention = DemandSignConvention(sign_convention)
 
     def predict(self, request: DemandForecastRequest) -> DemandForecast:
         demand_values = self._demand_source.get_values(
@@ -53,6 +56,7 @@ class LegacyScenarioWindowForecastProvider:
         )
         return DemandForecast(
             point_kw=point_kw,
+            sign_convention=self._sign_convention,
             provider_id=self.provider_id,
             model_version=self.model_version,
             status=ForecastStatus.ORACLE,
@@ -68,11 +72,18 @@ class PersistenceForecastProvider:
 
     provider_id = PERSISTENCE_PROVIDER
 
-    def __init__(self, demand_source: Any, *, source_cadence_s: int) -> None:
+    def __init__(
+        self,
+        demand_source: Any,
+        *,
+        source_cadence_s: int,
+        sign_convention: DemandSignConvention = DemandSignConvention.POSITIVE_FOR_CONSUMPTION,
+    ) -> None:
         if isinstance(source_cadence_s, bool) or not isinstance(source_cadence_s, int) or source_cadence_s <= 0:
             raise ValueError("source_cadence_s must be a positive integer")
         self._demand_source = demand_source
         self._source_cadence_s = source_cadence_s
+        self._sign_convention = DemandSignConvention(sign_convention)
         self.model_version = f"last-completed-{source_cadence_s}s-v1"
 
     def predict(self, request: DemandForecastRequest) -> DemandForecast:
@@ -101,6 +112,7 @@ class PersistenceForecastProvider:
 
         return DemandForecast(
             point_kw=point_kw,
+            sign_convention=self._sign_convention,
             provider_id=self.provider_id,
             model_version=self.model_version,
             status=ForecastStatus.OK,
@@ -118,6 +130,7 @@ def build_demand_forecast_provider(
     short_product_s: int,
     short_product_aggregator: Callable[[np.ndarray], float],
     source_cadence_s: int = 60,
+    sign_convention: DemandSignConvention = DemandSignConvention.POSITIVE_FOR_CONSUMPTION,
 ) -> DemandForecastProvider:
     """Build a configured provider while rejecting unknown information modes."""
 
@@ -127,10 +140,12 @@ def build_demand_forecast_provider(
             demand_source,
             short_product_s=short_product_s,
             short_product_aggregator=short_product_aggregator,
+            sign_convention=sign_convention,
         )
     if normalized == PERSISTENCE_PROVIDER:
         return PersistenceForecastProvider(
             demand_source,
             source_cadence_s=source_cadence_s,
+            sign_convention=sign_convention,
         )
     raise ValueError(f"Unsupported demand forecast provider: {provider_id!r}")

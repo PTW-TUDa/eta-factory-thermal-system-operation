@@ -111,7 +111,7 @@ def test_two_agent_mbc_consumer_buys_converter_sells_clearing(agents_config, tmp
         t.get_state(obs0, 0)
 
     obs1 = make_observation(time=30, scenario_time=30)
-    obs1["fHeatEnergy_StaticHeating"] = 50.0
+    obs1["fHeatEnergy_StaticHeating"] = 150.0
     obs1["HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate"] = 0.0
     obs1["HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature"] = 65.0
     obs1["HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature"] = 55.0
@@ -160,7 +160,7 @@ def test_di1_persistence_runs_through_hnht_bidding_and_clearing(agents_config, t
     scenario = pd.DataFrame(
         {
             "Time (UTC)": timestamps,
-            "static_heating_thermal_load": 12.0,
+            "static_heating_thermal_load": -12.0,
             "central_machine_heating_thermal_load": 0.0,
             "hex1_thermal_load": 0.0,
             "electricity_price_euro_per_kWh": 0.2,
@@ -206,4 +206,15 @@ def test_di1_persistence_runs_through_hnht_bidding_and_clearing(agents_config, t
     assert any(
         msg["reciever_id"] == "StaticHeatingSystem" and msg["trade_type"] == "buy"
         for msg in trades
+    )
+
+
+def test_hnht_scenario_consumers_declare_negative_consumption_sign(agents_config):
+    consumers = [agent for agent in agents_config["agents"] if agent["type"] == "consumer"]
+
+    assert consumers
+    assert all(
+        agent["config"]["model_config"]["model_parameters"]["forecast_sign_convention"]
+        == "negative_for_consumption"
+        for agent in consumers
     )

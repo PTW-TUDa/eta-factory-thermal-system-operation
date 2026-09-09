@@ -12,6 +12,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
     LEGACY_SCENARIO_WINDOW_PROVIDER,
     DemandForecastProvider,
     DemandForecastRequest,
+    DemandSignConvention,
     ForecastUnavailableError,
     build_demand_forecast_provider,
 )
@@ -84,6 +85,9 @@ class ConsumerAgent(TraderAgent):
         self.demand_forecast_provider_id = str(
             model_parameters.get("forecast_provider", LEGACY_SCENARIO_WINDOW_PROVIDER)
         )
+        self.forecast_sign_convention = DemandSignConvention(
+            model_parameters.get("forecast_sign_convention", DemandSignConvention.POSITIVE_FOR_CONSUMPTION)
+        )
         self.short_product_forecast_mode = str(model_parameters["short_product_forecast_mode"])
         self.short_product_forecast_margin = float(model_parameters["short_product_forecast_margin"])
         self.short_product_forecast_std_factor = float(model_parameters["short_product_forecast_std_factor"])
@@ -120,7 +124,14 @@ class ConsumerAgent(TraderAgent):
                     short_product_s=self.shorttime_product,
                     short_product_aggregator=self._aggregate_short_product_demand,
                     source_cadence_s=self.forecast_source_cadence_s,
+                    sign_convention=self.forecast_sign_convention,
                 )
+
+    @staticmethod
+    def _forecast_to_market_demand(point_kw: float, sign_convention: DemandSignConvention) -> float:
+        if sign_convention is DemandSignConvention.NEGATIVE_FOR_CONSUMPTION:
+            return -point_kw
+        return point_kw
 
     def _aggregate_short_product_demand(self, values: np.ndarray) -> float:
         mode = self.short_product_forecast_mode
@@ -191,7 +202,7 @@ class ConsumerAgent(TraderAgent):
             product["lead_time"]
         ]
         demand_power = (
-            -(self.trading_table[0]["real_energy_neg"] - self.trading_table[0]["real_energy_pos"])
+            (self.trading_table[0]["real_energy_neg"] - self.trading_table[0]["real_energy_pos"])
             * 3600
             / self.trading_time
         )
@@ -204,7 +215,11 @@ class ConsumerAgent(TraderAgent):
                 lead_time_s=product["lead_time"],
             )
             try:
-                demand_power = self.demand_forecast_provider.predict(request).point_kw
+                forecast = self.demand_forecast_provider.predict(request)
+                demand_power = self._forecast_to_market_demand(
+                    forecast.point_kw,
+                    forecast.sign_convention,
+                )
             except ForecastUnavailableError:
                 pass
         physical["model_inputs"]["demand"] = demand_power

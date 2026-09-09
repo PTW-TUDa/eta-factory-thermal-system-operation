@@ -6,6 +6,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
     DemandForecast,
     DemandForecastProvider,
     DemandForecastRequest,
+    DemandSignConvention,
     ForecastStatus,
     ForecastUnavailableError,
     LegacyScenarioWindowForecastProvider,
@@ -50,6 +51,7 @@ def test_legacy_provider_preserves_product_window_and_marks_oracle_information()
     forecast = provider.predict(_request())
 
     assert forecast.point_kw == pytest.approx(-20.0)
+    assert forecast.sign_convention is DemandSignConvention.POSITIVE_FOR_CONSUMPTION
     assert forecast.status is ForecastStatus.ORACLE
     assert forecast.information_cutoff_s == 10_830.0
     assert source.windows == [(7230.0, 10_830.0)]
@@ -90,11 +92,16 @@ def test_persistence_uses_last_completed_value_without_future_access():
             return pd.DataFrame({"value": [-8.0]}, index=[60.0])
 
     indexed_source = IndexedDemandSource()
-    provider = PersistenceForecastProvider(indexed_source, source_cadence_s=60)
+    provider = PersistenceForecastProvider(
+        indexed_source,
+        source_cadence_s=60,
+        sign_convention=DemandSignConvention.NEGATIVE_FOR_CONSUMPTION,
+    )
 
     forecast = provider.predict(_request(issued_at_s=120.0, product_duration_s=3600, lead_time_s=7200))
 
     assert forecast.point_kw == pytest.approx(-8.0)
+    assert forecast.sign_convention is DemandSignConvention.NEGATIVE_FOR_CONSUMPTION
     assert forecast.status is ForecastStatus.OK
     assert forecast.information_cutoff_s == 60.0
     assert forecast.target_start_s == 7320.0
@@ -144,6 +151,7 @@ def test_causal_forecast_rejects_future_information_cutoff():
     with pytest.raises(ValueError, match="information exceeds"):
         DemandForecast(
             point_kw=-10.0,
+            sign_convention=DemandSignConvention.NEGATIVE_FOR_CONSUMPTION,
             provider_id="persistence",
             model_version="test",
             status=ForecastStatus.OK,

@@ -22,6 +22,13 @@ class ForecastStatus(StrEnum):
     FALLBACK = "fallback"
 
 
+class DemandSignConvention(StrEnum):
+    """Sign used by the forecast source before conversion to MBC demand."""
+
+    NEGATIVE_FOR_CONSUMPTION = "negative_for_consumption"
+    POSITIVE_FOR_CONSUMPTION = "positive_for_consumption"
+
+
 @dataclass(frozen=True, slots=True)
 class DemandForecastRequest:
     """One product-aligned forecast request on the scenario time axis."""
@@ -64,6 +71,7 @@ class DemandForecast:
     """Product-aligned demand point forecast with explicit provenance."""
 
     point_kw: float
+    sign_convention: DemandSignConvention
     provider_id: str
     model_version: str
     status: ForecastStatus
@@ -74,6 +82,7 @@ class DemandForecast:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "status", ForecastStatus(self.status))
+        object.__setattr__(self, "sign_convention", DemandSignConvention(self.sign_convention))
         if not isfinite(self.point_kw):
             raise ForecastContractError("point_kw must be finite")
         if not all(isfinite(value) for value in (self.issued_at_s, self.target_start_s, self.target_end_s)):
