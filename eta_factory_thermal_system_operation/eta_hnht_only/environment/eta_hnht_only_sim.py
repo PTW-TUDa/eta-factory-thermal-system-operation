@@ -72,6 +72,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         vsi_storage_lower_init_range,
         consider_algorithm_permission: bool = False,
         reward_settings,
+        constant_energy_prices: dict[str, float] | None = None,
         record_trajectory: bool = False,
         evaluate_rollouts: bool = False,
         save_wandb_summary_on_render: bool = False,
@@ -100,6 +101,7 @@ class HeatingNetworkHighTemperature(SimEnv):
 
         self.consider_algorithm_permission = consider_algorithm_permission
         self.reward_settings = reward_settings
+        self.constant_energy_prices = constant_energy_prices
         self.record_trajectory = record_trajectory
         self.evaluate_rollouts = evaluate_rollouts
 
@@ -199,6 +201,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         self.state["terminate_step"] = terminated
 
         # Calculate additional state information
+        self._apply_constant_energy_prices()
         self._calc_additional_state_variables()
 
         # Calculate reward (uses self.previous_state for comparison)
@@ -208,6 +211,21 @@ class HeatingNetworkHighTemperature(SimEnv):
         self.previous_state = self.state.copy()
 
         return reward, terminated, truncated, info
+
+    def _apply_constant_energy_prices(self) -> None:
+        if self.constant_energy_prices is None:
+            return
+        state_keys = {
+            "electricity_eur_per_kwh": "price_electricity_00h",
+            "fuel_eur_per_kwh": "price_gas_00h",
+            "feed_in_eur_per_kwh": "feed_in_tariff",
+            "self_consumption_eur_per_kwh": "chp_remuneration_self_consumption",
+        }
+        missing = set(state_keys).difference(self.constant_energy_prices)
+        if missing:
+            raise ValueError(f"constant_energy_prices is missing {sorted(missing)}")
+        for price_key, state_key in state_keys.items():
+            self.state[state_key] = float(self.constant_energy_prices[price_key])
 
     def _calc_additional_state_variables(self):
         """
@@ -313,7 +331,9 @@ class HeatingNetworkHighTemperature(SimEnv):
         # Set FMU parameters (must happen before parent _reset calls _init_simulator)
         self._set_fmu_params()
 
-        return super()._reset(seed=seed, options=options)
+        info = super()._reset(seed=seed, options=options)
+        self._apply_constant_energy_prices()
+        return info
 
     def _set_fmu_params(self):
         """

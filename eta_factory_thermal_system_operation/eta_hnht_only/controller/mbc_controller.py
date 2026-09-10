@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 PROJECTION_HIGH_THRESHOLD_C = 70.0
 PROJECTION_LOW_SETPOINT_C = 59.0
 FEED_TEMPERATURE_HNHT_DEFAULT_C = 65.0
+CLEARING_ORDERS = {"forward_first", "near_term_first"}
 
 
 class MBCController(RuleBased):
@@ -77,6 +78,11 @@ class MBCController(RuleBased):
                 strict=False,
             )
         )
+        self.clearing_order = str(_env.get("clearing_order", "forward_first"))
+        if self.clearing_order not in CLEARING_ORDERS:
+            raise ValueError(
+                f"clearing_order must be one of {sorted(CLEARING_ORDERS)}, not {self.clearing_order!r}"
+            )
         self.sampling_time = int(self.config["environment_specific"]["sampling_time"])
         self.projection_high_threshold = PROJECTION_HIGH_THRESHOLD_C
         self.projection_low_setpoint = PROJECTION_LOW_SETPOINT_C
@@ -151,8 +157,8 @@ class MBCController(RuleBased):
                 if self.trading_step == 0
                 else {p: lead for p, lead in self.products.items() if self.trading_step % (p / self.min_product) == 0}
             )
-            for product in sorted(tradable.keys(), reverse=True):
-                for lead_time in sorted(tradable[product], reverse=True):
+            for product in self._ordered_product_types(tradable):
+                for lead_time in self._ordered_lead_times(tradable[product]):
                     for trader in self.traders.values():
                         for msg in trader.trade({"product_type": product, "lead_time": lead_time}):
                             self.markets[msg["reciever_id"]].process_msg(msg)
@@ -193,6 +199,12 @@ class MBCController(RuleBased):
         if self.direct_setpoint_mode:
             return self._to_direct_action_vector(action)
         return self._to_mbc_action_vector(action)
+
+    def _ordered_product_types(self, products: dict[int, list[int]]) -> list[int]:
+        return sorted(products, reverse=self.clearing_order == "forward_first")
+
+    def _ordered_lead_times(self, lead_times: list[int]) -> list[int]:
+        return sorted(lead_times, reverse=self.clearing_order == "forward_first")
 
     def _write_bidding_log_row(self, entry: dict[str, object]) -> None:
         if not self._bidding_log_path:

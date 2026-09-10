@@ -46,6 +46,19 @@ def test_source_aligned_scenario_time_falls_back_without_source_origin():
     assert controller._source_aligned_scenario_time(900.0) == 900.0
 
 
+def test_market_clearing_order_is_explicit_and_reversible():
+    controller = object.__new__(MBCController)
+    products = {900: [0], 3600: [0, 3600, 7200]}
+
+    controller.clearing_order = "forward_first"
+    assert controller._ordered_product_types(products) == [3600, 900]
+    assert controller._ordered_lead_times(products[3600]) == [7200, 3600, 0]
+
+    controller.clearing_order = "near_term_first"
+    assert controller._ordered_product_types(products) == [900, 3600]
+    assert controller._ordered_lead_times(products[3600]) == [0, 3600, 7200]
+
+
 def test_decision_log_enrichment_keeps_forecast_and_interval_balancing_distinct():
     controller = object.__new__(MBCController)
     consumer = object.__new__(ConsumerAgent)

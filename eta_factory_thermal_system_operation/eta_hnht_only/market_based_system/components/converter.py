@@ -24,6 +24,30 @@ class ConverterAgent(TraderAgent):
         self._fuel_price_forecast: DynamicObject | None = None
         self._feed_in_tariff_forecast: DynamicObject | None = None
         exp = self.experiment_config
+        self._constant_prices: dict[str, float] | None = None
+        price_regime = str(exp.get("price_regime", "scenario"))
+        if self._configure_constant_prices(price_regime):
+            return
+        if price_regime != "scenario":
+            raise ValueError("price_regime must be 'scenario' or 'constant'")
+        self._setup_scenario_price_sources(exp)
+
+    def _configure_constant_prices(self, price_regime: str) -> bool:
+        if price_regime != "constant":
+            return False
+        prices = self.experiment_config.get("constant_prices")
+        required = {
+            "electricity_eur_per_kwh",
+            "fuel_eur_per_kwh",
+            "feed_in_eur_per_kwh",
+            "self_consumption_eur_per_kwh",
+        }
+        if not isinstance(prices, dict) or required.difference(prices):
+            raise ValueError(f"constant price regime requires {sorted(required)}")
+        self._constant_prices = {key: float(prices[key]) for key in required}
+        return True
+
+    def _setup_scenario_price_sources(self, exp: dict[str, Any]) -> None:
         if "cost_electricity_csv" in exp:
             csv_path = exp["cost_electricity_csv"]
         elif "cost_fuel_csv" in exp:
@@ -88,36 +112,58 @@ class ConverterAgent(TraderAgent):
         scenario_time = obs["scenario_time"]
         start_time = scenario_time + product["lead_time"]
         end_time = start_time + product["product_type"]
-        if getattr(self, "_electricity_price_forecast", None) is not None:
+        self._set_price_inputs(pricing, obs, start_time, end_time)
+        return heat_producer_pricing(pricing)
+
+    def _set_price_inputs(
+        self,
+        pricing: dict[str, Any],
+        observation: dict[str, float],
+        start_time: float,
+        end_time: float,
+    ) -> None:
+        inputs = pricing["model_inputs"]
+        inputs["electricity_price"] = self._electricity_price(observation, start_time, end_time)
+        inputs["fuel_price"] = self._fuel_price(observation, start_time, end_time)
+        inputs["electricity_demand"] = observation["eta_without_hnht_electric_power"]
+        inputs["chp_renumeration"] = self._feed_in_price(observation, start_time, end_time)
+
+    def _electricity_price(self, observation: dict[str, float], start_time: float, end_time: float) -> float:
+        if self._constant_prices is not None:
+            return self._constant_prices["electricity_eur_per_kwh"]
+        if self._electricity_price_forecast is not None:
             df = self._electricity_price_forecast.get_values(start_time=start_time, end_time=end_time)
             if df.empty or "value" not in df.columns:
                 raise ValueError(f"Electricity price forecast has no values for start={start_time} end={end_time}")
-            pricing["model_inputs"]["electricity_price"] = float(df["value"].mean())
-        else:
-            pricing["model_inputs"]["electricity_price"] = obs["price_electricity_00h"]
-        if getattr(self, "_fuel_price_forecast", None) is not None:
+            return float(df["value"].mean())
+        return observation["price_electricity_00h"]
+
+    def _fuel_price(self, observation: dict[str, float], start_time: float, end_time: float) -> float:
+        if self._constant_prices is not None:
+            return self._constant_prices["fuel_eur_per_kwh"]
+        if self._fuel_price_forecast is not None:
             df = self._fuel_price_forecast.get_values(start_time=start_time, end_time=end_time)
             if df.empty or "value" not in df.columns:
                 raise ValueError(f"Fuel price forecast has no values for start={start_time} end={end_time}")
-            pricing["model_inputs"]["fuel_price"] = float(df["value"].mean())
-        else:
-            pricing["model_inputs"]["fuel_price"] = obs["price_gas_00h"]
-        pricing["model_inputs"]["electricity_demand"] = obs["eta_without_hnht_electric_power"]
-        if getattr(self, "_feed_in_tariff_forecast", None) is not None:
+            return float(df["value"].mean())
+        return observation["price_gas_00h"]
+
+    def _feed_in_price(self, observation: dict[str, float], start_time: float, end_time: float) -> float:
+        if self._constant_prices is not None:
+            return self._constant_prices["feed_in_eur_per_kwh"]
+        if self._feed_in_tariff_forecast is not None:
             df = self._feed_in_tariff_forecast.get_values(start_time=start_time, end_time=end_time)
             if df.empty or "value" not in df.columns:
                 raise ValueError(f"Feed-in tariff forecast has no values for start={start_time} end={end_time}")
-            pricing["model_inputs"]["chp_renumeration"] = float(df["value"].mean())
-        elif "feed_in_tariff" in obs:
-            pricing["model_inputs"]["chp_renumeration"] = obs["feed_in_tariff"]
-        elif "chp_remuneration_self_consumption" in obs:
-            pricing["model_inputs"]["chp_renumeration"] = obs["chp_remuneration_self_consumption"]
-        elif "chp_remuneration_constant" in self.experiment_config:
-            pricing["model_inputs"]["chp_renumeration"] = self.experiment_config["chp_remuneration_constant"]
-        else:
-            raise KeyError(
-                "No CHP / feed-in remuneration: add feed_in_tariff or chp_remuneration_self_consumption "
-                "to the observation, or chp_remuneration_constant to experiment_config, or enable "
-                "feed-in tariff forecast data"
-            )
-        return heat_producer_pricing(pricing)
+            return float(df["value"].mean())
+        if "feed_in_tariff" in observation:
+            return observation["feed_in_tariff"]
+        if "chp_remuneration_self_consumption" in observation:
+            return observation["chp_remuneration_self_consumption"]
+        if "chp_remuneration_constant" in self.experiment_config:
+            return float(self.experiment_config["chp_remuneration_constant"])
+        raise KeyError(
+            "No CHP / feed-in remuneration: add feed_in_tariff or chp_remuneration_self_consumption "
+            "to the observation, or chp_remuneration_constant to experiment_config, or enable "
+            "feed-in tariff forecast data"
+        )

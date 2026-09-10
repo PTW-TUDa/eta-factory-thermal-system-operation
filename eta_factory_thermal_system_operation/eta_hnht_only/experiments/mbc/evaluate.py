@@ -28,6 +28,20 @@ FORECAST_PROVIDERS = (
     "persistence",
     "ridge_regression",
 )
+CLEARING_ORDERS = ("forward_first", "near_term_first")
+PRICE_REGIMES = ("scenario", "constant")
+DEFAULT_EP0_PRICES = {
+    "electricity_eur_per_kwh": 0.28711,
+    "fuel_eur_per_kwh": 0.08,
+    "feed_in_eur_per_kwh": 0.19115,
+    "self_consumption_eur_per_kwh": 0.04,
+}
+PRODUCT_PORTFOLIOS = {
+    "short_only": ((900, (0,)),),
+    "spot_nested": ((900, (0,)), (3600, (0,))),
+    "one_step_forward": ((900, (0,)), (3600, (0, 3600))),
+    "current": ((900, (0,)), (3600, (0, 3600, 7200))),
+}
 
 
 def _apply_mbc_controller_env(agents_config_path: pathlib.Path) -> None:
@@ -75,24 +89,85 @@ def _variant_agents_config(
     root_path: pathlib.Path,
     provider: str | None,
     series_name: str,
+    product_portfolio: str | None = None,
+    clearing_order: str | None = None,
+    price_regime: str | None = None,
+    constant_prices: dict[str, float] | None = None,
 ) -> pathlib.Path:
     base_path = root_path / "controller" / MBC_AGENTS_CONFIG_FILENAME
-    if provider is None:
+    if provider is None and product_portfolio is None and clearing_order is None and price_regime is None:
         return base_path
 
     with base_path.open(encoding="utf-8") as handle:
         config = json.load(handle)
-    static_heating = next(agent for agent in config["agents"] if agent["name"] == "StaticHeatingSystem")
-    static_heating["config"]["model_config"]["model_parameters"]["forecast_provider"] = provider
+    if provider is not None:
+        static_heating = next(agent for agent in config["agents"] if agent["name"] == "StaticHeatingSystem")
+        static_heating["config"]["model_config"]["model_parameters"]["forecast_provider"] = provider
+    if product_portfolio is not None:
+        _apply_product_portfolio(config, product_portfolio)
+    if clearing_order is not None:
+        config["environment_specific"]["clearing_order"] = clearing_order
+    if price_regime is not None:
+        config["environment_specific"]["price_regime"] = price_regime
+        if price_regime == "constant":
+            config["environment_specific"]["constant_prices"] = constant_prices or DEFAULT_EP0_PRICES
     variant_path = root_path / "results" / series_name / "agents_config.json"
     variant_path.parent.mkdir(parents=True, exist_ok=True)
     variant_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
     return variant_path
 
 
+def _apply_product_portfolio(config: dict[str, object], portfolio_name: str) -> None:
+    selected = PRODUCT_PORTFOLIOS[portfolio_name]
+    environment = config["environment_specific"]
+    original_durations, original_lead_times = environment["products"]
+    original_products = dict(zip(original_durations, original_lead_times, strict=False))
+
+    for duration, leads in selected:
+        if duration not in original_products or any(lead not in original_products[duration] for lead in leads):
+            raise ValueError(f"portfolio {portfolio_name!r} is not a subset of the base product configuration")
+
+    for agent in config["agents"]:
+        if agent["type"] == "market":
+            continue
+        parameters = agent["config"]["model_config"]["model_parameters"]
+        allocation_keys = (
+            ("buy_product_allocation", "sell_product_allocation")
+            if agent["type"] in {"storage", "system_operator"}
+            else ("product_allocation",)
+        )
+        for key in allocation_keys:
+            original_rows = parameters[key]
+            allocation = {
+                duration: dict(zip(original_products[duration], row, strict=False))
+                for duration, row in zip(original_durations, original_rows, strict=False)
+            }
+            parameters[key] = [[allocation[duration][lead] for lead in leads] for duration, leads in selected]
+
+    environment["products"] = [
+        [duration for duration, _ in selected],
+        [list(leads) for _, leads in selected],
+    ]
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--forecast-provider", choices=FORECAST_PROVIDERS)
+    parser.add_argument("--product-portfolio", choices=tuple(PRODUCT_PORTFOLIOS))
+    parser.add_argument("--clearing-order", choices=CLEARING_ORDERS)
+    parser.add_argument("--price-regime", choices=PRICE_REGIMES)
+    parser.add_argument(
+        "--constant-electricity-price",
+        type=float,
+        default=DEFAULT_EP0_PRICES["electricity_eur_per_kwh"],
+    )
+    parser.add_argument("--constant-fuel-price", type=float, default=DEFAULT_EP0_PRICES["fuel_eur_per_kwh"])
+    parser.add_argument("--constant-feed-in-price", type=float, default=DEFAULT_EP0_PRICES["feed_in_eur_per_kwh"])
+    parser.add_argument(
+        "--constant-self-consumption-remuneration",
+        type=float,
+        default=DEFAULT_EP0_PRICES["self_consumption_eur_per_kwh"],
+    )
     parser.add_argument("--scenario-start", default="2025-09-26 00:00")
     parser.add_argument("--scenario-end", default="2025-12-01 00:00")
     parser.add_argument("--duration-days", type=int, default=14)
@@ -105,10 +180,20 @@ def main() -> None:
     args = parse_args()
     if args.duration_days <= 0:
         raise ValueError("duration-days must be positive")
+    constant_prices = {
+        "electricity_eur_per_kwh": args.constant_electricity_price,
+        "fuel_eur_per_kwh": args.constant_fuel_price,
+        "feed_in_eur_per_kwh": args.constant_feed_in_price,
+        "self_consumption_eur_per_kwh": args.constant_self_consumption_remuneration,
+    }
     agents_config_path = _variant_agents_config(
         ROOT_PATH,
         args.forecast_provider,
         args.series_name,
+        args.product_portfolio,
+        args.clearing_order,
+        args.price_regime,
+        constant_prices,
     )
     _apply_mbc_controller_env(agents_config_path)
     _ensure_package_on_sys_path(ROOT_PATH)
@@ -136,6 +221,8 @@ def main() -> None:
             "vsi_storage_lower_init_range": [53.5, 53.5],
         },
     }
+    if args.price_regime == "constant":
+        config_overwrite["environment_specific"]["constant_energy_prices"] = constant_prices
 
     experiment = EtaCtrl(
         root_path=ROOT_PATH,

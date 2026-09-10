@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.converter import ConverterAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components import (
+    converter as converter_module,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.converter import (
+    ConverterAgent,
+)
 from eta_factory_thermal_system_operation.tests.helpers import make_observation
 
 
@@ -64,3 +69,32 @@ def test_converter_trade_returns_sell_orders(experiment_config):
     msgs = agent.trade({"product_type": 3600, "lead_time": 0})
     assert all(m["order_type"] == "sell" for m in msgs)
     assert all(m["reciever_id"] == "HNHT" for m in msgs)
+
+
+def test_converter_uses_explicit_constant_price_regime(experiment_config, monkeypatch):
+    exp = {
+        **experiment_config,
+        "price_regime": "constant",
+        "constant_prices": {
+            "electricity_eur_per_kwh": 0.25,
+            "fuel_eur_per_kwh": 0.08,
+            "feed_in_eur_per_kwh": 0.12,
+            "self_consumption_eur_per_kwh": 0.04,
+        },
+    }
+    captured = {}
+
+    def capture_pricing(parameters):
+        captured.update(parameters["model_inputs"])
+        return []
+
+    monkeypatch.setattr(converter_module, "heat_producer_pricing", capture_pricing)
+    agent = _make_converter(exp)
+    obs = make_observation(time=0, **{"HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy": 0.0})
+    agent.get_state(obs, 0)
+
+    agent.trade({"product_type": 3600, "lead_time": 0})
+
+    assert captured["electricity_price"] == 0.25
+    assert captured["fuel_price"] == 0.08
+    assert captured["chp_renumeration"] == 0.12

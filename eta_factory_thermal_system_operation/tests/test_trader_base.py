@@ -50,7 +50,7 @@ def test_trading_table_log_uses_copy(experiment_config):
 
 def test_scenario_time_key_is_correct(experiment_config):
     agent = _make_trader(experiment_config)
-    obs0 = make_observation(time=0)
+    obs0 = make_observation(time=0, **{"HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy": 0.0})
     agent.get_state(obs0, 0)
     log = agent.trading_table_longtime[-1]
     assert "scenario_time" in log
