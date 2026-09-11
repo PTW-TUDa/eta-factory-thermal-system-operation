@@ -70,12 +70,6 @@ pre-commit = "^4.0.0"
 ipykernel = "^7.1.0"
 pytest = "^9.0.2"
 
-[tool.poetry.group.dreamer]
-optional = true
-
-[tool.poetry.group.dreamer.dependencies]
-ray = {version = "2.56.1", extras = ["rllib"]}
-
 [tool.ruff]
 include = ["pyproject.toml", "eta_factory_thermal_system_operation/**/*.py"]
 line-length = 120
