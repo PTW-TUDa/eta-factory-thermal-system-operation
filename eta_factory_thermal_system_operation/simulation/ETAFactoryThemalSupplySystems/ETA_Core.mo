@@ -1,5 +1,5 @@
 within ETAFactoryThemalSupplySystems;
-model ETA_AllNetworks_Core
+model ETA_Core
   extends ThermalSystemsControlLib.BaseClasses.Icons.Applications_Icon;
   ETAFactoryThemalSupplySystems.ThermalNetworks.HNHT HNHT(
     T_start=T_start_HNHT,
@@ -41,7 +41,8 @@ model ETA_AllNetworks_Core
     T_start_upper_CN=BufferCN_T_start_upper,
     T_start_ActiveStorage_lower_CN=ActiveStorageCN_T_start_lower,
     T_start_ActiveStorage_upper_CN=ActiveStorageCN_T_start_upper,
-    redeclare package Medium = Medium)                                                              annotation (Placement(transformation(extent={{70,0},{90,20}})));
+    redeclare package Medium = Medium,
+    T_start_ActiveStorage_mid_CN=ActiveStorageCN_T_start_mid)                                       annotation (Placement(transformation(extent={{70,0},{90,20}})));
   Modelica.Blocks.Interfaces.RealInput T_ambient "Connector of Real input signal 1" annotation (Placement(transformation(
         extent={{-20,-20},{20,20}},
         rotation=90,
@@ -135,6 +136,10 @@ model ETA_AllNetworks_Core
         origin={-260,-120})));
   parameter Modelica.Units.SI.Temperature T_start_HNLT=313.15  "Start temperature of volumes";
   parameter Modelica.Units.SI.Temperature T_start_CN=288.15  "Start temperature of volumes";
+  inner Modelica.Fluid.System system(
+    allowFlowReversal=true,
+    energyDynamics=Modelica.Fluid.Types.Dynamics.FixedInitial,
+    T_start=T_start)                                   annotation (Placement(transformation(extent={{220,78},{240,98}})));
 equation
   connect(Ambient.ambientState, HNHT.ambientState) annotation (Line(points={{0,-39},{0,-20},{-80,-20},{-80,-1}},                       color={0,0,0}));
   connect(Strategy.ambientState, HNHT.ambientState) annotation (Line(points={{0,81},{0,84},{-110,84},{-110,-20},{-80,-20},{-80,-1}}));
@@ -223,4 +228,4 @@ equation
 <li>Constants: Parameters can not be changed after compiling and therefore not available for parameter identificatio</li>
 </ul>
 </html>"));
-end ETA_AllNetworks_Core;
+end ETA_Core;

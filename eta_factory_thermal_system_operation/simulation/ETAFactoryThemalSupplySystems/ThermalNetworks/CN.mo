@@ -32,7 +32,8 @@ model CN
     redeclare package Medium1 = Medium,
     redeclare package Medium2 = Medium,
   T_start_lower=T_start_ActiveStorage_lower_CN,
-  T_start_upper=T_start_ActiveStorage_upper_CN) annotation (Placement(transformation(extent={{-100,10},{-80,-10}})));
+  T_start_upper=T_start_ActiveStorage_upper_CN,
+    T_start_mid=T_start_ActiveStorage_mid_CN)   annotation (Placement(transformation(extent={{-100,10},{-80,-10}})));
   Modelica.Fluid.Interfaces.FluidPort_a port_a_HNLT_CN_producer_feed(redeclare package Medium = Medium) annotation (Placement(transformation(extent={{-110,-70},{-90,-50}})));
   Modelica.Fluid.Interfaces.FluidPort_b port_b_HNLT_HNLT_CN_producer_return(redeclare package Medium = Medium) annotation (Placement(transformation(extent={{-110,50},{-90,70}})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe4(
@@ -158,6 +159,7 @@ model CN
         extent={{-10,10},{10,-10}},
         rotation=90,
         origin={-26,90})));
+  parameter Modelica.Media.Interfaces.Types.Temperature T_start_ActiveStorage_mid_CN "Start value of mid temperature";
 equation
    //states
   localState1.fUpperTemperature =BufferStorage.localStorageState.fUpperTemperature;

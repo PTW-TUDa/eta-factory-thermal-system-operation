@@ -10,6 +10,7 @@ model HVFAStorageSystem
     V=25,
     n_Seg=6,
     T_start_lower=T_start_lower,
+    T_start_mid=T_start_mid,
     T_start_upper=T_start_upper) annotation (Placement(transformation(extent={{220,8},{200,28}})));
   ThermalSystemsControlLib.Components.Valves.ThreeWayValve SVx05(redeclare package Medium = Medium1, redeclare ETAFactoryThemalSupplySystems.Records.SV deviceData) annotation (Placement(transformation(extent={{80,-80},{100,-60}})));
   ThermalSystemsControlLib.Components.Pumps.Pump PUx05(redeclare package Medium = Medium1, pumpType=11) annotation (Placement(transformation(extent={{80,-20},{100,0}})));
@@ -60,6 +61,7 @@ model HVFAStorageSystem
                                                              annotation (Placement(transformation(extent={{-6,-7},{6,7}},
         rotation=90,
         origin={146,-33})));
+  parameter Modelica.Media.Interfaces.Types.Temperature T_start_mid "Start value of mid temperature";
 equation
   connect(SVx06.port_b,WMZx05. port_b) annotation (Line(points={{100,70},{100,60}},          color={0,127,255}));
   connect(HeatExchanger4.port_a1, PUx05.port_b) annotation (Line(points={{100,8},{100,0}}, color={0,127,255}));

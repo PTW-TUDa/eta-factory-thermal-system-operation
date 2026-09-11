@@ -1,7 +1,7 @@
 within ETAFactoryThemalSupplySystems.Test;
 model ETA_AllNetworks_Test
   extends ThermalSystemsControlLib.BaseClasses.Icons.Test_Icon;
-  ETA_AllNetworks_Core eTA_AllNetworks_Core(redeclare package Medium = ThermalSystemsControlLib.BaseClasses.Media.Water) annotation (Placement(transformation(extent={{-26,60},{40,80}})));
+  ETA_Core eTA_AllNetworks_Core(redeclare package Medium = ThermalSystemsControlLib.BaseClasses.Media.Water) annotation (Placement(transformation(extent={{-26,60},{40,80}})));
   Modelica.Blocks.Sources.Sine ambient_temperature(
     amplitude=15,
     f=1/(24*60*60),
