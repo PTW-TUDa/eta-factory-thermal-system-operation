@@ -1,7 +1,7 @@
 name;is_agent_action;is_agent_observation;ext_id;is_ext_input;is_ext_output;from_scenario;scenario_id;scenario_scale_mult;ext_scale_mult;low_value;high_value;abort_condition_min;abort_condition_max;duration
 HNHT_CHP1System_control_bAlgorithmModeActivated;;;HNHT.CHP1System.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CHP1System_control_bSetStatusOnAlgorithm;;;HNHT.CHP1System.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
-HNHT_CHP1System_setPointState_fOperatingPoint;;;HNHT.CHP1System.setPointState.fOperatingPoint;;True;;;;;;;;;
+HNHT_CHP1System_setPointState_fOperatingPoint;;True;HNHT.CHP1System.setPointState.fOperatingPoint;;True;;;;;;;;;
 HNHT_CHP1System_CHP_control_bAlgorithmModeActivated;;;HNHT.CHP1System.CHP.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CHP1System_CHP_control_bSetStatusOnAlgorithm;;;HNHT.CHP1System.CHP.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
 HNHT_CHP1System_CHP_localSetParameters_nControlModeAlgorithm;;;HNHT.CHP1System.CHP.localSetParameters.nControlModeAlgorithm;True;;;;;;;;;;
@@ -18,7 +18,7 @@ HNHT_CHP1System_P_el;;True;HNHT.CHP1System.P_el;;True;;;;;;;;;
 HNHT_CHP1System_P_gas;;;HNHT.CHP1System.P_gas;;True;;;;;;;;;
 HNHT_CHP2System_control_bAlgorithmModeActivated;;;HNHT.CHP2System.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CHP2System_control_bSetStatusOnAlgorithm;;;HNHT.CHP2System.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
-HNHT_CHP2System_setPointState_fOperatingPoint;;;HNHT.CHP2System.setPointState.fOperatingPoint;;True;;;;;;;;;
+HNHT_CHP2System_setPointState_fOperatingPoint;;True;HNHT.CHP2System.setPointState.fOperatingPoint;;True;;;;;;;;;
 HNHT_CHP2System_CHP_control_bAlgorithmModeActivated;;;HNHT.CHP2System.CHP.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CHP2System_CHP_control_bSetStatusOnAlgorithm;;;HNHT.CHP2System.CHP.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
 HNHT_CHP2System_CHP_localSetParameters_nControlModeAlgorithm;;;HNHT.CHP2System.CHP.localSetParameters.nControlModeAlgorithm;True;;;;;;;;;;
@@ -56,6 +56,9 @@ HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature;;True;HNHT.VSIStor
 HNHT_VSIStorageSystem_WMZ305_sensorState_fVolumeFlowRate;;;HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate;;True;;;;;;;;;
 HNHT_VSIStorageSystem_PU305_P_el;;;HNHT.VSIStorageSystem.PU305.pump_Physical.InterpolationTable_Power.y;;True;;;;1e-3;;;;;
 HNHT_VSIStorageSystem_PU306_P_el;;;HNHT.VSIStorageSystem.PU306.pump_Physical.InterpolationTable_Power.y;;True;;;;1e-3;;;;;
+HNHT_VSIStorageSystem_SV307_control_bAlgorithmModeActivated;;;HNHT.VSIStorageSystem.SV307.control.bAlgorithmModeActivated;;;;;;;;;;;
+HNHT_VSIStorageSystem_SV307_control_bSetStatusOnAlgorithm;;;HNHT.VSIStorageSystem.SV307.control.bSetStatusOnAlgorithm;;;;;;;;;;;
+HNHT_VSIStorageSystem_SV307_setSetPoint_fSetPointAlgorithm;;;HNHT.VSIStorageSystem.SV307.setSetPoint.fSetPointAlgorithm;;;;;;;;;;;
 HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate;;;HNHT.HeatExchanger1System.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;;;
 HNHT_HeatExchanger1System_WMZxxx_sensorState_fVolumeFlowRate;;;HNHT.HeatExchanger1System.WMZxxx.sensorState.fVolumeFlowRate;;True;;;;;;;;;
 HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate;;;HNHT.StaticHeatingSystem.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;;;
@@ -90,7 +93,7 @@ T_HNHT_obs;;True;HNHT.localState.fUpperTemperature;;True;;;;;;;;;
 T_VSI_obs;;True;HNHT.VSIStorageSystem.VSIStorage.localState.fUpperTemperature;;True;;;;;;;;;
 control_chp1;True;;;;;;;;;0;1;;;
 control_chp2;True;;;;;;;;;0;1;;;
-control_cb;True;;;;;;;;;0;10;;;
+is_on_cb;True;;;;;;;;;0;1;;;
 q_th_VSI;True;;;;;;;;;-100;100;;;
 q_th_cb;True;;;;;;;;;0;100;;;
 t_env;;True;;;;True;t_amb;;;;;;;100

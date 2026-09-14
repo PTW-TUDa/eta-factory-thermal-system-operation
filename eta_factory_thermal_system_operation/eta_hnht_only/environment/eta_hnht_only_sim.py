@@ -7,13 +7,16 @@ from collections import deque
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
 from eta_ctrl.config import ConfigRun
 from eta_ctrl.envs import SimEnv, StateConfig
-from eta_ctrl.util.type_annotations import StepResult, TimeStep
+from eta_ctrl.util.type_annotations import TimeStep
+
+if TYPE_CHECKING:
+    from eta_ctrl.util.type_annotations import StepResult
 
 from eta_factory_thermal_system_operation.common import metrics
 from eta_factory_thermal_system_operation.drl_utils.trajectory_recorder import TrajectoryRecorder
@@ -24,7 +27,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
     AutomaticActionMap,
     BaseActionMap,
     DRLAgentMultiDiscreteActionMap,
-    MPCActionMapSim,
+    MPCActionMap,
     RuleBasedActionMap,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.evaluation import EpisodeEvaluator
@@ -126,7 +129,7 @@ class HeatingNetworkHighTemperature(SimEnv):
             "AutomaticActionMap": AutomaticActionMap,
             "RuleBasedActionMap": RuleBasedActionMap,
             "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
-            "MPCActionMapSim": MPCActionMapSim,
+            "MPCActionMap": MPCActionMap,
         }
 
         if action_space_map in available_action_maps:

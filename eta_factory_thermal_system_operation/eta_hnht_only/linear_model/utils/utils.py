@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 
-def generate_variable_time_array(start_time, prediction_duration, time_delta_hours, time_delta_minutesteps):
+def generate_variable_time_array(start_time, prediction_duration, sampling_time, number_timesteps_per_timedelta):
     """
     Create a time_array which lasts from start_time to end_time. In the beginning it has a high resolution
     decreasing towards the end time. The time_steps are defined in time_delta_minutesteps and
@@ -19,20 +19,33 @@ def generate_variable_time_array(start_time, prediction_duration, time_delta_hou
     Output:
     Series with seconds relative to the starting point, starting with 0
     """
+
+    sampling_time_minutes = sampling_time / 60
+    # number of total timesteps is currently 76
+    mult_factor = [1, max(1, round(15 / sampling_time_minutes)), 0]
+    mult_factor[2] = max(
+        3,
+        round(
+            (
+                prediction_duration / 60
+                - sampling_time_minutes * mult_factor[0] * number_timesteps_per_timedelta[0]
+                - sampling_time_minutes * mult_factor[1] * number_timesteps_per_timedelta[1]
+            )
+            / (sampling_time_minutes * number_timesteps_per_timedelta[2])
+        ),
+    )
+    time_delta_minutesteps = [
+        sampling_time_minutes * mult_factor[0],
+        sampling_time_minutes * mult_factor[1],
+        sampling_time_minutes * mult_factor[2],
+    ]
+    time_array = [start_time]
     current_time = start_time
-    time_array = []
 
-    while current_time < start_time + timedelta(seconds=prediction_duration):
-        time_array.append(current_time)
-
-        if current_time < start_time + timedelta(hours=time_delta_hours[0]):
-            step = timedelta(minutes=time_delta_minutesteps[0])
-        elif current_time < start_time + timedelta(hours=time_delta_hours[1]):
-            step = timedelta(minutes=time_delta_minutesteps[1])
-        else:
-            step = timedelta(minutes=time_delta_minutesteps[2])
-
-        current_time += step
+    for step_minutes, n_steps in zip(time_delta_minutesteps, number_timesteps_per_timedelta, strict=True):
+        for _ in range(n_steps):
+            current_time += timedelta(minutes=step_minutes)
+            time_array.append(current_time)
 
     return pd.DatetimeIndex(time_array)
 

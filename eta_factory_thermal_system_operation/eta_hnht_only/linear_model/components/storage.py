@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from linear_model.components.base_component import BaseComponent
 from pyomo.environ import Constraint
+
+from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.components.base_component import BaseComponent
 
 if TYPE_CHECKING:
     pass
@@ -30,6 +31,8 @@ class Storage1R1C(BaseComponent):
             "loading_possible": None,
         }
         self.unique_name = unique_name
+        self.BigM_temp = 1e2
+        self.BigM_q = 2e2
 
     def get_constraints(self, model):
         """
@@ -60,14 +63,14 @@ class Storage1R1C(BaseComponent):
             temp = getattr(m, self.vars["T"].name)
             b_zl = getattr(m, self.vars["loading_possible"].name)
 
-            return temp_hnht[t] - temp[t] <= 1e3 * b_zl[t]
+            return temp_hnht[t] - temp[t] <= self.BigM_temp * b_zl[t]
 
         def storage_loading_possible_upper(m, t):
             temp_hnht = getattr(m, self.vars["T_HNHT"].name)
             temp = getattr(m, self.vars["T"].name)
             b_zl = getattr(m, self.vars["loading_possible"].name)
 
-            return temp_hnht[t] - temp[t] >= -1e3 * (1 - b_zl[t])
+            return temp_hnht[t] - temp[t] >= -self.BigM_temp * (1 - b_zl[t])
 
         def storage_q_th_rule_lower1(m, t):
             temp = getattr(m, self.vars["T"].name)
@@ -75,15 +78,15 @@ class Storage1R1C(BaseComponent):
             q_th = getattr(m, self.vars["Q_th"].name)
             temp_hnht = getattr(m, self.vars["T_HNHT"].name)
 
-            return q_th[t] >= (temp[t] - temp_hnht[t]) * self.params["dot(m)_const"] * self.params["c_p"] - 1e3 * (
-                1 - b_zl[t]
-            )
+            return q_th[t] >= (temp[t] - temp_hnht[t]) * self.params["dot(m)_const"] * self.params[
+                "c_p"
+            ] - self.BigM_q * (1 - b_zl[t])
 
         def storage_q_th_rule_lower2(m, t):
             b_zl = getattr(m, self.vars["loading_possible"].name)
             q_th = getattr(m, self.vars["Q_th"].name)
 
-            return q_th[t] >= -1e3 * b_zl[t]
+            return q_th[t] >= -self.BigM_q * b_zl[t]
 
         def storage_q_th_rule_upper1(m, t):
             temp = getattr(m, self.vars["T"].name)
@@ -92,14 +95,15 @@ class Storage1R1C(BaseComponent):
             temp_hnht = getattr(m, self.vars["T_HNHT"].name)
 
             return (
-                q_th[t] <= (temp[t] - temp_hnht[t]) * self.params["dot(m)_const"] * self.params["c_p"] + 1e3 * b_zl[t]
+                q_th[t]
+                <= (temp[t] - temp_hnht[t]) * self.params["dot(m)_const"] * self.params["c_p"] + self.BigM_q * b_zl[t]
             )
 
         def storage_q_th_rule_upper2(m, t):
             q_th = getattr(m, self.vars["Q_th"].name)
             b_zl = getattr(m, self.vars["loading_possible"].name)
 
-            return q_th[t] <= 1e3 * (1 - b_zl[t])
+            return q_th[t] <= self.BigM_q * (1 - b_zl[t])
 
         setattr(
             model,

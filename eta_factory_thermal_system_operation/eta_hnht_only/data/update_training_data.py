@@ -240,15 +240,6 @@ def add_gas_price(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def add_mpc_columns(df: pd.DataFrame) -> pd.DataFrame:
-    df["price_el"] = df["electricity_price_euro_per_kWh"] / 3600
-    df["price_gas"] = df["gas_price_euro_per_kWh"] / 3600
-    df["consumption"] = -(
-        df["central_machine_heating_thermal_load"] + df["static_heating_thermal_load"] + df["hex1_thermal_load"]
-    )
-    return df
-
-
 def load_power_prices(base_dir: Path) -> pd.DataFrame:
     paths = [
         base_dir / "eta_factory_thermal_system_operation/eta_hnht_only/data/el_price_and_emissions_2024.csv",
@@ -398,7 +389,6 @@ def main() -> None:
     price_df = load_power_prices(base_dir)
     df = add_electricity_price_and_co2(df, price_df)
     df = add_gas_price(df)
-    df = add_mpc_columns(df)
 
     constant_periods = find_constant_periods(
         df,
