@@ -8,6 +8,14 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
     ForecastStatus,
     ForecastUnavailableError,
 )
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting.data_sources import (
+    ForecastDataSource,
+    HistoricalObservationRequest,
+    KnownFutureExogenousRequest,
+    OracleForecastDataSource,
+    OracleTargetRequest,
+    SimulationScenarioDataSource,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting.providers import (
     LEGACY_SCENARIO_WINDOW_PROVIDER,
     ORACLE_MEAN_PROVIDER,
@@ -35,13 +43,19 @@ __all__ = [
     "DemandForecastRequest",
     "DemandSignConvention",
     "FallbackForecastProvider",
+    "ForecastDataSource",
     "ForecastStatus",
     "ForecastUnavailableError",
+    "HistoricalObservationRequest",
+    "KnownFutureExogenousRequest",
     "LegacyScenarioWindowForecastProvider",
+    "OracleForecastDataSource",
     "OracleMeanForecastProvider",
+    "OracleTargetRequest",
     "PersistenceForecastProvider",
     "RidgeForecastProvider",
     "RidgeModelArtifact",
+    "SimulationScenarioDataSource",
     "build_demand_forecast_provider",
     "load_ridge_model_artifact",
 ]

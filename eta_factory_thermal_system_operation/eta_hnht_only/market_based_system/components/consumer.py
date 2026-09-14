@@ -6,7 +6,6 @@ from typing import Any
 
 import numpy as np
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.dynamic_object import DynamicObject
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.trader import TraderAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting import (
     LEGACY_SCENARIO_WINDOW_PROVIDER,
@@ -15,6 +14,9 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
     DemandForecastRequest,
     DemandSignConvention,
     ForecastUnavailableError,
+    OracleForecastDataSource,
+    OracleTargetRequest,
+    SimulationScenarioDataSource,
     build_demand_forecast_provider,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.pricing_models import demand_pricing
@@ -79,8 +81,7 @@ class ConsumerAgent(TraderAgent):
         super().setup_agent()
         self.min_demand = 0.0
         self.has_demand = False
-        self.demands: DynamicObject | None = None
-        self.ambient_forecast_source: DynamicObject | None = None
+        self.forecast_data_source: OracleForecastDataSource | None = None
         self.demand_forecast_provider: DemandForecastProvider | None = None
         self.latest_forecasts: dict[tuple[int, int], dict[str, Any]] = {}
         model_parameters = self.agent_config["model_config"]["model_parameters"]
@@ -112,23 +113,21 @@ class ConsumerAgent(TraderAgent):
                         )
                     path = Path(base) / demand_file
                 demand_path = str(path)
-                self.demands = DynamicObject(
-                    filename=demand_path,
+                historical_signal_ids = {self.demand_signal}
+                if self.demand_forecast_provider_id.strip().lower() == RIDGE_REGRESSION_PROVIDER:
+                    historical_signal_ids.add(str(model_parameters.get("forecast_ambient_signal", "t_amb")))
+                self.forecast_data_source = SimulationScenarioDataSource.from_scenario_file(
+                    demand_path,
                     sheet_name=self.name,
-                    signal_name=self.demand_signal,
+                    historical_signal_ids=historical_signal_ids,
+                    oracle_signal_ids={self.demand_signal},
                 )
                 self.has_demand = True
-            except BaseException:
+            except (KeyError, OSError, ValueError):
                 self.has_demand = False
-            if self.demands is not None:
+            if self.forecast_data_source is not None:
                 model_artifact_path = None
                 if self.demand_forecast_provider_id.strip().lower() == RIDGE_REGRESSION_PROVIDER:
-                    ambient_signal = str(model_parameters.get("forecast_ambient_signal", "t_amb"))
-                    self.ambient_forecast_source = DynamicObject(
-                        filename=demand_path,
-                        sheet_name=self.name,
-                        signal_name=ambient_signal,
-                    )
                     configured_artifact = model_parameters.get("forecast_model_artifact")
                     if not configured_artifact:
                         raise ValueError("ridge_regression requires forecast_model_artifact")
@@ -137,13 +136,12 @@ class ConsumerAgent(TraderAgent):
                         model_artifact_path = Path(__file__).resolve().parents[2] / model_artifact_path
                 self.demand_forecast_provider = build_demand_forecast_provider(
                     self.demand_forecast_provider_id,
-                    demand_source=self.demands,
+                    data_source=self.forecast_data_source,
                     short_product_s=self.shorttime_product,
                     short_product_aggregator=self._aggregate_short_product_demand,
                     source_cadence_s=self.forecast_source_cadence_s,
                     sign_convention=self.forecast_sign_convention,
                     demand_signal=self.demand_signal,
-                    ambient_source=self.ambient_forecast_source,
                     model_artifact_path=model_artifact_path,
                 )
 
@@ -188,12 +186,19 @@ class ConsumerAgent(TraderAgent):
         key = (product["product_type"], product["lead_time"])
         diagnostics = dict(self.latest_forecasts.get(key, {}))
         diagnostics["actual_target_kw"] = ""
-        if self.demands is None or not diagnostics:
+        if self.forecast_data_source is None or not diagnostics:
             return diagnostics
-        values = self.demands.get_values(
-            start_time=float(diagnostics["forecast_target_start_s"]),
-            end_time=float(diagnostics["forecast_target_end_s"]),
-        )
+        try:
+            values = self.forecast_data_source.oracle_target_values(
+                OracleTargetRequest(
+                    signal_id=self.demand_signal,
+                    start_time_s=float(diagnostics["forecast_target_start_s"]),
+                    end_time_s=float(diagnostics["forecast_target_end_s"]),
+                    as_of_time_s=float(diagnostics["forecast_issued_at_s"]),
+                )
+            )
+        except ForecastUnavailableError:
+            return diagnostics
         expected = product["product_type"] // self.forecast_source_cadence_s
         if "value" in values and len(values) == expected:
             actual = values["value"].to_numpy(dtype=float)
@@ -266,6 +271,7 @@ class ConsumerAgent(TraderAgent):
                     "forecast_model_version": forecast.model_version,
                     "forecast_status": forecast.status.value,
                     "forecast_fallback_from": forecast.fallback_from or "",
+                    "forecast_issued_at_s": forecast.issued_at_s,
                     "forecast_information_cutoff_s": forecast.information_cutoff_s,
                     "forecast_target_start_s": forecast.target_start_s,
                     "forecast_target_end_s": forecast.target_end_s,
@@ -278,6 +284,7 @@ class ConsumerAgent(TraderAgent):
                     "forecast_model_version": self.demand_forecast_provider.model_version,
                     "forecast_status": "unavailable_meter_fallback",
                     "forecast_fallback_from": "",
+                    "forecast_issued_at_s": request.issued_at_s,
                     "forecast_information_cutoff_s": "",
                     "forecast_target_start_s": request.target_start_s,
                     "forecast_target_end_s": request.target_end_s,

@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from math import cos, isfinite, pi, sin
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 
@@ -16,6 +15,10 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
     ForecastContractError,
     ForecastStatus,
     ForecastUnavailableError,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting.data_sources import (
+    ForecastDataSource,
+    HistoricalObservationRequest,
 )
 
 RIDGE_REGRESSION_PROVIDER = "ridge_regression"
@@ -121,8 +124,7 @@ class RidgeForecastProvider:
 
     def __init__(
         self,
-        demand_source: Any,
-        ambient_source: Any,
+        data_source: ForecastDataSource,
         artifact: RidgeModelArtifact,
         *,
         demand_signal: str,
@@ -132,15 +134,28 @@ class RidgeForecastProvider:
             raise ForecastContractError(f"artifact target {artifact.target_signal!r} does not match {demand_signal!r}")
         if artifact.sign_convention is not DemandSignConvention(sign_convention):
             raise ForecastContractError("artifact and consumer sign conventions differ")
-        self._demand_source = demand_source
-        self._ambient_source = ambient_source
+        self._data_source = data_source
         self._artifact = artifact
         self._sign_convention = artifact.sign_convention
         self.model_version = artifact.model_id
         self._training_cutoff_s = (artifact.training_cutoff_utc - artifact.scenario_origin_utc).total_seconds()
 
-    def _values(self, source: Any, start_s: float, end_s: float, expected: int) -> np.ndarray:
-        frame = source.get_values(start_time=start_s, end_time=end_s)
+    def _values(
+        self,
+        signal_id: str,
+        start_s: float,
+        end_s: float,
+        as_of_time_s: float,
+        expected: int,
+    ) -> np.ndarray:
+        frame = self._data_source.historical_observations(
+            HistoricalObservationRequest(
+                signal_id=signal_id,
+                start_time_s=start_s,
+                end_time_s=end_s,
+                as_of_time_s=as_of_time_s,
+            )
+        )
         if frame.empty or "value" not in frame:
             raise ForecastUnavailableError(f"missing causal feature window [{start_s}, {end_s})")
         values = frame["value"].to_numpy(dtype=np.float64)
@@ -150,15 +165,15 @@ class RidgeForecastProvider:
             )
         return values
 
-    def _latest(self, source: Any, timestamp_s: float) -> float:
+    def _latest(self, signal_id: str, timestamp_s: float, as_of_time_s: float) -> float:
         cadence = self._artifact.source_cadence_s
-        values = self._values(source, timestamp_s, timestamp_s + cadence, 1)
+        values = self._values(signal_id, timestamp_s, timestamp_s + cadence, as_of_time_s, 1)
         return float(values[0])
 
-    def _mean(self, source: Any, start_s: float, end_s: float) -> float:
+    def _mean(self, signal_id: str, start_s: float, end_s: float, as_of_time_s: float) -> float:
         cadence = self._artifact.source_cadence_s
         expected = int((end_s - start_s) / cadence)
-        return float(np.mean(self._values(source, start_s, end_s, expected)))
+        return float(np.mean(self._values(signal_id, start_s, end_s, as_of_time_s, expected)))
 
     @staticmethod
     def _calendar_values(timestamp_utc: datetime, feature: str) -> tuple[float, float]:
@@ -174,11 +189,14 @@ class RidgeForecastProvider:
     def _feature_row(self, request: DemandForecastRequest) -> tuple[np.ndarray, float]:
         cadence = self._artifact.source_cadence_s
         observation_time_s = request.issued_at_s - cadence
-        values: dict[str, float] = {"load_latest": self._latest(self._demand_source, observation_time_s)}
+        values: dict[str, float] = {
+            "load_latest": self._latest(request.signal_id, observation_time_s, request.issued_at_s)
+        }
         for window_s in self._artifact.load_trailing_mean_windows_s:
             values[f"load_mean_{window_s}s"] = self._mean(
-                self._demand_source,
+                request.signal_id,
                 request.issued_at_s - window_s,
+                request.issued_at_s,
                 request.issued_at_s,
             )
         for lag_s in self._artifact.load_target_relative_lags_s:
@@ -186,15 +204,21 @@ class RidgeForecastProvider:
             if lag_time_s > observation_time_s:
                 raise ForecastContractError(f"target-relative lag {lag_s}s is not causal")
             values[f"load_target_lag_{lag_s}s"] = self._latest(
-                self._demand_source,
+                request.signal_id,
                 lag_time_s,
+                request.issued_at_s,
             )
 
-        values["ambient_latest"] = self._latest(self._ambient_source, observation_time_s)
+        values["ambient_latest"] = self._latest(
+            self._artifact.ambient_signal,
+            observation_time_s,
+            request.issued_at_s,
+        )
         for window_s in self._artifact.ambient_trailing_mean_windows_s:
             values[f"ambient_mean_{window_s}s"] = self._mean(
-                self._ambient_source,
+                self._artifact.ambient_signal,
                 request.issued_at_s - window_s,
+                request.issued_at_s,
                 request.issued_at_s,
             )
         target_start_utc = self._artifact.scenario_origin_utc + timedelta(seconds=request.target_start_s)

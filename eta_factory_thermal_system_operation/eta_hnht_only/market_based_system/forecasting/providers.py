@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 
@@ -14,6 +13,12 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
     DemandSignConvention,
     ForecastStatus,
     ForecastUnavailableError,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting.data_sources import (
+    ForecastDataSource,
+    HistoricalObservationRequest,
+    OracleForecastDataSource,
+    OracleTargetRequest,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting.ridge import (
     RIDGE_REGRESSION_PROVIDER,
@@ -34,21 +39,25 @@ class LegacyScenarioWindowForecastProvider:
 
     def __init__(
         self,
-        demand_source: Any,
+        data_source: OracleForecastDataSource,
         *,
         short_product_s: int,
         short_product_aggregator: Callable[[np.ndarray], float],
         sign_convention: DemandSignConvention = DemandSignConvention.POSITIVE_FOR_CONSUMPTION,
     ) -> None:
-        self._demand_source = demand_source
+        self._data_source = data_source
         self._short_product_s = short_product_s
         self._short_product_aggregator = short_product_aggregator
         self._sign_convention = DemandSignConvention(sign_convention)
 
     def predict(self, request: DemandForecastRequest) -> DemandForecast:
-        demand_values = self._demand_source.get_values(
-            start_time=request.target_start_s,
-            end_time=request.target_end_s,
+        demand_values = self._data_source.oracle_target_values(
+            OracleTargetRequest(
+                signal_id=request.signal_id,
+                start_time_s=request.target_start_s,
+                end_time_s=request.target_end_s,
+                as_of_time_s=request.issued_at_s,
+            )
         )
         if demand_values.empty or "value" not in demand_values:
             raise ForecastUnavailableError(
@@ -81,23 +90,27 @@ class PersistenceForecastProvider:
 
     def __init__(
         self,
-        demand_source: Any,
+        data_source: ForecastDataSource,
         *,
         source_cadence_s: int,
         sign_convention: DemandSignConvention = DemandSignConvention.POSITIVE_FOR_CONSUMPTION,
     ) -> None:
         if isinstance(source_cadence_s, bool) or not isinstance(source_cadence_s, int) or source_cadence_s <= 0:
             raise ValueError("source_cadence_s must be a positive integer")
-        self._demand_source = demand_source
+        self._data_source = data_source
         self._source_cadence_s = source_cadence_s
         self._sign_convention = DemandSignConvention(sign_convention)
         self.model_version = f"last-completed-{source_cadence_s}s-v1"
 
     def predict(self, request: DemandForecastRequest) -> DemandForecast:
         history_start_s = request.issued_at_s - self._source_cadence_s
-        demand_values = self._demand_source.get_values(
-            start_time=history_start_s,
-            end_time=request.issued_at_s,
+        demand_values = self._data_source.historical_observations(
+            HistoricalObservationRequest(
+                signal_id=request.signal_id,
+                start_time_s=history_start_s,
+                end_time_s=request.issued_at_s,
+                as_of_time_s=request.issued_at_s,
+            )
         )
         if demand_values.empty or "value" not in demand_values:
             raise ForecastUnavailableError(
@@ -135,17 +148,21 @@ class OracleMeanForecastProvider:
 
     def __init__(
         self,
-        demand_source: Any,
+        data_source: OracleForecastDataSource,
         *,
         sign_convention: DemandSignConvention,
     ) -> None:
-        self._demand_source = demand_source
+        self._data_source = data_source
         self._sign_convention = DemandSignConvention(sign_convention)
 
     def predict(self, request: DemandForecastRequest) -> DemandForecast:
-        demand_values = self._demand_source.get_values(
-            start_time=request.target_start_s,
-            end_time=request.target_end_s,
+        demand_values = self._data_source.oracle_target_values(
+            OracleTargetRequest(
+                signal_id=request.signal_id,
+                start_time_s=request.target_start_s,
+                end_time_s=request.target_end_s,
+                as_of_time_s=request.issued_at_s,
+            )
         )
         if demand_values.empty or "value" not in demand_values:
             raise ForecastUnavailableError(
@@ -192,49 +209,51 @@ class FallbackForecastProvider:
 def build_demand_forecast_provider(
     provider_id: str,
     *,
-    demand_source: Any,
+    data_source: ForecastDataSource,
     short_product_s: int,
     short_product_aggregator: Callable[[np.ndarray], float],
     source_cadence_s: int = 60,
     sign_convention: DemandSignConvention = DemandSignConvention.POSITIVE_FOR_CONSUMPTION,
     demand_signal: str | None = None,
-    ambient_source: Any | None = None,
     model_artifact_path: str | Path | None = None,
 ) -> DemandForecastProvider:
     """Build a configured provider while rejecting unknown information modes."""
 
     normalized = provider_id.strip().lower()
     if normalized == LEGACY_SCENARIO_WINDOW_PROVIDER:
+        if not isinstance(data_source, OracleForecastDataSource):
+            raise ValueError("legacy_scenario_window requires an oracle-capable data source")
         return LegacyScenarioWindowForecastProvider(
-            demand_source,
+            data_source,
             short_product_s=short_product_s,
             short_product_aggregator=short_product_aggregator,
             sign_convention=sign_convention,
         )
     if normalized == PERSISTENCE_PROVIDER:
         return PersistenceForecastProvider(
-            demand_source,
+            data_source,
             source_cadence_s=source_cadence_s,
             sign_convention=sign_convention,
         )
     if normalized == ORACLE_MEAN_PROVIDER:
+        if not isinstance(data_source, OracleForecastDataSource):
+            raise ValueError("oracle_mean requires an oracle-capable data source")
         return OracleMeanForecastProvider(
-            demand_source,
+            data_source,
             sign_convention=sign_convention,
         )
     if normalized == RIDGE_REGRESSION_PROVIDER:
-        if demand_signal is None or ambient_source is None or model_artifact_path is None:
-            raise ValueError("ridge_regression requires demand_signal, ambient_source, and model_artifact_path")
+        if demand_signal is None or model_artifact_path is None:
+            raise ValueError("ridge_regression requires demand_signal and model_artifact_path")
         artifact = load_ridge_model_artifact(model_artifact_path)
         primary = RidgeForecastProvider(
-            demand_source,
-            ambient_source,
+            data_source,
             artifact,
             demand_signal=demand_signal,
             sign_convention=sign_convention,
         )
         fallback = PersistenceForecastProvider(
-            demand_source,
+            data_source,
             source_cadence_s=source_cadence_s,
             sign_convention=sign_convention,
         )

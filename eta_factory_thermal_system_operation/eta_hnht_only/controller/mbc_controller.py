@@ -344,13 +344,9 @@ class MBCController(RuleBased):
 
     def _find_forecast_source_origin(self):
         for trader in self.traders.values():
-            demand_source = getattr(trader, "demands", None)
-            if demand_source is None or "datetime" not in demand_source.df:
-                continue
-            datetimes = demand_source.df["datetime"]
-            if not datetimes.empty:
-                origin = datetimes.iloc[0]
-                return origin.to_pydatetime() if hasattr(origin, "to_pydatetime") else origin
+            data_source = getattr(trader, "forecast_data_source", None)
+            if data_source is not None and data_source.time_origin is not None:
+                return data_source.time_origin
         return None
 
     def _source_aligned_scenario_time(self, elapsed_time_s: float) -> float:
