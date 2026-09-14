@@ -9,7 +9,7 @@ The energy- and cost-efficient operation of industrial energy systems is challen
 The Python package is located in `eta_factory_thermal_system_operation/`. The most relevant parts are:
 
 - `eta_hnht_only/`: the HNHT use case. It contains controller implementations, environment definitions, scenario data utilities, evaluation code, and result folders.
-- `eta_hnht_only/experiments/`: self-contained experiment families for automatic control, rule-based debugging, the multi-agent market-based controller (MBC), MPC, RL, and FMU parameter identification, together with their experiment-specific configs and state-variable CSVs. RL algorithms are grouped below `experiments/rl/`, starting with PPO.
+- `eta_hnht_only/experiments/`: self-contained experiment families for automatic control, rule-based debugging, the multi-agent market-based controller (MBC), MPC, RL, and FMU parameter identification, together with their experiment-specific configs and state-variable CSVs.
 - `eta_hnht_only/evaluation/`: shared episode evaluation and plotting scripts.
 - `eta_hnht_only/environment/`: simulation and live environments, the FMU, FMU parameter files, and live OPC UA mappings.
 - `eta_hnht_only/controller/`: controller-side code and configuration for rule-based, MPC, DRL, and market-based control experiments.
@@ -25,7 +25,7 @@ The Python package is located in `eta_factory_thermal_system_operation/`. The mo
 
 If you want to perform experiments or development work, install Poetry first. See the [ETA Ctrl docs](https://eta-ctrl.readthedocs.io/en/latest/guide/development.html) for more information.
 
-### Install Required Packages
+### Install required packages
 
 To install the project with CPU-only PyTorch and its development dependencies,
 navigate to the project folder and execute:
@@ -51,7 +51,10 @@ detects the GPU with:
 poetry run python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
 ```
 
-Followed by
+### Install Git hooks
+
+For development, install the pre-commit hooks after either of the dependency
+installation commands above:
 
 ```bash
 poetry run pre-commit install
@@ -61,10 +64,9 @@ Pre-commit runs the configured checks before commits, fixes some code style issu
 
 ### Gurobi
 
-If you want to develop the MPC-module you additionally need to install gurobi on your device and add it to poetry via
-   ```bash
-   poetry add gurobipy
-   ```
+The `gurobipy` Python package is included in the project dependencies and is
+installed by `poetry sync`. Running the MPC experiments additionally requires a
+working Gurobi installation and license.
 
 ### Recommended Extensions
 
