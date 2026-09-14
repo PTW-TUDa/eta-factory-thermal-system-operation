@@ -1,10 +1,10 @@
 import pandas as pd
 import pytest
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components import (
-    consumer as consumer_module,
-)
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import ConsumerAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting import (
+    data_sources as data_sources_module,
+)
 from eta_factory_thermal_system_operation.tests.helpers import make_observation
 
 
@@ -96,7 +96,7 @@ def test_consumer_converts_negative_consumption_forecast_to_buy_demand(experimen
             windows.append((start_time, end_time))
             return pd.DataFrame({"value": [-12.0, -12.0]})
 
-    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    monkeypatch.setattr(data_sources_module, "DynamicObject", FakeDynamicObject)
     agent = _make_consumer(
         experiment_config,
         demand="dummy.xlsx",
@@ -143,7 +143,7 @@ def test_consumer_persistence_uses_completed_value_for_bid(experiment_config, mo
             windows.append((start_time, end_time))
             return pd.DataFrame({"value": [-12.0]}, index=[840.0])
 
-    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    monkeypatch.setattr(data_sources_module, "DynamicObject", FakeDynamicObject)
     agent = _make_consumer(
         experiment_config,
         demand="dummy.xlsx",
@@ -180,7 +180,7 @@ def test_consumer_forecast_uses_lead_time_window(experiment_config, monkeypatch)
             value = -20.0 if start_time >= 3600 else -10.0
             return pd.DataFrame({"value": [value]})
 
-    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    monkeypatch.setattr(data_sources_module, "DynamicObject", FakeDynamicObject)
     agent = _make_consumer(experiment_config, demand="dummy.xlsx")
     obs0 = make_observation(time=0, **{"fHeatEnergy_StaticHeating": 100.0})
     obs1 = make_observation(time=30, **{"fHeatEnergy_StaticHeating": 100.0})
@@ -208,7 +208,7 @@ def test_consumer_forecast_uses_scenario_time_window(experiment_config, monkeypa
             windows.append((start_time, end_time))
             return pd.DataFrame({"value": [-10.0]})
 
-    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    monkeypatch.setattr(data_sources_module, "DynamicObject", FakeDynamicObject)
     agent = _make_consumer(experiment_config, demand="dummy.xlsx")
     obs0 = make_observation(time=0, scenario_time=7200, **{"fHeatEnergy_StaticHeating": 100.0})
     obs1 = make_observation(time=30, scenario_time=7230, **{"fHeatEnergy_StaticHeating": 100.0})
@@ -229,7 +229,7 @@ def test_consumer_short_product_uses_max_mean_p95_with_margin(experiment_config,
         def get_values(self, start_time: float, end_time: float) -> pd.DataFrame:
             return pd.DataFrame({"value": [-10.0, -10.0, -10.0, -50.0]})
 
-    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    monkeypatch.setattr(data_sources_module, "DynamicObject", FakeDynamicObject)
     agent = _make_consumer(
         experiment_config,
         demand="dummy.xlsx",
@@ -255,7 +255,7 @@ def test_consumer_hourly_product_keeps_mean(experiment_config, monkeypatch):
         def get_values(self, start_time: float, end_time: float) -> pd.DataFrame:
             return pd.DataFrame({"value": [-10.0, -10.0, -10.0, -50.0]})
 
-    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    monkeypatch.setattr(data_sources_module, "DynamicObject", FakeDynamicObject)
     agent = _make_consumer(
         experiment_config,
         demand="dummy.xlsx",
@@ -281,7 +281,7 @@ def test_consumer_short_product_mode_max_mean_p99(experiment_config, monkeypatch
         def get_values(self, start_time: float, end_time: float) -> pd.DataFrame:
             return pd.DataFrame({"value": [-10.0, -10.0, -10.0, -50.0]})
 
-    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    monkeypatch.setattr(data_sources_module, "DynamicObject", FakeDynamicObject)
     agent = _make_consumer(
         experiment_config,
         demand="dummy.xlsx",
@@ -308,7 +308,7 @@ def test_consumer_short_product_mode_max_only(experiment_config, monkeypatch):
         def get_values(self, start_time: float, end_time: float) -> pd.DataFrame:
             return pd.DataFrame({"value": [-10.0, -10.0, -10.0, -50.0]})
 
-    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    monkeypatch.setattr(data_sources_module, "DynamicObject", FakeDynamicObject)
     agent = _make_consumer(
         experiment_config,
         demand="dummy.xlsx",
@@ -334,7 +334,7 @@ def test_consumer_short_product_mode_mean_plus_std(experiment_config, monkeypatc
         def get_values(self, start_time: float, end_time: float) -> pd.DataFrame:
             return pd.DataFrame({"value": [-10.0, -10.0, -10.0, -50.0]})
 
-    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    monkeypatch.setattr(data_sources_module, "DynamicObject", FakeDynamicObject)
     agent = _make_consumer(
         experiment_config,
         demand="dummy.xlsx",
@@ -362,7 +362,7 @@ def test_consumer_short_product_mode_adaptive_quantile_uses_p99(experiment_confi
         def get_values(self, start_time: float, end_time: float) -> pd.DataFrame:
             return pd.DataFrame({"value": [-10.0, -10.0, -10.0, -50.0]})
 
-    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    monkeypatch.setattr(data_sources_module, "DynamicObject", FakeDynamicObject)
     agent = _make_consumer(
         experiment_config,
         demand="dummy.xlsx",
@@ -392,7 +392,7 @@ def test_consumer_passes_demand_signal_to_dynamic_object(experiment_config, monk
         def get_values(self, start_time: float, end_time: float) -> pd.DataFrame:
             return pd.DataFrame({"value": [-5.0]})
 
-    monkeypatch.setattr(consumer_module, "DynamicObject", FakeDynamicObject)
+    monkeypatch.setattr(data_sources_module, "DynamicObject", FakeDynamicObject)
     _make_consumer(
         experiment_config,
         demand="ETAFactory_HNHT_ScenarioData.csv",

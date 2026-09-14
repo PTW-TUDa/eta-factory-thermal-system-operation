@@ -16,6 +16,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.fore
     OracleMeanForecastProvider,
     PersistenceForecastProvider,
     RidgeForecastProvider,
+    SimulationScenarioDataSource,
     build_demand_forecast_provider,
 )
 
@@ -39,6 +40,16 @@ class IndexedDemandSource:
         self.windows.append((start_time, end_time))
         selected = {timestamp: value for timestamp, value in self.values.items() if start_time <= timestamp < end_time}
         return pd.DataFrame({"value": selected.values()}, index=selected.keys())
+
+
+def _data_source(demand_source, *, ambient_source=None):
+    historical_sources = {"static_heating_thermal_load": demand_source}
+    if ambient_source is not None:
+        historical_sources["t_amb"] = ambient_source
+    return SimulationScenarioDataSource(
+        historical_sources=historical_sources,
+        oracle_sources={"static_heating_thermal_load": demand_source},
+    )
 
 
 def _write_ridge_artifact(tmp_path, *, lags=None):
@@ -98,7 +109,7 @@ def _request(
 def test_legacy_provider_preserves_product_window_and_marks_oracle_information():
     source = RecordingDemandSource([-10.0, -20.0, -30.0])
     provider = LegacyScenarioWindowForecastProvider(
-        source,
+        _data_source(source),
         short_product_s=900,
         short_product_aggregator=lambda values: float(np.max(values)),
     )
@@ -115,7 +126,7 @@ def test_legacy_provider_preserves_product_window_and_marks_oracle_information()
 def test_legacy_provider_delegates_short_product_aggregation():
     source = RecordingDemandSource([-10.0, -20.0])
     provider = LegacyScenarioWindowForecastProvider(
-        source,
+        _data_source(source),
         short_product_s=900,
         short_product_aggregator=lambda values: float(np.min(values)) * 1.05,
     )
@@ -128,7 +139,7 @@ def test_legacy_provider_delegates_short_product_aggregation():
 
 def test_legacy_provider_reports_unavailable_window():
     provider = LegacyScenarioWindowForecastProvider(
-        RecordingDemandSource([]),
+        _data_source(RecordingDemandSource([])),
         short_product_s=900,
         short_product_aggregator=lambda values: float(np.mean(values)),
     )
@@ -140,7 +151,7 @@ def test_legacy_provider_reports_unavailable_window():
 def test_persistence_uses_last_completed_value_without_future_access():
     indexed_source = IndexedDemandSource({60.0: -8.0})
     provider = PersistenceForecastProvider(
-        indexed_source,
+        _data_source(indexed_source),
         source_cadence_s=60,
         sign_convention=DemandSignConvention.NEGATIVE_FOR_CONSUMPTION,
     )
@@ -156,7 +167,7 @@ def test_persistence_uses_last_completed_value_without_future_access():
 
 
 def test_persistence_reports_unavailable_completed_interval():
-    provider = PersistenceForecastProvider(RecordingDemandSource([]), source_cadence_s=60)
+    provider = PersistenceForecastProvider(_data_source(RecordingDemandSource([])), source_cadence_s=60)
 
     with pytest.raises(ForecastUnavailableError, match="no completed demand value"):
         provider.predict(_request())
@@ -166,7 +177,7 @@ def test_provider_factory_is_explicit_and_rejects_unknown_modes():
     source = RecordingDemandSource([-1.0])
     provider = build_demand_forecast_provider(
         "legacy_scenario_window",
-        demand_source=source,
+        data_source=_data_source(source),
         short_product_s=900,
         short_product_aggregator=lambda values: float(np.mean(values)),
     )
@@ -174,7 +185,7 @@ def test_provider_factory_is_explicit_and_rejects_unknown_modes():
     assert isinstance(provider, DemandForecastProvider)
     persistence = build_demand_forecast_provider(
         "persistence",
-        demand_source=source,
+        data_source=_data_source(source),
         short_product_s=900,
         short_product_aggregator=lambda values: float(np.mean(values)),
         source_cadence_s=60,
@@ -183,7 +194,7 @@ def test_provider_factory_is_explicit_and_rejects_unknown_modes():
     with pytest.raises(ValueError, match="Unsupported demand forecast provider"):
         build_demand_forecast_provider(
             "DI-3-not-yet-integrated",
-            demand_source=source,
+            data_source=_data_source(source),
             short_product_s=900,
             short_product_aggregator=lambda values: float(np.mean(values)),
         )
@@ -192,7 +203,7 @@ def test_provider_factory_is_explicit_and_rejects_unknown_modes():
 def test_oracle_mean_is_distinct_from_legacy_short_product_heuristic():
     source = RecordingDemandSource([-10.0, -20.0])
     provider = OracleMeanForecastProvider(
-        source,
+        _data_source(source),
         sign_convention=DemandSignConvention.NEGATIVE_FOR_CONSUMPTION,
     )
 
@@ -207,8 +218,7 @@ def test_ridge_provider_reproduces_standardized_linear_inference(tmp_path):
     source = IndexedDemandSource({120.0: -5.0})
     provider = build_demand_forecast_provider(
         "ridge_regression",
-        demand_source=source,
-        ambient_source=source,
+        data_source=_data_source(source, ambient_source=source),
         model_artifact_path=_write_ridge_artifact(tmp_path),
         demand_signal="static_heating_thermal_load",
         short_product_s=900,
@@ -230,8 +240,7 @@ def test_ridge_provider_uses_explicit_di1_fallback_when_history_is_incomplete(tm
     source = IndexedDemandSource({699_940.0: -5.0})
     provider = build_demand_forecast_provider(
         "ridge_regression",
-        demand_source=source,
-        ambient_source=source,
+        data_source=_data_source(source, ambient_source=source),
         model_artifact_path=_write_ridge_artifact(tmp_path, lags=[604_800]),
         demand_signal="static_heating_thermal_load",
         short_product_s=900,

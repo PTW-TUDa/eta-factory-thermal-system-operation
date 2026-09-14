@@ -69,7 +69,7 @@ def test_decision_log_enrichment_keeps_forecast_and_interval_balancing_distinct(
             "forecast_target_end_s": 1000.0,
         }
     }
-    consumer.demands = None
+    consumer.forecast_data_source = None
     consumer.trading_table_longtime = [{"balancing_energy_HNHT": 0.5, "cost_balancing_energy_HNHT": 0.3}]
     controller.traders = {"StaticHeatingSystem": consumer}
     entry = {"product_type": 900, "lead_time": 0}
