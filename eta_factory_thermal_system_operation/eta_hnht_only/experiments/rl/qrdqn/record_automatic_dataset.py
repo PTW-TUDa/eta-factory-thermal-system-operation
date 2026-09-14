@@ -10,7 +10,7 @@ SECONDS_PER_DAY = 24 * 60 * 60
 def main() -> None:
     config_overwrite = {
         "paths": {
-            "state_file_relpath": "experiments/automatic/state_variables_qrdqn_dataset.csv",
+            "state_file_relpath": "experiments/rl/qrdqn/state_variables_automatic_dataset.csv",
         },
         "settings": {
             "sampling_time": 180,
