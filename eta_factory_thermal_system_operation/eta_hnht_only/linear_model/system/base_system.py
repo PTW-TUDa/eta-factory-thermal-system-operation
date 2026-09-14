@@ -4,8 +4,9 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from linear_model.utils.utils import datetime_index_to_seconds
 from pyomo.environ import Param, SolverFactory, Var, value
+
+from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.utils.utils import datetime_index_to_seconds
 
 """
 This class is the base class for all systems in the optimization framework.

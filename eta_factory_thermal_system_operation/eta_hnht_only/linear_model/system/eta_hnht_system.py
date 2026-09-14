@@ -1,13 +1,8 @@
-from linear_model.components.converter import CombinedHeatPower, CondensingBoiler
-from linear_model.components.storage import BufferStorage1R1C, Storage1R1C
-from linear_model.system.base_system import BaseSystem
-from linear_model.utils.utils import generate_variable_time_array
 from pyomo.environ import (
     AbstractModel,
     Binary,
     Constraint,
     Expression,
-    Integers,
     NegativeReals,
     NonNegativeReals,
     Objective,
@@ -18,6 +13,17 @@ from pyomo.environ import (
     Var,
     minimize,
 )
+
+from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.components.converter import (
+    CombinedHeatPower,
+    CondensingBoiler,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.components.storage import (
+    BufferStorage1R1C,
+    Storage1R1C,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.system.base_system import BaseSystem
+from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.utils.utils import generate_variable_time_array
 
 
 class ETASystem(BaseSystem):
@@ -30,7 +36,9 @@ class ETASystem(BaseSystem):
         self.BS = BufferStorage1R1C("BS")
         self.solver = SolverFactory("gurobi")
 
-    def _initialize(self, time_start, prediction_duration) -> AbstractModel:
+    def _initialize(
+        self, time_start, prediction_duration, sampling_time, number_timesteps_per_timedelta
+    ) -> AbstractModel:
         """
         Initializes a concrete model for the HNHT system of the ETA factory of TU Darmstadt.
 
@@ -43,8 +51,8 @@ class ETASystem(BaseSystem):
         self.time_array = generate_variable_time_array(
             start_time=time_start,
             prediction_duration=prediction_duration,
-            time_delta_hours=[1, 5],
-            time_delta_minutesteps=[3, 15, 30],
+            sampling_time=sampling_time,
+            number_timesteps_per_timedelta=number_timesteps_per_timedelta,
         )
         time_in_seconds = [int((time_t - self.time_array[0]).total_seconds()) for time_t in self.time_array]
         self.ts_data = self.ts_data.loc[time_in_seconds]
@@ -97,7 +105,6 @@ class ETASystem(BaseSystem):
         self.CB.set_variables(
             {
                 "Q_th": m.q_th_cb,
-                "control_signal": m.control_cb,
                 "switch": m.switch_cb,
                 "is_on": m.is_on_cb,
             }
@@ -137,33 +144,8 @@ class ETASystem(BaseSystem):
         # add constraints of the system to the model
         m.thermal_balance = Constraint(m.t, rule=thermal_balance_rule)
 
-        # add constraints for fixing the initialized state
-        # set the last control signals
-        def t_hnht_init_rule(m):
-            t_0 = m.t.first()
-            return m.T_HNHT[t_0] == m.T_HNHT_obs
-
-        def t_vsi_init_rule(m):
-            t_0 = m.t.first()
-            return m.T_VSI[t_0] == m.T_VSI_obs
-
-        def control_chp1_init_rule(m):
-            t_0 = m.t.first()
-            return m.control_chp1[t_0] == m.HNHT_CHP1System_CHP_bStatusOn
-
-        def control_chp2_init_rule(m):
-            t_0 = m.t.first()
-            return m.control_chp2[t_0] == m.HNHT_CHP2System_CHP_bStatusOn
-
-        def control_cb_init_rule(m):
-            t_0 = m.t.first()
-            return m.control_cb[t_0] == m.HNHT_CondensingBoilerSystem_controlState_bStatusOn
-
-        m.T_HNHT_init = Constraint(rule=t_hnht_init_rule)
-        m.T_VSI_init = Constraint(rule=t_vsi_init_rule)
-        m.control_chp1_init = Constraint(rule=control_chp1_init_rule)
-        m.control_chp2_init = Constraint(rule=control_chp2_init_rule)
-        m.control_cb_init = Constraint(rule=control_cb_init_rule)
+        # Add initial value constraints
+        self._add_initial_state(m)
 
         # calculate costs
         m.c_debug = Expression(rule=self.cost_debug)
@@ -187,13 +169,8 @@ class ETASystem(BaseSystem):
             # don't exceed 70 degrees --> mean of all levels 68°
             return m.temp_dev[t] >= -(68 - m.T_HNHT[t])
 
-        def temp_bigger_zero_rule(m, t):
-            # temp deviation can't be negative
-            return m.temp_dev[t] >= 0
-
         m.temp_dev_pos = Constraint(m.t, rule=temp_dev_pos_rule)
         m.temp_dev_neg = Constraint(m.t, rule=temp_dev_neg_rule)
-        m.temp_bigger_zero = Constraint(m.t, rule=temp_bigger_zero_rule)
         m.cost_temperature = Expression(rule=self.cost_temperature_deviation)
 
         # objective function of the optimization
@@ -222,8 +199,13 @@ class ETASystem(BaseSystem):
         m.target_temp = Param(m.t, initialize=self.ts_data["target_temp"], mutable=True)
         # add parameters from observation handling
         m.HNHT_CHP1System_CHP_bStatusOn = Param(initialize=0, mutable=True)
+        m.HNHT_CHP1System_setPointState_fOperatingPoint = Param(initialize=0, mutable=True)
         m.HNHT_CHP2System_CHP_bStatusOn = Param(initialize=0, mutable=True)
+        m.HNHT_CHP2System_setPointState_fOperatingPoint = Param(initialize=0, mutable=True)
         m.HNHT_CondensingBoilerSystem_controlState_bStatusOn = Param(initialize=0, mutable=True)
+        m.HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate = Param(
+            initialize=0, mutable=True, within=NonNegativeReals
+        )
         m.T_HNHT_obs = Param(initialize=0, mutable=True)
         m.T_VSI_obs = Param(initialize=0, mutable=True)
         # add params for min running time
@@ -236,24 +218,34 @@ class ETASystem(BaseSystem):
         m.p_el_chp1 = Var(m.t, within=NonNegativeReals)
         m.is_on_chp1 = Var(m.t, within=Binary)
         m.control_chp1 = Var(m.t, within=NonNegativeReals, bounds=(0, 1))
-        m.switch_chp1 = Var(m.t, within=Binary)
-        m.startup_chp1 = Var(m.t, within=Binary)
+        # switch cost, must be strictly positive, otherwise switch_chp1 should be binary
+        m.switch_chp1 = Var(m.t, within=NonNegativeReals, bounds=(0, 1))
+        # 0 < startup < 1 possible, but as solver minimizes should not impact run
+        # check if CHP startups are responsible for problems
+        m.startup_chp1 = Var(m.t, within=NonNegativeReals, bounds=(0, 1))
         # CHP2
         m.q_th_chp2 = Var(m.t, within=NonNegativeReals)
         m.p_el_chp2 = Var(m.t, within=NonNegativeReals)
         m.is_on_chp2 = Var(m.t, within=Binary)
         m.control_chp2 = Var(m.t, within=NonNegativeReals, bounds=(0, 1))
-        m.switch_chp2 = Var(m.t, within=Binary)
-        m.startup_chp2 = Var(m.t, within=Binary)
+        # switch cost, must be strictly positive, otherwise switch_chp2 should be binary
+        m.switch_chp2 = Var(m.t, within=NonNegativeReals, bounds=(0, 1))
+        # 0 < startup < 1 possible, but as solver minimizes should not impact run
+        # check if CHP startups are responsible for problems
+        m.startup_chp2 = Var(m.t, within=NonNegativeReals, bounds=(0, 1))
         # CB
         m.q_th_cb = Var(m.t, within=NonNegativeReals)
-        m.control_cb = Var(m.t, within=Integers, bounds=(0, 10))
         m.is_on_cb = Var(m.t, within=Binary)
-        m.switch_cb = Var(m.t, within=Binary)
+        # switch cost, must be strictly positive, otherwise switch_chp2 should be binary
+        m.switch_cb = Var(m.t, within=NonNegativeReals, bounds=(0, 1))
         # variables storages
         # VSI
-        m.q_th_VSI = Var(m.t, within=Reals)
-        m.T_VSI = Var(m.t, within=NonNegativeReals)
+        m.q_th_VSI = Var(m.t, within=Reals, bounds=(-100, 100))
+        m.T_VSI = Var(
+            m.t,
+            within=NonNegativeReals,
+            bounds=lambda model, t: (self.BS.params["T_min"], self.BS.params["T_max"]),
+        )
         m.loading_possible_VSI = Var(m.t, within=Binary)
         # BS
         m.q_th_BS = Var(
@@ -270,5 +262,56 @@ class ETASystem(BaseSystem):
             bounds=lambda model, t: (self.BS.params["T_min"], self.BS.params["T_max"]),
         )
         # add debug variable
-        m.DEBUG = Var(m.t, within=NonNegativeReals)
-        m.DEBUG_neg = Var(m.t, within=NegativeReals)
+        m.DEBUG = Var(m.t, within=NonNegativeReals, bounds=(0, 200))
+        m.DEBUG_neg = Var(m.t, within=NegativeReals, bounds=(-200, 0))
+
+    def _add_initial_state(self, m) -> None:
+        # add constraints for fixing the initialized state
+        # set the last control signals
+        def t_hnht_init_rule(m):
+            t_0 = m.t.first()
+            return m.T_HNHT[t_0] == m.T_HNHT_obs
+
+        def t_vsi_init_rule(m):
+            t_0 = m.t.first()
+            return m.T_VSI[t_0] == m.T_VSI_obs
+
+        def is_on_chp1_init_rule(m):
+            t_0 = m.t.first()
+            return m.is_on_chp1[t_0] == m.HNHT_CHP1System_CHP_bStatusOn
+
+        def control_chp1_init_rule(m):
+            t_0 = m.t.first()
+            return m.control_chp1[t_0] == (
+                m.HNHT_CHP1System_CHP_bStatusOn * m.HNHT_CHP1System_setPointState_fOperatingPoint / 100
+            )
+
+        def is_on_chp2_init_rule(m):
+            t_0 = m.t.first()
+            return m.is_on_chp2[t_0] == m.HNHT_CHP2System_CHP_bStatusOn
+
+        def control_chp2_init_rule(m):
+            t_0 = m.t.first()
+            return m.control_chp2[t_0] == (
+                m.HNHT_CHP2System_CHP_bStatusOn * m.HNHT_CHP2System_setPointState_fOperatingPoint / 100
+            )
+
+        def is_on_cb_init_rule(m):
+            t_0 = m.t.first()
+            return m.is_on_cb[t_0] == m.HNHT_CondensingBoilerSystem_controlState_bStatusOn
+
+        def q_th_cb_init_rule(m):
+            t_0 = m.t.first()
+            return m.q_th_cb[t_0] == (
+                m.HNHT_CondensingBoilerSystem_controlState_bStatusOn
+                * m.HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate
+            )
+
+        m.T_HNHT_init = Constraint(rule=t_hnht_init_rule)
+        m.T_VSI_init = Constraint(rule=t_vsi_init_rule)
+        m.is_on_chp1_init = Constraint(rule=is_on_chp1_init_rule)
+        m.control_chp1_init = Constraint(rule=control_chp1_init_rule)
+        m.is_on_chp2_init = Constraint(rule=is_on_chp2_init_rule)
+        m.control_chp2_init = Constraint(rule=control_chp2_init_rule)
+        m.is_on_cb_init = Constraint(rule=is_on_cb_init_rule)
+        m.q_th_cb_init = Constraint(rule=q_th_cb_init_rule)

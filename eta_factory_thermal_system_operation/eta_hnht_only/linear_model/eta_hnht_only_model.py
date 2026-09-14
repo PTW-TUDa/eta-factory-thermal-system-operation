@@ -6,7 +6,8 @@ from typing import Any
 import numpy as np
 import pyomo.environ as pyo
 from eta_ctrl.simulators.pyomo_model import PyomoModel
-from linear_model.system.eta_hnht_system import ETASystem
+
+from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.system.eta_hnht_system import ETASystem
 
 log = getLogger(__name__)
 
@@ -16,6 +17,11 @@ class HNHTonlyModel(PyomoModel):
         raw_params = kwargs.get("model_parameters") or {}
         self.scenario_data = raw_params.pop("scenario_data")
         self.prediction_horizon = float(kwargs["prediction_horizon"])
+        self.sampling_time = float(kwargs["sampling_time"])
+        self.number_timesteps_per_timedelta = raw_params.pop(
+            "number_timesteps_per_timedelta",
+            [20, 20, 20],
+        )
         self.scenario_time_begin = raw_params.pop("scenario_time_begin")
         kwargs["model_parameters"] = raw_params
         super().__init__(**kwargs)
@@ -86,6 +92,8 @@ class HNHTonlyModel(PyomoModel):
             ts_data=scenario_data,
             time_start=self.scenario_time_begin,
             prediction_duration=self.prediction_horizon,
+            sampling_time=self.sampling_time,
+            number_timesteps_per_timedelta=self.number_timesteps_per_timedelta,
         )
 
         return system.model
