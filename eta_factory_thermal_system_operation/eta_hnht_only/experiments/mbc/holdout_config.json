@@ -1,0 +1,37 @@
+{
+  "experiment_id": "EXP-2026-09-15-hnht-forecast-holdout-v1",
+  "network_context": "HNHT",
+  "validated_base_commit": "6917690c22625791f4939b617e9a6ce2cd763641",
+  "scenario": "data/ETAFactory_HNHT_ScenarioData.csv",
+  "scenario_sha256": "3b493e771ae89615a859899e71d0963be8feca62390459256e8a6ea498a4f55f",
+  "model_artifact": "market_based_system/forecasting/models/hnht-static-heating-di3-ridge-v1.json",
+  "model_artifact_sha256": "767ccd084bbe4f2c62a40e710981a5a91bba8488a30bac4ff2f630578a175148",
+  "fmu_artifact": "environment/eta_hnht_only.fmu",
+  "fmu_artifact_sha256": "a08cc604a95984f7af0b7241a9a4a1a92bc8b98595ac4018ac5daf8f24478c01",
+  "sampling_time_s": 180,
+  "minimum_history_s": 604800,
+  "evaluation_agent_id": "StaticHeatingSystem",
+  "product_portfolio": "current",
+  "market_products": [
+    {"duration_s": 900, "lead_times_s": [0]},
+    {"duration_s": 3600, "lead_times_s": [0, 3600, 7200]}
+  ],
+  "clearing_order": "forward_first",
+  "price_regime": "scenario",
+  "forecast_modes": [
+    {"id": "DI-0", "provider": "oracle_mean", "role": "perfect-information upper reference"},
+    {"id": "DI-1", "provider": "persistence", "role": "causal baseline"},
+    {"id": "DI-3", "provider": "ridge_regression", "role": "causal learned forecast"}
+  ],
+  "reference_windows": [
+    {"id": "development-reference", "start": "2025-02-01T00:00:00Z", "end": "2025-02-15T00:00:00Z"}
+  ],
+  "evaluation_windows": [
+    {"id": "W01", "start": "2025-04-01T00:00:00Z", "end": "2025-04-15T00:00:00Z"},
+    {"id": "W02", "start": "2025-07-01T00:00:00Z", "end": "2025-07-15T00:00:00Z"},
+    {"id": "W03", "start": "2025-10-01T00:00:00Z", "end": "2025-10-15T00:00:00Z"}
+  ],
+  "selection_rationale": "Three non-overlapping 14-day holdouts were fixed before evaluation, spaced across spring, summer, and autumn and separated from the training cutoff and development reference window.",
+  "primary_endpoint": "Forecast generalisation measured by per-window MAE; DI-3 is compared with the causal DI-1 baseline.",
+  "claim_boundary": "System KPIs are accompanying diagnostics only; this experiment does not establish a value-of-forecast or system-performance claim."
+}
