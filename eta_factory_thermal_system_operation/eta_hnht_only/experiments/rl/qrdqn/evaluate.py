@@ -18,21 +18,21 @@ def main() -> None:
             "episode_duration": SECONDS_PER_DAY * 14,
             "plot_interval": 1,
             "use_random_time_slice": False,
-        },
-        "environment_specific": {
-            "consider_algorithm_permission": False,
-            "buffer_storage_upper_init_range": [60, 60],
-            "buffer_storage_mid_init_range": [50, 50],
-            "buffer_storage_lower_init_range": [45, 45],
-            "vsi_storage_upper_init_range": [65, 65],
-            "vsi_storage_mid_init_range": [55, 55],
-            "vsi_storage_lower_init_range": [53.5, 53.5],
-        },
-        "agent_specific": {
-            "learning_starts": 0,  # start learning immediately with the preloaded buffer
-            "exploration_initial_eps": 0.3,
-            "exploration_fraction": 0.02,
-            "gradient_steps": 4,
+            "environment": {
+                "consider_algorithm_permission": False,
+                "buffer_storage_upper_init_range": [60, 60],
+                "buffer_storage_mid_init_range": [50, 50],
+                "buffer_storage_lower_init_range": [45, 45],
+                "vsi_storage_upper_init_range": [65, 65],
+                "vsi_storage_mid_init_range": [55, 55],
+                "vsi_storage_lower_init_range": [53.5, 53.5],
+            },
+            "agent": {
+                "learning_starts": 0,  # start learning immediately with the preloaded buffer
+                "exploration_initial_eps": 0.3,
+                "exploration_fraction": 0.02,
+                "gradient_steps": 4,
+            },
         },
     }
 

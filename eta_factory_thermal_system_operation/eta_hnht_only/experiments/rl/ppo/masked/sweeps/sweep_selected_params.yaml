@@ -9,19 +9,19 @@ parameters:
     values: [4, 16, 32]
   settings.n_episodes_learn: #6 importance
     values: [500, 1000]
-  agent_specific.gamma: #9 importance
+  settings.agent.gamma: #9 importance
     values: [0.95, 0.99]
-  agent_specific.n_steps: #2 importance
+  settings.agent.n_steps: #2 importance
     values: [32, 64, 1024]
-  agent_specific.ent_coef: #3 importance
+  settings.agent.ent_coef: #3 importance
     values: [0, 0.001]
-  agent_specific.max_grad_norm: #10 importance
+  settings.agent.max_grad_norm: #10 importance
     values: [0.7, 2]
-  agent_specific.gae_lambda: #4 importance
+  settings.agent.gae_lambda: #4 importance
     values: [0.8, 0.9, 0.95]
-  agent_specific.batch_size: #1 importance
+  settings.agent.batch_size: #1 importance
     values: [64, 256, 2048]
-  agent_specific.n_epochs: #8 importance
+  settings.agent.n_epochs: #8 importance
     values: [10, 20]
-  agent_specific.clip_range: #7 importance
+  settings.agent.clip_range: #7 importance
     values: [0.1, 0.3, 0.4]

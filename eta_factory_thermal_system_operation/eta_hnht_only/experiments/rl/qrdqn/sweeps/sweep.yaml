@@ -5,33 +5,33 @@ metric:
   name: eval/reward_total
   goal: minimize
 parameters:
-  agent_specific.buffer_size:
+  settings.agent.buffer_size:
     values: [10000, 100000, 1000000]
-  agent_specific.learning_starts:
+  settings.agent.learning_starts:
     values: [1000, 5000, 10000]
-  agent_specific.learning_rate:
+  settings.agent.learning_rate:
     distribution: log_uniform_values
     min: 0.00003
     max: 0.0003
-  agent_specific.gamma:
+  settings.agent.gamma:
     distribution: uniform
     min: 0.99
     max: 0.999
-  agent_specific.batch_size:
+  settings.agent.batch_size:
     values: [128, 256, 512]
-  agent_specific.train_freq:
+  settings.agent.train_freq:
     values: [1, 4, 8]
-  agent_specific.gradient_steps:
+  settings.agent.gradient_steps:
     values: [1, 4, 8]
-  agent_specific.target_update_interval:
+  settings.agent.target_update_interval:
     values: [500, 2000, 20000]
-  agent_specific.exploration_fraction:
+  settings.agent.exploration_fraction:
     distribution: uniform
     min: 0.05
     max: 0.30
-  agent_specific.exploration_final_eps:
+  settings.agent.exploration_final_eps:
     distribution: uniform
     min: 0.01
     max: 0.10
-  agent_specific.policy_kwargs.n_quantiles:
+  settings.agent.policy_kwargs.n_quantiles:
     values: [50, 100, 200]

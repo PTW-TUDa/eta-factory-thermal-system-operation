@@ -26,18 +26,5 @@ class MaskableEtaCtrl(EtaCtrl):
             action = np.round(action * _scale_actions, _round_actions)
         else:
             action *= _scale_actions
-        if self.config.settings.interact_with_env:
-            if self.interaction_env is None:
-                msg = "Initialized interaction environments could not be found. Call prepare_run first."
-                raise ValueError(msg)
-
-            observations, _rewards, dones, info = self.interaction_env.step(action)
-            observations = np.array(self.environments.env_method("update", observations, indices=0))
-
-            for idx in range(self.environments.num_envs):
-                if dones[idx]:
-                    info[idx]["terminal_observation"] = observations
-                    observations[idx] = self._reset_env_interaction(observations)
-        else:
-            observations, _rewards, dones, info = self.environments.step(action)
+        observations, _rewards, dones, _info = self.environments.step(action)
         return observations, dones

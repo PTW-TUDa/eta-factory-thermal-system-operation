@@ -14,9 +14,9 @@ def main() -> None:
         "settings": {
             "scenario_time_begin": "2024-08-10 01:00",
             "scenario_time_end": "2025-08-20 00:00",
-        },
-        "agent_specific": {
-            "device": "cuda",
+            "agent": {
+                "device": "cuda",
+            },
         },
     }
 
@@ -30,19 +30,19 @@ def main() -> None:
             "episode_duration": SECONDS_PER_DAY * 14,
             "plot_interval": 1,
             "use_random_time_slice": False,
-        },
-        "environment_specific": {
-            "save_wandb_summary_on_render": True,
-            "consider_algorithm_permission": False,
-            "buffer_storage_upper_init_range": [60, 60],
-            "buffer_storage_mid_init_range": [50, 50],
-            "buffer_storage_lower_init_range": [45, 45],
-            "vsi_storage_upper_init_range": [65, 65],
-            "vsi_storage_mid_init_range": [55, 55],
-            "vsi_storage_lower_init_range": [53.5, 53.5],
-        },
-        "agent_specific": {
-            "device": "cuda",
+            "environment": {
+                "save_wandb_summary_on_render": True,
+                "consider_algorithm_permission": False,
+                "buffer_storage_upper_init_range": [60, 60],
+                "buffer_storage_mid_init_range": [50, 50],
+                "buffer_storage_lower_init_range": [45, 45],
+                "vsi_storage_upper_init_range": [65, 65],
+                "vsi_storage_mid_init_range": [55, 55],
+                "vsi_storage_lower_init_range": [53.5, 53.5],
+            },
+            "agent": {
+                "device": "cuda",
+            },
         },
     }
 

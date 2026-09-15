@@ -59,16 +59,16 @@ def get_experiment_config_from_live_experiment(
             "plot_interval": 1,
             "scenario_time_begin": dt_start,
             "scenario_time_end": dt_end,
-        },
-        "environment_specific": {
-            "random_sampling": False,
-            "real_scenario_path": root_path / "results" / result_folder / scenario_name_for_plotter,
-            "buffer_storage_upper_init_range": [buffer_init_temp_upper, buffer_init_temp_upper],
-            "buffer_storage_mid_init_range": [buffer_init_temp_mid, buffer_init_temp_mid],
-            "buffer_storage_lower_init_range": [buffer_init_temp_lower, buffer_init_temp_lower],
-            "vsi_storage_upper_init_range": [vsi_init_temp_upper, vsi_init_temp_upper],
-            "vsi_storage_mid_init_range": [vsi_init_temp_mid, vsi_init_temp_mid],
-            "vsi_storage_lower_init_range": [vsi_init_temp_lower, vsi_init_temp_lower],
+            "environment": {
+                "random_sampling": False,
+                "real_scenario_path": root_path / "results" / result_folder / scenario_name_for_plotter,
+                "buffer_storage_upper_init_range": [buffer_init_temp_upper, buffer_init_temp_upper],
+                "buffer_storage_mid_init_range": [buffer_init_temp_mid, buffer_init_temp_mid],
+                "buffer_storage_lower_init_range": [buffer_init_temp_lower, buffer_init_temp_lower],
+                "vsi_storage_upper_init_range": [vsi_init_temp_upper, vsi_init_temp_upper],
+                "vsi_storage_mid_init_range": [vsi_init_temp_mid, vsi_init_temp_mid],
+                "vsi_storage_lower_init_range": [vsi_init_temp_lower, vsi_init_temp_lower],
+            },
             "scenario_files": [
                 {
                     "path": str(scenario_path),

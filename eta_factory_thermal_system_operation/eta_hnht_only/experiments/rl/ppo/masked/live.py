@@ -28,30 +28,28 @@ def main() -> None:
 
     config_overwrite = {
         "setup": {
-            "agent_package": "sb3_contrib.ppo_mask",
-            "agent_class": "MaskablePPO",
-            "policy_package": "sb3_contrib.ppo_mask",
-            "policy_class": "MultiInputPolicy",
+            "agent_import": "sb3_contrib.ppo_mask.MaskablePPO",
+            "policy_import": "sb3_contrib.ppo_mask.MultiInputPolicy",
         },
         "settings": {
             "scenario_time_begin": scenario_time_begin,
             "scenario_time_end": scenario_time_end,
             "episode_duration": episode_duration,
-        },
-        "environment_specific": {
-            "scenario_time_begin": scenario_time_begin,
-        },
-        "agent_specific": {  # all parameters which are not part of the sweep
-            "gamma": 0.99,
-            "n_steps": 64,
-            "ent_coef": 0,
-            "max_grad_norm": 2,
-            "gae_lambda": 0.8,
-            "batch_size": 256,
-            "n_epochs": 20,
-            "clip_range": 0.4,
-            "vf_coef": 0.5,
-            "policy_kwargs": {"net_arch": [256, 128, 64], "activation_fn": th.nn.ReLU},
+            "environment": {
+                "scenario_time_begin": scenario_time_begin,
+            },
+            "agent": {  # all parameters which are not part of the sweep
+                "gamma": 0.99,
+                "n_steps": 64,
+                "ent_coef": 0,
+                "max_grad_norm": 2,
+                "gae_lambda": 0.8,
+                "batch_size": 256,
+                "n_epochs": 20,
+                "clip_range": 0.4,
+                "vf_coef": 0.5,
+                "policy_kwargs": {"net_arch": [256, 128, 64], "activation_fn": th.nn.ReLU},
+            },
         },
     }
 

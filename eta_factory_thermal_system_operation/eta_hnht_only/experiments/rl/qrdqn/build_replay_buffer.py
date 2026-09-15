@@ -34,14 +34,14 @@ def create_replay_buffer(config_path: Path) -> tuple[DictReplayBuffer, str]:
     if not isinstance(observation_space, spaces.Dict):
         raise TypeError("QR-DQN requires a Dict observation space.")
 
-    target_action_map = config["environment_specific"]["action_space_map"]
+    target_action_map = config["settings"]["environment"]["action_space_map"]
     action_map_class = getattr(action_maps, target_action_map, None)
     if not isinstance(action_map_class, type) or not issubclass(action_map_class, BaseActionMap):
         raise ValueError(f"Unknown target action map: {target_action_map}")
     action_space = action_map_class(state_config.actions).action_space
 
     replay_buffer = DictReplayBuffer(
-        buffer_size=int(config["agent_specific"]["buffer_size"]),
+        buffer_size=int(config["settings"]["agent"]["buffer_size"]),
         observation_space=observation_space,
         action_space=action_space,
         device="cpu",
