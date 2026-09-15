@@ -2,6 +2,13 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import matplotlib
+
+# Rendering in this module only writes files. The non-interactive backend avoids
+# creating Tkinter GUI objects when ETA Ctrl evaluates policies inside a W&B
+# sweep worker thread.
+matplotlib.use("Agg")
+
 import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import numpy as np

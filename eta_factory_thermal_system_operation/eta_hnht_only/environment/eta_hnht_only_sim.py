@@ -26,6 +26,8 @@ from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.plot_bidding_
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
     AutomaticActionMap,
     BaseActionMap,
+    DRLAgentContinuousActionMap,
+    DRLAgentDiscreteActionMap,
     DRLAgentMultiDiscreteActionMap,
     MPCActionMap,
     RuleBasedActionMap,
@@ -126,6 +128,8 @@ class HeatingNetworkHighTemperature(SimEnv):
         available_action_maps: dict[str, type[BaseActionMap]] = {
             "AutomaticActionMap": AutomaticActionMap,
             "RuleBasedActionMap": RuleBasedActionMap,
+            "DRLAgentContinuousActionMap": DRLAgentContinuousActionMap,
+            "DRLAgentDiscreteActionMap": DRLAgentDiscreteActionMap,
             "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
             "MPCActionMap": MPCActionMap,
         }
@@ -140,7 +144,10 @@ class HeatingNetworkHighTemperature(SimEnv):
 
         # create instance of trajectory recorder if activated
         if self.record_trajectory:
-            self.trajectory_recorder = TrajectoryRecorder(save_path_traj=self.series_results_path)
+            self.trajectory_recorder = TrajectoryRecorder(
+                save_path_traj=self.series_results_path,
+                metadata={"action_map": type(self.action_space_map).__name__},
+            )
 
         self.reward_calculator = RewardCalculator(
             sampling_time=self.sampling_time,
@@ -152,14 +159,23 @@ class HeatingNetworkHighTemperature(SimEnv):
         Overwriting the step() from BaseEnv to use custom action space and record trajectory data.
         """
 
+        if self.record_trajectory:
+            recorded_observation = copy.deepcopy(self.get_observations())
+
         # get mapped action
         mapped_action = self.action_space_map.map_action(action)
 
         observation, reward, terminated, truncated, info = super().step(action=mapped_action)
 
         if self.record_trajectory:
-            # Append (state, action, reward, next_state) to trajectory
-            self.trajectory_recorder.record_step(action=mapped_action, observation=observation, reward=reward)
+            self.trajectory_recorder.record_transition(
+                observation=recorded_observation,
+                action=action,
+                reward=reward,
+                next_observation=self.get_observations(),
+                terminated=terminated,
+                truncated=truncated,
+            )
 
         return observation, reward, terminated, truncated, info
 
@@ -299,10 +315,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         :param options: Additional reset options.
         :return: Info dictionary.
         """
-        # calulcate chp runtime as it is needed as agent observation
-        self.state["HNHT_CHP1System_CHP_runtime"] = np.array([0.0])
-        self.state["HNHT_CHP2System_CHP_runtime"] = np.array([0.0])
-        self.state["total_thermal_load"] = np.array([0.0])
+        self._initialize_derived_state_variables()
 
         # Evaluate previous episode from state_log_longtime if evaluation should be happening on rollouts
         if self.n_episodes > 0 and self.evaluate_rollouts:  # skip first initial reset
@@ -317,6 +330,14 @@ class HeatingNetworkHighTemperature(SimEnv):
         self._set_fmu_params()
 
         return super()._reset(seed=seed, options=options)
+
+    def _initialize_derived_state_variables(self) -> None:
+        """Make derived observations available before the first environment step."""
+        self.state["HNHT_CHP1System_CHP_runtime"] = np.array([0.0])
+        self.state["HNHT_CHP2System_CHP_runtime"] = np.array([0.0])
+        self.state["total_thermal_load"] = np.array([0.0])
+        self.state["hnht_electricity_consumption"] = np.array([0.0])
+        self.state["hnht_gas_consumption"] = np.array([0.0])
 
     def _set_fmu_params(self):
         """
