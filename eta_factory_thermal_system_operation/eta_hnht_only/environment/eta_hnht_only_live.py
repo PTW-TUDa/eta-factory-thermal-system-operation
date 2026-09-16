@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 from eta_factory_thermal_system_operation.common import metrics
 from eta_factory_thermal_system_operation.common.data_processing import apply_threshold_to_column, replace_nan
+from eta_factory_thermal_system_operation.common.live_safety import verify_live_system_confirmation
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.plot_bidding_log import (
     maybe_render_mbc_bidding_plots_after_episode,
 )
@@ -69,6 +70,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         reward_settings,
         **kwargs: Any,
     ):
+        verify_live_system_confirmation()
         self._config_name = config_name  # live config name
         super().__init__(
             env_id=env_id,
