@@ -21,11 +21,11 @@ def main() -> None:
             "scenario_time_end": "2025-08-20 00:00",
             "use_random_time_slice": True,
             "plot_interval": 1,
-        },
-        "environment_specific": {
-            "record_trajectory": True,
-            "evaluate_rollouts": False,
-            "consider_algorithm_permission": True,
+            "environment": {
+                "record_trajectory": True,
+                "evaluate_rollouts": False,
+                "consider_algorithm_permission": True,
+            },
         },
     }
 

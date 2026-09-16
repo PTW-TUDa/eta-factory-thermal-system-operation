@@ -49,7 +49,7 @@ class IQLSimulationSweep:
         """Train one numbered candidate and run its 14-day evaluation."""
 
         config = load_config(IQL_ROOT / "config.json")
-        config_values = dict(config["agent_specific"])
+        config_values = dict(config["settings"]["agent"])
         n_steps = int(config_values.pop("n_steps"))
         log_interval = int(config_values.pop("log_interval"))
 

@@ -22,6 +22,6 @@ def _load_json(name: str) -> dict:
 )
 def test_mbc_reward_settings_cover_required_keys(config_name: str) -> None:
     data = _load_json(config_name)
-    rs = data["environment_specific"]["reward_settings"]
+    rs = data["settings"]["environment"]["reward_settings"]
     missing = RewardCalculator.REQUIRED_REWARD_SETTINGS_KEYS - rs.keys()
     assert not missing, f"{config_name} missing reward_settings keys: {missing}"

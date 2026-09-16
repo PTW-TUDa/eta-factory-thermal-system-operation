@@ -11,9 +11,9 @@ def main() -> None:
         "settings": {
             "scenario_time_begin": "2024-08-10 01:00",
             "scenario_time_end": "2025-08-20 00:00",
-        },
-        "agent_specific": {
-            "device": "cuda",
+            "agent": {
+                "device": "cuda",
+            },
         },
     }
 

@@ -359,7 +359,7 @@ def main() -> None:
 
     config = json.loads(config_path.read_text(encoding="utf-8"))
     sampling_time_seconds = int(config["settings"]["sampling_time"])
-    environment_config = config["environment_specific"]
+    environment_config = config["settings"]["environment"]
     prepared_data = pd.read_csv(input_path, sep=";", decimal=",", index_col="time", parse_dates=True)
     dataset = build_real_world_dataset(
         prepared_data,

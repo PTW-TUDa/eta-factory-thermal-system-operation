@@ -30,9 +30,9 @@ def main() -> None:
             "scenario_time_begin": scenario_time_begin,
             "scenario_time_end": scenario_time_end,
             "episode_duration": episode_duration,
-        },
-        "environment_specific": {
-            "scenario_time_begin": scenario_time_begin,
+            "environment": {
+                "scenario_time_begin": scenario_time_begin,
+            },
         },
     }
 

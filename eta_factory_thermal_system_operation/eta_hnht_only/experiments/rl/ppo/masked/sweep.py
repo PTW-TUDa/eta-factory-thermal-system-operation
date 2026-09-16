@@ -22,10 +22,10 @@ def main() -> None:
             "episode_duration": SECONDS_PER_DAY * 7,  # 7 days
             "sampling_time": 60 * 3,  # 3 min
             "plot_interval": 9999,
-        },
-        "agent_specific": {
-            "learning_rate": LinearSchedule(0.0004, 0.00002).value,
-            "policy_kwargs": {"net_arch": [256, 128, 64], "activation_fn": th.nn.ReLU},
+            "agent": {
+                "learning_rate": LinearSchedule(0.0004, 0.00002).value,
+                "policy_kwargs": {"net_arch": [256, 128, 64], "activation_fn": th.nn.ReLU},
+            },
         },
     }
 
@@ -39,20 +39,20 @@ def main() -> None:
             "episode_duration": SECONDS_PER_DAY * 90,  # 90 days
             "sampling_time": 60 * 3,  # 3 min
             "plot_interval": 1,
-        },
-        "environment_specific": {
-            "save_wandb_summary_on_render": True,
-            "consider_algorithm_permission": False,
-            "buffer_storage_upper_init_range": [60, 60],
-            "buffer_storage_mid_init_range": [50, 50],
-            "buffer_storage_lower_init_range": [45, 45],
-            "vsi_storage_upper_init_range": [65, 65],
-            "vsi_storage_mid_init_range": [55, 55],
-            "vsi_storage_lower_init_range": [45, 55],
-        },
-        "agent_specific": {
-            "learning_rate": LinearSchedule(0.0004, 0.00002).value,
-            "policy_kwargs": {"net_arch": [256, 128, 64], "activation_fn": th.nn.ReLU},
+            "environment": {
+                "save_wandb_summary_on_render": True,
+                "consider_algorithm_permission": False,
+                "buffer_storage_upper_init_range": [60, 60],
+                "buffer_storage_mid_init_range": [50, 50],
+                "buffer_storage_lower_init_range": [45, 45],
+                "vsi_storage_upper_init_range": [65, 65],
+                "vsi_storage_mid_init_range": [55, 55],
+                "vsi_storage_lower_init_range": [45, 55],
+            },
+            "agent": {
+                "learning_rate": LinearSchedule(0.0004, 0.00002).value,
+                "policy_kwargs": {"net_arch": [256, 128, 64], "activation_fn": th.nn.ReLU},
+            },
         },
     }
 

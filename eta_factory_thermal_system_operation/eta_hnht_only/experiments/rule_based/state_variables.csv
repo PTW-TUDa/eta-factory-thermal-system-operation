@@ -1,9 +1,9 @@
 name;is_agent_action;is_agent_observation;ext_id;is_ext_input;is_ext_output;from_scenario;scenario_id;scenario_scale_mult;ext_scale_mult;low_value;high_value;abort_condition_min;abort_condition_max
-HNHT_CHP1System_control_bSetStatusOnAlgorithm;True;;HNHT.CHP1System.control.bSetStatusOnAlgorithm;True;;;;;;;;;
-HNHT_CHP2System_control_bSetStatusOnAlgorithm;True;;HNHT.CHP2System.control.bSetStatusOnAlgorithm;True;;;;;;;;;
-HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm;True;;HNHT.CondensingBoilerSystem.control.bSetStatusOnAlgorithm;True;;;;;;;;;
-HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm;True;;HNHT.VSIStorageSystem.control.bSetStatusOnAlgorithm;True;;;;;;;;;
-HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm;True;;HNHT.VSIStorageSystem.localSetParameters.bLoadingAlgorithm;True;;;;;;;;;
+HNHT_CHP1System_control_bSetStatusOnAlgorithm;True;;HNHT.CHP1System.control.bSetStatusOnAlgorithm;True;;;;;;0;1;;;
+HNHT_CHP2System_control_bSetStatusOnAlgorithm;True;;HNHT.CHP2System.control.bSetStatusOnAlgorithm;True;;;;;;0;1;;;
+HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm;True;;HNHT.CondensingBoilerSystem.control.bSetStatusOnAlgorithm;True;;;;;;0;1;;;
+HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm;True;;HNHT.VSIStorageSystem.control.bSetStatusOnAlgorithm;True;;;;;;0;1;;;
+HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm;True;;HNHT.VSIStorageSystem.localSetParameters.bLoadingAlgorithm;True;;;;;;0;1;;;
 HNHT_VSIStorageSystem_control_bAlgorithmModeActivated;;;HNHT.VSIStorageSystem.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;
 HNHT_CHP1System_control_bAlgorithmModeActivated;;;HNHT.CHP1System.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;
 HNHT_CHP2System_control_bAlgorithmModeActivated;;;HNHT.CHP2System.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;

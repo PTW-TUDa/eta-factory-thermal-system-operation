@@ -13,12 +13,12 @@ def main() -> None:
             "n_episodes_learn": 1000,
             "scenario_time_begin": "2024-08-10 01:00",
             "scenario_time_end": "2025-08-20 00:00",
-        },
-        "agent_specific": {
-            "learning_starts": 0,  # start learning immediately with the preloaded buffer
-            "exploration_initial_eps": 0.3,
-            "exploration_fraction": 0.02,
-            "gradient_steps": 4,
+            "agent": {
+                "learning_starts": 0,  # start learning immediately with the preloaded buffer
+                "exploration_initial_eps": 0.3,
+                "exploration_fraction": 0.02,
+                "gradient_steps": 4,
+            },
         },
     }
 

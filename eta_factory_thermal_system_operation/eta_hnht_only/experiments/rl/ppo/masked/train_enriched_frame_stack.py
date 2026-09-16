@@ -18,8 +18,10 @@ def main() -> None:
         "paths": {
             "state_file_relpath": "experiments/rl/ppo/masked/state_variables_enriched.csv",
         },
-        "environment_specific": {
-            "frame_stack_size": FRAME_STACK_SIZE,
+        "settings": {
+            "environment": {
+                "frame_stack_size": FRAME_STACK_SIZE,
+            },
         },
     }
 
