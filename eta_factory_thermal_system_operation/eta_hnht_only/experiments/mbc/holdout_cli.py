@@ -111,6 +111,16 @@ def aggregate(config, provenance: dict[str, str]) -> tuple[list[dict[str, Any]],
     return run_rows, comparisons
 
 
+def _registered_provenance(path: Path, current: dict[str, str]) -> dict[str, str]:
+    if not path.is_file():
+        raise FileNotFoundError(f"cannot aggregate without an existing manifest: {path}")
+    registered = json.loads(path.read_text(encoding="utf-8"))["provenance"]
+    for key in ("scenario_sha256", "model_artifact_sha256", "fmu_artifact_sha256"):
+        if registered[key] != current[key]:
+            raise RuntimeError(f"current artifact does not match registered provenance: {key}")
+    return registered
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
@@ -127,6 +137,8 @@ def main() -> None:
         config = smoke_config(config)
     provenance = validate_inputs(config, REPO_ROOT)
     output = _output_root(config)
+    if args.aggregate_only:
+        provenance = _registered_provenance(output / "manifest.json", provenance)
     write_manifest(output / "manifest.json", build_manifest(config, provenance))
     if args.dry_run:
         for run in config.expand_runs():

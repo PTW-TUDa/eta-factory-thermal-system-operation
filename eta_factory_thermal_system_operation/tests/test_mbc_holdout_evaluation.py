@@ -13,6 +13,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.experiments.mbc.holdout 
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.mbc.holdout_cli import (
     _di3_vs_di1,
+    _registered_provenance,
     _summary,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.mbc.holdout_runtime import (
@@ -95,6 +96,23 @@ def test_smoke_command_is_one_day_di3_and_includes_scenario_buffer():
     assert command[command.index("--duration-days") + 1] == "1"
     assert command[command.index("--scenario-end") + 1] == "2025-04-02 00:03"
     assert command[command.index("--forecast-provider") + 1] == "ridge_regression"
+
+
+def test_aggregate_only_preserves_registered_simulation_commit(tmp_path):
+    path = tmp_path / "manifest.json"
+    registered = {
+        "eftso_commit": "simulation-commit",
+        "scenario_sha256": "scenario",
+        "model_artifact_sha256": "model",
+        "fmu_artifact_sha256": "fmu",
+    }
+    path.write_text(json.dumps({"provenance": registered}), encoding="utf-8")
+    current = registered | {"eftso_commit": "aggregation-commit"}
+
+    assert _registered_provenance(path, current) == registered
+
+    with pytest.raises(RuntimeError, match="scenario_sha256"):
+        _registered_provenance(path, current | {"scenario_sha256": "changed"})
 
 
 def test_manifest_refuses_changed_preregistration(tmp_path):
