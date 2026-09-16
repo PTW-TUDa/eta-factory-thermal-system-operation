@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Collection
+from contextlib import nullcontext
 from datetime import datetime
 
 from eta_ctrl import EtaCtrl, log_add_filehandler
 
+from eta_factory_thermal_system_operation.common.live_safety import live_system_confirmation
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
 logging.getLogger("gurobipy").propagate = False
@@ -161,7 +163,7 @@ def run_variants(
     log_filename: str = "output.log",
     live: bool = False,
 ) -> None:
-    """Run HNHT optimization variants using model predictive control (MPC)."""
+    """Run HNHT MPC variants, requiring one interactive confirmation for live operation."""
     log_add_filehandler(filename=log_filename)
 
     selected_variants = set(MPC_VARIANT_NAMES if variant_names is None else variant_names)
@@ -174,20 +176,21 @@ def run_variants(
     if run_timestamp is None:
         run_timestamp = datetime.now().astimezone().isoformat(timespec="minutes").replace(":", "-")
     config_name = "config_live" if live else "config"
-    for name, overwrite in MPC_VARIANTS.items():
-        if name not in selected_variants:
-            continue
-        experiment = EtaCtrl(
-            root_path=HNHT_ROOT,
-            config_name=config_name,
-            config_overwrite={"settings": overwrite},
-            config_relpath="experiments/mpc",
-        )
+    with live_system_confirmation() if live else nullcontext():
+        for name, overwrite in MPC_VARIANTS.items():
+            if name not in selected_variants:
+                continue
+            experiment = EtaCtrl(
+                root_path=HNHT_ROOT,
+                config_name=config_name,
+                config_overwrite={"settings": overwrite},
+                config_relpath="experiments/mpc",
+            )
 
-        experiment.play(
-            series_name="mpc_ICAE_study_V6_noCHP2",
-            run_name=f"mpc_{name}_{run_timestamp}",
-        )
+            experiment.play(
+                series_name="mpc_ICAE_study_V6_noCHP2",
+                run_name=f"mpc_{name}_{run_timestamp}",
+            )
 
 
 def main() -> None:
