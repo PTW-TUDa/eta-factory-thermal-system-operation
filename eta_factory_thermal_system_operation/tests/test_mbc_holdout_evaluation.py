@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# Compact table fixtures are intentionally kept one row per line.
+import json
 from datetime import UTC, datetime
 
 import pytest
@@ -17,6 +17,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.experiments.mbc.holdout_
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.mbc.holdout_runtime import (
     _forecast_metrics,
+    build_manifest,
     evaluation_command,
     smoke_config,
     write_manifest,
@@ -33,6 +34,44 @@ def test_registered_matrix_has_three_independent_windows_and_three_modes():
     assert not any(
         left.overlaps(right) for index, left in enumerate(config.windows) for right in config.windows[index + 1 :]
     )
+
+
+def test_config_rejects_duplicate_window_ids(tmp_path):
+    raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    raw["evaluation_windows"][1]["id"] = raw["evaluation_windows"][0]["id"]
+    path = tmp_path / "duplicate.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+
+    with pytest.raises(HoldoutConfigError, match="duplicate window ids"):
+        load_config(path)
+
+
+def test_config_rejects_overlapping_windows(tmp_path):
+    raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    raw["evaluation_windows"][1]["start"] = "2025-04-10T00:00:00Z"
+    path = tmp_path / "overlap.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+
+    with pytest.raises(HoldoutConfigError, match="overlaps another evaluation window"):
+        load_config(path)
+
+
+def test_manifest_contains_required_reproducibility_metadata():
+    config = load_config(CONFIG_PATH)
+    provenance = {
+        "eftso_commit": "abc",
+        "scenario_sha256": "scenario",
+        "model_artifact_sha256": "model",
+        "fmu_artifact_sha256": "fmu",
+    }
+
+    manifest = build_manifest(config, provenance)
+
+    assert manifest["configuration"]["network_context"] == "HNHT"
+    assert manifest["configuration"]["sampling_time_s"] == 180
+    assert len(manifest["configuration"]["evaluation_windows"]) == 3
+    assert manifest["provenance"] == provenance
+    assert len(manifest["execution"]["run_order"]) == 9
 
 
 def test_window_rejects_non_whole_day_duration():

@@ -197,6 +197,10 @@ def aggregate_run(config: ExperimentConfig, run: EvaluationRun) -> tuple[dict[st
     evaluation = json.loads(evaluation_path.read_text(encoding="utf-8"))
     metrics.update(
         {
+            "electricity_costs_eur": _value(evaluation, "costs", "costs_energy_electrical"),
+            "gas_costs_eur": _value(evaluation, "costs", "costs_energy_gas"),
+            "electrical_consumption_kwh": _value(evaluation, "energy_efficiency", "energy_electrical_consumption"),
+            "gas_consumption_kwh": _value(evaluation, "energy_efficiency", "energy_gas_consumption"),
             "run_id": run.run_id,
             "window_id": run.window.id,
             "window_start": _format_timestamp(run.window.start),
