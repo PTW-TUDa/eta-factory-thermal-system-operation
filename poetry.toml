@@ -1,3 +1,7 @@
 # Configure Poetry to create virtual environments in the project folder
 [virtualenvs]
 in-project = true
+
+# Required for the mutually exclusive CPU/GPU PyTorch variants.
+[installer]
+re-resolve = false

@@ -48,7 +48,7 @@ def _scenario_csv_path(root_path: pathlib.Path, config_name: str) -> pathlib.Pat
     with config_path.open(encoding="utf-8") as f:
         cfg = json.load(f)
     rel = cfg["paths"]["scenarios_relpath"]
-    name = cfg["environment_specific"]["scenario_files"][0]["path"]
+    name = cfg["settings"]["scenario_files"][0]["path"]
     return (root_path / rel / name).resolve()
 
 
@@ -80,15 +80,15 @@ def main() -> None:
             "episode_duration": SECONDS_PER_DAY * 14,  # 14 days
             "sampling_time": 60 * 3,  # 3 min
             "plot_interval": 1,
-        },
-        "environment_specific": {
-            "consider_algorithm_permission": False,
-            "buffer_storage_upper_init_range": [60, 60],
-            "buffer_storage_mid_init_range": [50, 50],
-            "buffer_storage_lower_init_range": [45, 45],
-            "vsi_storage_upper_init_range": [65, 65],
-            "vsi_storage_mid_init_range": [55, 55],
-            "vsi_storage_lower_init_range": [53.5, 53.5],
+            "environment": {
+                "consider_algorithm_permission": False,
+                "buffer_storage_upper_init_range": [60, 60],
+                "buffer_storage_mid_init_range": [50, 50],
+                "buffer_storage_lower_init_range": [45, 45],
+                "vsi_storage_upper_init_range": [65, 65],
+                "vsi_storage_mid_init_range": [55, 55],
+                "vsi_storage_lower_init_range": [53.5, 53.5],
+            },
         },
     }
 

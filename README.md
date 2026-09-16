@@ -9,7 +9,7 @@ The energy- and cost-efficient operation of industrial energy systems is challen
 The Python package is located in `eta_factory_thermal_system_operation/`. The most relevant parts are:
 
 - `eta_hnht_only/`: the HNHT use case. It contains controller implementations, environment definitions, scenario data utilities, evaluation code, and result folders.
-- `eta_hnht_only/experiments/`: self-contained experiment families for automatic control, rule-based debugging, the multi-agent market-based controller (MBC), MPC, RL, and FMU parameter identification, together with their experiment-specific configs and state-variable CSVs. RL algorithms are grouped below `experiments/rl/`, starting with PPO.
+- `eta_hnht_only/experiments/`: self-contained experiment families for automatic control, rule-based debugging, the multi-agent market-based controller (MBC), MPC, RL, and FMU parameter identification, together with their experiment-specific configs and state-variable CSVs.
 - `eta_hnht_only/evaluation/`: shared episode evaluation and plotting scripts.
 - `eta_hnht_only/environment/`: simulation and live environments, the FMU, FMU parameter files, and live OPC UA mappings.
 - `eta_hnht_only/controller/`: controller-side code and configuration for rule-based, MPC, DRL, and market-based control experiments.
@@ -25,26 +25,48 @@ The Python package is located in `eta_factory_thermal_system_operation/`. The mo
 
 If you want to perform experiments or development work, install Poetry first. See the [ETA Ctrl docs](https://eta-ctrl.readthedocs.io/en/latest/guide/development.html) for more information.
 
-### Install Required Packages
+### Install required packages
 
-To install the project along with its development dependencies, navigate to the project folder and execute the following command:
-   ```bash
-   poetry sync
-   ```
+To install the project with CPU-only PyTorch and its development dependencies,
+navigate to the project folder and execute:
 
-Followed by
-   ```bash
-   poetry run pre-commit install
-   ```
+```bash
+poetry sync
+```
+
+For PyTorch-based training, such as IQL and the Stable-Baselines3 algorithms,
+install the CUDA 12.8 PyTorch build to use a supported NVIDIA GPU:
+
+```bash
+poetry sync --extras gpu
+```
+
+This option only enables GPU execution for code implemented with PyTorch. It
+does not accelerate the FMU simulation, environment stepping, data preparation,
+or code using other computational backends. The installation requires a working
+NVIDIA driver, but not a separately installed CUDA Toolkit. Verify that PyTorch
+detects the GPU with:
+
+```bash
+poetry run python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
+```
+
+### Install Git hooks
+
+For development, install the pre-commit hooks after either of the dependency
+installation commands above:
+
+```bash
+poetry run pre-commit install
+```
 
 Pre-commit runs the configured checks before commits, fixes some code style issues automatically, and reports problems that need manual attention.
 
 ### Gurobi
 
-If you want to develop the MPC-module you additionally need to install gurobi on your device and add it to poetry via
-   ```bash
-   poetry add gurobipy
-   ```
+The `gurobipy` Python package is included in the project dependencies and is
+installed by `poetry sync`. Running the MPC experiments additionally requires a
+working Gurobi installation and license.
 
 ### Recommended Extensions
 
@@ -81,26 +103,17 @@ Live experiments require access to the ETA Factory building automation system. T
 poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.automatic.live
 ```
 
-### Monitor a Live Experiment From Another Machine
+Before a live experiment is initialized, the command displays a warning and
+requires the case-sensitive confirmation phrase `LIVE`. Any other input, or a
+non-interactive launch without console input, aborts before a live environment
+can be initialized. This confirmation is an accident safeguard, not an
+authentication mechanism. It must only be given when real-system access and
+all operational safety conditions are available.
 
-`live_experiment_watchdog` is a separate, read-only process. It is intended to run on a different machine from the
-experiment and sends one email when either of two algorithm-permission nodes becomes false after both had been true.
-It does not start, stop, or otherwise interact with an experiment.
-
-Install this project and configure the watchdog machine with a TOML file based on
-`common/live_experiment_watchdog.toml.example`. The default path is
-`eta_factory_thermal_system_operation/common/live_experiment_watchdog.toml`, which is ignored by Git because it
-contains the OPC UA and SMTP credentials:
-
-```powershell
-poetry run python -m eta_factory_thermal_system_operation.common.live_experiment_watchdog
-```
-
-`opcua.username` and `opcua.password` are optional when the endpoint permits anonymous reads.
-
-The watchdog reads `HNHT.CHP1System.control.bAlgorithmModeActivated` and
-`HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated`. It does not alert while both nodes are initially
-false, so it can be started before the experiment.
+New live experiment entry points must use the scoped
+`common.live_safety.live_system_confirmation` helper around both experiment
+construction and execution. The live environment independently verifies this
+confirmation before initializing its parent environment.
 
 ## Simulation Model
 

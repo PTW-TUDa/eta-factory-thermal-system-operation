@@ -13,25 +13,26 @@
         "episode_duration": 86400,
         "n_episodes_play": 1,
         "scenario_time_begin": "2026-01-01 00:00",
-        "scenario_time_end": "2026-01-04 00:00"
-    },
-    "environment_specific": {
-        "action_space_map": "DRLAgentMultiDiscreteActionMap",
-        "scenario_time_begin": "2026-01-01 00:00",
-        "config_name": "live_config/glt_hnht_only_actions",
-        "vol_flow_corr_factor": 1.453,
-        "reward_settings": {
-            "chp1_switching_costs": 0.4,
-            "chp2_switching_costs": 0.4,
-            "chp1_runtime_violation_costs": 25,
-            "chp2_runtime_violation_costs": 25,
-            "CondensingBoiler_switching_costs": 0.1,
-            "vsi_storage_switching_costs": 0.1,
-            "chp1_maintenance_costs": 0.41,
-            "chp2_maintenance_costs": 0.41,
-            "termination_costs": 200,
-            "temperature_costs": 0.004
+        "scenario_time_end": "2026-01-04 00:00",
+        "environment": {
+            "action_space_map": "DRLAgentMultiDiscreteActionMap",
+            "scenario_time_begin": "2026-01-01 00:00",
+            "config_name": "live_config/glt_hnht_only_actions",
+            "vol_flow_corr_factor": 1.453,
+            "reward_settings": {
+                "chp1_switching_costs": 0.4,
+                "chp2_switching_costs": 0.4,
+                "chp1_runtime_violation_costs": 25,
+                "chp2_runtime_violation_costs": 25,
+                "CondensingBoiler_switching_costs": 0.1,
+                "vsi_storage_switching_costs": 0.1,
+                "chp1_maintenance_costs": 0.41,
+                "chp2_maintenance_costs": 0.41,
+                "termination_costs": 200,
+                "temperature_costs": 0.004
+            }
         },
+        "agent": {},
         "scenario_files": [
             {
                 "path": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
@@ -40,6 +41,5 @@
                 "scale_factors": {}
             }
         ]
-    },
-    "agent_specific": {}
+    }
 }

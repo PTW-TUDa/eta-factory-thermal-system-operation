@@ -7,6 +7,7 @@ import sys
 
 from eta_ctrl.core import EtaCtrl
 
+from eta_factory_thermal_system_operation.common.live_safety import live_system_confirmation
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
 logger = logging.getLogger(__name__)
@@ -42,16 +43,17 @@ def _ensure_default_bidding_log_path(root_path: pathlib.Path) -> None:
 
 
 def main() -> None:
-    _apply_mbc_controller_env(ROOT_PATH)
-    _ensure_package_on_sys_path(ROOT_PATH)
-    _ensure_default_bidding_log_path(ROOT_PATH)
+    with live_system_confirmation():
+        _apply_mbc_controller_env(ROOT_PATH)
+        _ensure_package_on_sys_path(ROOT_PATH)
+        _ensure_default_bidding_log_path(ROOT_PATH)
 
-    experiment = EtaCtrl(
-        root_path=ROOT_PATH,
-        config_name=CONFIG_NAME,
-        config_relpath=CONFIG_RELPATH,
-    )
-    experiment.play(series_name=SERIES_NAME, run_name=RUN_NAME)
+        experiment = EtaCtrl(
+            root_path=ROOT_PATH,
+            config_name=CONFIG_NAME,
+            config_relpath=CONFIG_RELPATH,
+        )
+        experiment.play(series_name=SERIES_NAME, run_name=RUN_NAME)
 
 
 if __name__ == "__main__":

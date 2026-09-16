@@ -1,0 +1,43 @@
+from __future__ import annotations
+
+from eta_ctrl.core import EtaCtrl
+
+from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+
+SECONDS_PER_DAY = 24 * 60 * 60
+
+
+def main() -> None:
+    config_overwrite = {
+        "settings": {
+            "scenario_time_begin": "2025-09-26 00:00",
+            "scenario_time_end": "2025-12-01 00:00",
+            "n_environments": 1,
+            "n_episodes_play": 1,
+            "episode_duration": SECONDS_PER_DAY * 14,
+            "plot_interval": 1,
+            "use_random_time_slice": False,
+            "environment": {
+                "consider_algorithm_permission": False,
+                "buffer_storage_upper_init_range": [60, 60],
+                "buffer_storage_mid_init_range": [50, 50],
+                "buffer_storage_lower_init_range": [45, 45],
+                "vsi_storage_upper_init_range": [65, 65],
+                "vsi_storage_mid_init_range": [55, 55],
+                "vsi_storage_lower_init_range": [53.5, 53.5],
+            },
+        },
+    }
+
+    experiment = EtaCtrl(
+        root_path=HNHT_ROOT,
+        config_name="config",
+        config_overwrite=config_overwrite,
+        config_relpath="experiments/rl/sac",
+    )
+
+    experiment.play(series_name="sac_experiment", run_name="experiment_1")
+
+
+if __name__ == "__main__":
+    main()
