@@ -1,6 +1,6 @@
 {
     "setup": {
-        "environment_import": "eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_live.HeatingNetworkHighTemperatureLive",
+        "environment_import": "eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_live_MPC_ICAE.HeatingNetworkHighTemperatureLive",
         "agent_import": "eta_factory_thermal_system_operation.eta_hnht_only.controller.eta_hnht_mpc_agent.HnhtMpcAgent",
         "norm_wrapper_obs": false,
         "norm_wrapper_reward": false
