@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-from eta_ctrl.config import ConfigRun
+from eta_ctrl.config import RunInfo
 from eta_ctrl.envs import LiveEnv, StateConfig
 from eta_ctrl.util.type_annotations import TimeStep
 
@@ -52,7 +52,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
     def __init__(  # noqa: PLR0913
         self,
         env_id: int,
-        config_run: ConfigRun,
+        run_info: RunInfo,
         seed: int | None = None,
         verbose: int = 2,
         callback: Callable | None = None,
@@ -72,7 +72,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         self._config_name = config_name  # live config name
         super().__init__(
             env_id=env_id,
-            config_run=config_run,
+            run_info=run_info,
             sampling_time=sampling_time,
             episode_duration=episode_duration,
             state_config=state_config,
@@ -89,7 +89,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         self.reward_settings = reward_settings
         self.consider_algorithm_permission = consider_algorithm_permission
 
-        self.config_path = Path(self.series_results_path) / f"{self.config_run.name}_info.json"
+        self.config_path = Path(self.series_results_path) / f"{self.run_info.name}_info.json"
 
         self.state_config = state_config
 
@@ -314,7 +314,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         self.episode_df = self.episode_df.bfill().infer_objects(copy=False)
         self.episode_df["time"] = self.episode_df["time"].dt.strftime("%Y-%m-%d %H:%M:%S")  # render expects strings
 
-        file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
+        file_name_prefix = f"{self.run_info.name}_{self.n_episodes:03d}-{self.env_id:02d}"
         render_result = LiveEpisodeRenderer(self.series_results_path, self.sampling_time, self.episode_duration).render(
             self.episode_df, file_name_prefix, save_raw=True
         )
@@ -330,7 +330,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
 
         maybe_render_mbc_bidding_plots_after_episode(
             series_results_path=self.series_results_path,
-            config_run=self.config_run,
+            config_run=self.run_info,
             file_name_prefix=file_name_prefix,
         )
 

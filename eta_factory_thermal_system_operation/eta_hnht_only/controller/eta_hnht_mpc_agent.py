@@ -11,7 +11,6 @@ import numpy as np
 import pandas as pd
 from eta_ctrl.agents import MpcAgent
 from pyomo.environ import Var
-from pyomo.opt import TerminationCondition
 
 if TYPE_CHECKING:
     from typing import Any
@@ -270,24 +269,6 @@ class HnhtMpcAgent(MpcAgent):
         )
         return prepared_df
 
-    # Function needed as long as the MaxTimeLimit is not caught by eta_ctrl
-    def handle_solve_failed(self, result: Any) -> None:
-        termination = result.solver.termination_condition
-
-        if termination == TerminationCondition.maxTimeLimit:
-            solver_model = getattr(self.solver, "_solver_model", None)
-            solution_count = getattr(solver_model, "SolCount", 0)
-
-            if solution_count > 0:
-                self.solver.load_vars()
-                log.warning(
-                    "Gurobi terminated because of MaxTimeLimit; continuing with best solution from %s found solutions.",
-                    solution_count,
-                )
-                return
-
-        super().handle_solve_failed(result)
-
     # Solve for measuring the solving time of the runs
     def solve(self):
         start = time.perf_counter()
@@ -342,7 +323,7 @@ class HnhtMpcAgent(MpcAgent):
     ) -> None:
         results_path = Path(self.env.get_attr("series_results_path", 0)[0])
         results_path.mkdir(parents=True, exist_ok=True)
-        run_name = self.env.get_attr("config_run", 0)[0].name
+        run_name = self.env.get_attr("run_info", 0)[0].name
         csv_path = results_path / f"{run_name}_mpc_solving_times.csv"
         file_exists = csv_path.exists()
         environment_step = self.env.get_attr("n_steps", 0)[0]

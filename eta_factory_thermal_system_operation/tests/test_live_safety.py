@@ -56,7 +56,7 @@ def test_live_environment_checks_confirmation_before_parent_initialization(monke
     with pytest.raises(LiveSystemNotAuthorizedError, match="not authorized"):
         HeatingNetworkHighTemperatureLive(
             env_id=1,
-            config_run=None,  # type: ignore[arg-type]
+            run_info=None,  # type: ignore[arg-type]
             episode_duration=60,
             sampling_time=60,
             action_space_map="AutomaticActionMap",
