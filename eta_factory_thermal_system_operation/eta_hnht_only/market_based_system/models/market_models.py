@@ -97,8 +97,6 @@ def double_auction(parameters: dict[str, Any]) -> list[dict[str, Any]]:
                 sells_accepted = True
             else:
                 del sells_stored[last_sell["id"]]
-                if len(trades) > 0 and len(sells_stored) == 0:
-                    return trades
         except (IndexError, StopIteration):
             sells_accepted = True
         try:
@@ -108,8 +106,6 @@ def double_auction(parameters: dict[str, Any]) -> list[dict[str, Any]]:
                 buys_accepted = True
             else:
                 del buys_stored[last_buy["id"]]
-                if len(trades) > 0 and len(buys_stored) == 0:
-                    return trades
         except (IndexError, StopIteration):
             buys_accepted = True
         if sells_accepted and buys_accepted:

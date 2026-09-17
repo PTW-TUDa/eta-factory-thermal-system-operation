@@ -79,3 +79,47 @@ def test_double_auction_one_large_buy_many_small_sells_clears_with_strict_min_ac
     total_cleared = sum(t["quantity"] for t in trades if t["trade_type"] == "buy")
     assert total_cleared > 0
     assert total_cleared == 15.0, "Should clear all three sell orders (5+5+5)"
+
+
+def test_double_auction_rejects_tiny_partial_sell_below_strict_minimum():
+    book = [
+        order_msg("consumer", "HNHT", "buy", 900, 0, 0.004409, 0.2, 0.0, None),
+        order_msg("chp", "HNHT", "sell", 900, 0, 6.0, 0.1, 1.0, None),
+    ]
+
+    trades = double_auction({"model_inputs": {"order_book": book, "market_id": "HNHT"}, "model_parameters": {}})
+
+    assert trades == []
+
+
+def test_double_auction_accepts_partial_sell_at_or_above_minimum():
+    book = [
+        order_msg("consumer", "HNHT", "buy", 900, 0, 6.0, 0.2, 0.0, None),
+        order_msg("seller", "HNHT", "sell", 900, 0, 10.0, 0.1, 0.5, None),
+    ]
+
+    trades = double_auction({"model_inputs": {"order_book": book, "market_id": "HNHT"}, "model_parameters": {}})
+
+    assert sum(trade["quantity"] for trade in trades if trade["trade_type"] == "buy") == 6.0
+
+
+def test_double_auction_rejects_partial_sell_below_minimum():
+    book = [
+        order_msg("consumer", "HNHT", "buy", 900, 0, 4.0, 0.2, 0.0, None),
+        order_msg("seller", "HNHT", "sell", 900, 0, 10.0, 0.1, 0.5, None),
+    ]
+
+    trades = double_auction({"model_inputs": {"order_book": book, "market_id": "HNHT"}, "model_parameters": {}})
+
+    assert trades == []
+
+
+def test_double_auction_rejects_partial_buy_below_minimum():
+    book = [
+        order_msg("buyer", "HNHT", "buy", 900, 0, 10.0, 0.2, 0.5, None),
+        order_msg("seller", "HNHT", "sell", 900, 0, 4.0, 0.1, 0.0, None),
+    ]
+
+    trades = double_auction({"model_inputs": {"order_book": book, "market_id": "HNHT"}, "model_parameters": {}})
+
+    assert trades == []
