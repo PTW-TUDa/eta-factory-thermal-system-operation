@@ -207,25 +207,13 @@ class ThreeNetworksCore(SimEnv):
         # HNHT_CHP1System_P_el and HNHT_CHP2System_P_el are already in kW, pumps are converted in state var definition
 
         # Consumption is positive, production is negative
-        self.state["hnht_electricity_consumption"] = (
+        self.state["electricity_consumption"] = (
             self.state["HNHT_CHP1System_P_el"]
             + self.state["HNHT_CHP1System_PU32x_P_el"]
             + self.state["HNHT_CHP2System_P_el"]
             + self.state["HNHT_CHP2System_PU32x_P_el"]
             + self.state["HNHT_VSIStorageSystem_PU305_P_el"]
             + self.state["HNHT_VSIStorageSystem_PU306_P_el"]
-        )  # unit kW
-
-        self.state["hnht_gas_consumption"] = (
-            self.state["HNHT_CHP1System_P_gas"]
-            + self.state["HNHT_CHP2System_P_gas"]
-            + self.state["HNHT_CondensingBoilerSystem_P_gas"]
-        )  # unit kW
-
-        # Core net electrical power includes all modeled pumps and devices; CHP generation stays negative.
-        # The factory scenario reference is separate because it may overlap these modeled loads.
-        self.state["core_electricity_consumption"] = (
-            self.state["hnht_electricity_consumption"]
             + self.state["HNHT_HNLT_HeatExchanger1System_PU215_P_el"]
             + self.state["HNHT_HNLT_HeatExchanger1System_PU315_P_el"]
             + self.state["HNHT_HNLT_HeatPump1System_P_el"]
@@ -240,8 +228,13 @@ class ThreeNetworksCore(SimEnv):
             + self.state["CN_eChillerSystem_PU138_P_el"]
             + self.state["CN_HVFASystem_PU7x0_P_el"]
             + self.state["CN_HVFASystem_PUx05_P_el"]
-        )  # kW; all electrical inputs are already scaled in the state-variable CSV
-        self.state["core_gas_consumption"] = self.state["hnht_gas_consumption"]
+        )  # kW; CHP generation is negative and pump inputs are scaled in the state-variable CSV
+
+        self.state["gas_consumption"] = (
+            self.state["HNHT_CHP1System_P_gas"]
+            + self.state["HNHT_CHP2System_P_gas"]
+            + self.state["HNHT_CondensingBoilerSystem_P_gas"]
+        )  # kW
 
         # the target temperature in the HNHT is 55°C for building mode and 70 for production mode
         target_temperature = 70 if self.state["bProductionModeActivated"] else 55
@@ -263,11 +256,6 @@ class ThreeNetworksCore(SimEnv):
         self._update_runtime(
             "HNHT_CHP2System_CHP_bStatusOn",
             "HNHT_CHP2System_CHP_runtime",
-        )
-
-        self._update_runtime(
-            "HNHT_VSIStorageSystem_controlState_bStatusOn",
-            "HNHT_VSIStorageSystem_runtime",
         )
 
     def _update_runtime(self, status_key: str, runtime_key: str) -> None:
@@ -296,10 +284,12 @@ class ThreeNetworksCore(SimEnv):
         :param options: Additional reset options.
         :return: Info dictionary.
         """
-        # calulcate chp runtime as it is needed as agent observation
+        # Initialize derived values before ETA Ctrl logs the initial state.
         self.state["HNHT_CHP1System_CHP_runtime"] = np.array([0.0])
         self.state["HNHT_CHP2System_CHP_runtime"] = np.array([0.0])
         self.state["total_thermal_load"] = np.array([0.0])
+        self.state["electricity_consumption"] = np.array([0.0])
+        self.state["gas_consumption"] = np.array([0.0])
 
         # Set FMU parameters (must happen before parent _reset calls _init_simulator)
         self._set_fmu_params()

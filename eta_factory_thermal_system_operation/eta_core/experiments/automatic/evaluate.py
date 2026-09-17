@@ -15,12 +15,12 @@ CONFIG_EXPERIMENT_PLAY = {
         "use_random_time_slice": False,
         "n_environments": 1,
         "n_episodes_play": 1,
-        "episode_duration": 180,  # 1 hour
+        "episode_duration": 180,  # one 3-minute step
         "sampling_time": 180,  # 3 min
         "plot_interval": 1,
-    },
-    "environment_specific": {
-        "consider_algorithm_permission": False,
+        "environment": {
+            "consider_algorithm_permission": False,
+        },
     },
 }
 

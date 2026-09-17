@@ -163,8 +163,8 @@ class Plotter:
                 axes[4].step(times, y[column], where="post", label=label)
             axes[4].set(title="Scenario Information", ylabel="True / False", yticks=[0, 1], ylim=(-0.1, 1.1))
 
-            axes[5].plot(times, y["core_electricity_consumption"], color="orange", label="Core net electricity")
-            axes[5].plot(times, y["core_gas_consumption"], color="saddlebrown", label="Core gas")
+            axes[5].plot(times, y["electricity_consumption"], color="orange", label="Core net electricity")
+            axes[5].plot(times, y["gas_consumption"], color="saddlebrown", label="Core gas")
             axes[5].plot(
                 times,
                 y["eta_without_hnht_electric_power"],

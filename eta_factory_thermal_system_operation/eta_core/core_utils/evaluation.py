@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from eta_factory_thermal_system_operation.common import metrics
+from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
 
 def np_encoder(obj):
@@ -38,7 +39,7 @@ class EpisodeEvaluator:
     def calc_energy_costs(
         sampling_time: float,
         p_chp: float,
-        p_hnht: float,
+        p_core: float,
         p_eta_without_hnht: float,
         c_el_price: float,
         c_feed_in_tariff: float,
@@ -54,8 +55,8 @@ class EpisodeEvaluator:
         p_chp : float
             CHP electric power generation in kW.
             Expected as negative generation value.
-        p_hnht : float
-            Net electric power of the HNHT system in kW.
+        p_core : float
+            Net electric power of the modeled core in kW.
             Consumption is positive, generation is negative.
         p_eta_without_hnht : float
             Electric power of the factory without HNHT in kW.
@@ -90,22 +91,22 @@ class EpisodeEvaluator:
         - Remunerations are negative
         - p_chp is always < 0
         """
-        p_eta = p_hnht + p_eta_without_hnht
+        p_eta = p_core + p_eta_without_hnht
         sampling_time_in_hours = sampling_time / SECONDS_PER_HOUR
 
         costs_el = 0
         remuneration_feed_in = 0
         remuneration_self_consumption = 0
 
-        if p_hnht >= 0:
-            # electricity purchased for HNHT
-            costs_el = p_hnht * c_el_price * sampling_time_in_hours
+        if p_core >= 0:
+            # electricity purchased for the modeled core
+            costs_el = p_core * c_el_price * sampling_time_in_hours
 
         else:
-            # HNHT electricity that offsets factory demand
-            hnht_self_consumption = min(-p_hnht, max(p_eta_without_hnht, 0))
+            # Core electricity that offsets factory demand
+            core_self_consumption = min(-p_core, max(p_eta_without_hnht, 0))
 
-            costs_el = -hnht_self_consumption * c_el_price * sampling_time_in_hours
+            costs_el = -core_self_consumption * c_el_price * sampling_time_in_hours
 
         # remuneration for self consumption of chp el production only for other consumers without chp
         # p_chp always < 0
@@ -180,7 +181,8 @@ class EpisodeEvaluator:
         }
 
     def _load_system_data(self) -> dict:
-        system_json = Path(__file__).resolve().parent.parent / "data" / "eta_hnht_only_system.json"
+        # CHP cost and runtime parameters are shared with the HNHT experiment.
+        system_json = HNHT_ROOT / "data" / "eta_hnht_only_system.json"
         with system_json.open("r") as file:
             return json.load(file)
 
@@ -201,16 +203,17 @@ class EpisodeEvaluator:
         electrical_production = abs(
             (self.episode_df["HNHT_CHP1System_P_el"] + self.episode_df["HNHT_CHP2System_P_el"]) * sampling_time_in_hours
         ).sum()
-        electrical_consumption = abs(
+        # The total is signed net power. Subtract CHP generation to recover all
+        # modeled electrical loads across HNHT, HNLT, and CN.
+        electrical_consumption = (
             (
-                self.episode_df["HNHT_CHP1System_PU32x_P_el"]
-                + self.episode_df["HNHT_CHP2System_PU32x_P_el"]
-                + self.episode_df["HNHT_VSIStorageSystem_PU305_P_el"]
-                + self.episode_df["HNHT_VSIStorageSystem_PU306_P_el"]
+                self.episode_df["electricity_consumption"]
+                - self.episode_df["HNHT_CHP1System_P_el"]
+                - self.episode_df["HNHT_CHP2System_P_el"]
             )
             * sampling_time_in_hours
         ).sum()
-        gas = (self.episode_df["hnht_gas_consumption"] * sampling_time_in_hours).sum()
+        gas = (self.episode_df["gas_consumption"] * sampling_time_in_hours).sum()
         return {
             "energy_electrical_consumption": electrical_consumption,
             "energy_electrical_production": electrical_production,
@@ -228,7 +231,7 @@ class EpisodeEvaluator:
                 p_chp=(
                     self.episode_df["HNHT_CHP1System_P_el"].iloc[i] + self.episode_df["HNHT_CHP2System_P_el"].iloc[i]
                 ),
-                p_hnht=self.episode_df["hnht_electricity_consumption"].iloc[i],
+                p_core=self.episode_df["electricity_consumption"].iloc[i],
                 p_eta_without_hnht=self.episode_df["eta_without_hnht_electric_power"].iloc[i],
                 c_el_price=self.episode_df["price_electricity_00h"].iloc[i],
                 c_feed_in_tariff=self.episode_df["feed_in_tariff"].iloc[i],
@@ -244,7 +247,7 @@ class EpisodeEvaluator:
         )
         costs_energy_gas = float(
             metrics.calcuate_energy_costs(
-                self.episode_df["hnht_gas_consumption"],
+                self.episode_df["gas_consumption"],
                 self.episode_df["price_gas_00h"],
                 sampling_time=self.sampling_time,
             )
@@ -324,7 +327,7 @@ class EpisodeEvaluator:
 
         co2_emissions_electrical = float(
             (
-                self.episode_df["hnht_electricity_consumption"]
+                self.episode_df["electricity_consumption"]
                 * sampling_time_in_hours
                 * self.episode_df["electricity_CO2_intensity_gCO2_per_kWh"]
             ).sum()
@@ -332,7 +335,7 @@ class EpisodeEvaluator:
         )
         co2_emissions_gas = float(
             (
-                self.episode_df["hnht_gas_consumption"]
+                self.episode_df["gas_consumption"]
                 * sampling_time_in_hours
                 * self.episode_df["gas_CO2_intensity_gCO2_per_kWh"]
             ).sum()
@@ -495,21 +498,21 @@ class EpisodeEvaluator:
     def evaluate_hnht_only_sim2real_gap(self, real_scenario_path: Path, save_name: Path | None = None) -> dict:
         # Simulation
         electrical_energy_sim = metrics.calculate_total_energy_consumption(
-            self.episode_df["hnht_electricity_consumption"], self.sampling_time
+            self.episode_df["electricity_consumption"], self.sampling_time
         )
 
         gas_energy_sim = metrics.calculate_total_energy_consumption(
-            self.episode_df["hnht_gas_consumption"], self.sampling_time
+            self.episode_df["gas_consumption"], self.sampling_time
         )
 
         # Real
         episode_df_real = pd.read_csv(real_scenario_path, sep=";", decimal=",")
         electrical_energy_real = metrics.calculate_total_energy_consumption(
-            episode_df_real["hnht_electricity_consumption"], self.sampling_time
+            episode_df_real["electricity_consumption"], self.sampling_time
         )
 
         gas_energy_real = metrics.calculate_total_energy_consumption(
-            episode_df_real["hnht_gas_consumption"], self.sampling_time
+            episode_df_real["gas_consumption"], self.sampling_time
         )
 
         # Simulation vs. Real
