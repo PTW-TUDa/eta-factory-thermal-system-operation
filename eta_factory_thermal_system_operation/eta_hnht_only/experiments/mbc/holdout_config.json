@@ -1,5 +1,5 @@
 {
-  "experiment_id": "EXP-2026-09-15-hnht-forecast-holdout-v1",
+  "experiment_id": "EXP-2026-09-17-hnht-forecast-holdout-after-mbc-fixes-v2",
   "network_context": "HNHT",
   "validated_base_commit": "6917690c22625791f4939b617e9a6ce2cd763641",
   "scenario": "data/ETAFactory_HNHT_ScenarioData.csv",
