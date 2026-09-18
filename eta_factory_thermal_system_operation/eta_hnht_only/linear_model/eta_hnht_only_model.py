@@ -51,12 +51,12 @@ class HNHTonlyModel(PyomoModel):
         )
         system.CHP2.set_parameters(
             {
-                "efficiency_th": 0.001,  # 0.668,
-                "efficiency_el": 0.001,  # 0.282,
-                "Q_th_intercept": 0,  # 5.207,
-                "Q_th_slope": 0,  # 10.579,
-                "P_el_max": 0,  # 8.5,
-                "switch_cost": 10000,  # 0.4,
+                "efficiency_th": 0.668,
+                "efficiency_el": 0.282,
+                "Q_th_intercept": 5.207,
+                "Q_th_slope": 10.579,
+                "P_el_max": 8.5,
+                "switch_cost": 0.4,
                 "min_runtime_seconds": 10800,
             }
         )
