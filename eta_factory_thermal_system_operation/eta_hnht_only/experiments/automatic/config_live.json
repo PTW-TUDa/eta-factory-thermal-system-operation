@@ -12,7 +12,7 @@
     },
     "settings": {
         "sampling_time": 60,
-        "episode_duration": 259200,
+        "episode_duration": 262800,
         "sim_steps_per_sample": 1,
         "n_episodes_play": 1,
         "scenario_time_begin": "2026-01-01 00:00",

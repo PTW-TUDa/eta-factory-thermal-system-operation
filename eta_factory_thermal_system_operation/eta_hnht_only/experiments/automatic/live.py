@@ -1,16 +1,24 @@
 from __future__ import annotations
 
+import logging
+
 from eta_ctrl.core import EtaCtrl
 
 from eta_factory_thermal_system_operation.common.live_safety import live_system_confirmation
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
+SECONDS_PER_MINUTE = 60
+SECONDS_PER_HOUR = 60 * 60
+SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
+logger = logging.getLogger(__name__)
+
 
 def main() -> None:
     ## --- settings for every experiment --- ##
 
-    series_name = "eta_hnht_only_live_ICAE_study_noCHP2"
-    run_name = "baseline_for_v6_noCHP2"
+    series_name = "eta_hnht_only_live_xxx"
+    run_name = "experiment_1"
+    episode_duration = SECONDS_PER_DAY * 3  # 3 days
 
     ## --- start live env --- ##
 
@@ -21,6 +29,7 @@ def main() -> None:
         "settings": {
             "scenario_time_begin": scenario_time_begin,
             "scenario_time_end": scenario_time_end,
+            "episode_duration": episode_duration,
             "environment": {
                 "scenario_time_begin": scenario_time_begin,
             },
