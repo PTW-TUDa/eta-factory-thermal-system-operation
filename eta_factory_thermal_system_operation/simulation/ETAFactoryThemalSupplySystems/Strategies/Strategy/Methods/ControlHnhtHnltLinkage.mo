@@ -10,7 +10,7 @@ model ControlHnhtHnltLinkage
 
   input ETAFactoryThemalSupplySystems.ThermalNetworks.Interfaces.thermalNetworkState hnltState annotation (Placement(transformation(extent={{80,-120},{100,-100}})));
   ETAFactoryThemalSupplySystems.ThermalNetworks.Interfaces.hnhtHnltLinkageControl hnhtHnltLinkageControl annotation (Placement(transformation(extent={{-8,-120},{12,-100}})));
-  Modelica.Blocks.Logical.OnOffController Controller_HeatPump_HNHT(bandwidth=6)  annotation (Placement(transformation(extent={{-10,20},{10,40}})));
+  Modelica.Blocks.Logical.OnOffController Controller_HeatPump_HNHT(bandwidth=4)  annotation (Placement(transformation(extent={{-10,20},{10,40}})));
   Modelica.Blocks.Logical.OnOffController Controller_HeatPump_HNLT(bandwidth=4) annotation (Placement(transformation(extent={{-10,-20},{10,0}})));
   ThermalSystemsControlLib.BaseClasses.Utilities.RangeCheck RangeCheck_HNHT(fRestoreDifference=5) annotation (Placement(transformation(extent={{-80,40},{-60,60}})));
   ThermalSystemsControlLib.BaseClasses.Utilities.RangeCheck RangeCheck_HNLT(fRestoreDifference=5) annotation (Placement(transformation(extent={{-80,0},{-60,20}})));
@@ -27,13 +27,13 @@ equation
 
   //heat exchanger 1 control
   Controller_HeatExchanger1.u = hnltState.fMidTemperature;
-  Controller_HeatExchanger1.reference = strategyState.fTargetTemperature_HNLT_Heating;
+  Controller_HeatExchanger1.reference = strategyState.fTargetTemperature_HNLT_Heating - fOffset_TargetTemperature_HeatExchanger1;
   hnhtHnltLinkageControl.bSetStatusOn_HeatExchanger1 = Controller_HeatExchanger1.y;
 
   //heat pump control
   Controller_HeatPump_HNHT.u = hnhtState.fLowerTemperature;
   Controller_HeatPump_HNHT.reference = strategyState.fTargetTemperature_HNHT_Heating+fOffset_TargetTemperature_HeatPump;
-  Controller_HeatPump_HNLT.u = strategyState.fFeedTemperature_HNLT_Cooling - fOffset_TargetTemperature_HeatPump_Permission;
+  Controller_HeatPump_HNLT.u = strategyState.fTargetTemperature_HNLT_Cooling - fOffset_TargetTemperature_HeatPump_Permission;
   Controller_HeatPump_HNLT.reference = hnltState.fMidTemperature;
   hnhtHnltLinkageControl.bSetStatusOn_HeatPump =Controller_HeatPump_HNHT.y and Controller_HeatPump_HNLT.y;
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(coordinateSystem(preserveAspectRatio=false)));

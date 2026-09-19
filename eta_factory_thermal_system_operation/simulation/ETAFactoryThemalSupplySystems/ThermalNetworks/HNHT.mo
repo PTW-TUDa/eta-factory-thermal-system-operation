@@ -194,7 +194,7 @@ model HNHT
   Modelica.Blocks.Math.Gain kW_to_W3(k=1000) annotation (Placement(transformation(
         extent={{-4,-4},{4,4}},
         rotation=90,
-        origin={80,-42})));
+        origin={64,-42})));
   Modelica.Blocks.Interfaces.RealInput fVolumeFlow_StaticHeating "Input signal connector" annotation (Placement(transformation(
         extent={{-20,-20},{20,20}},
         rotation=90,
@@ -209,7 +209,7 @@ model HNHT
   Modelica.Blocks.Math.Gain m3h_to_kgs3(k=1/3.6) annotation (Placement(transformation(
         extent={{-4,-4},{4,4}},
         rotation=90,
-        origin={40,-30})));
+        origin={30,-50})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.PressureDrop CondensingBoilerSystem_pressureDrop(
     redeclare package Medium = Medium,                                                                      dp_nominal(displayUnit="Pa") = CondensingBoilerSystem_dp_nominal, m_flow_nominal=0.3)
                                                                                                                                                                                                 annotation (Placement(transformation(
@@ -256,14 +256,14 @@ model HNHT
         extent={{-10,-10},{10,10}},
         rotation=90,
         origin={-120,-30})));
-  Modelica.Blocks.Math.Add add annotation (Placement(transformation(
-        extent={{-10,-10},{10,10}},
-        rotation=90,
-        origin={40,-50})));
   Modelica.Blocks.Math.Add add1 annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=90,
-        origin={80,-62})));
+        origin={30,-70})));
+  Modelica.Blocks.Math.Add add2 annotation (Placement(transformation(
+        extent={{-10,-10},{10,10}},
+        rotation=90,
+        origin={64,-66})));
 equation
   //states
   localState1.fUpperTemperature =BufferStorage.localStorageState.fUpperTemperature;
@@ -309,7 +309,7 @@ equation
                                                                                                       color={0,127,255}));
   connect(VSIStorageSystem.port_b1, pipe12.port_a) annotation (Line(points={{36,72.1818},{36,74},{2,74}},
                                                                                                      color={0,127,255}));
-  connect(pipe8.port_b, HNHT_Consumer.port_a) annotation (Line(points={{90,20},{90,10},{78,10}}, color={0,127,255}));
+  connect(pipe8.port_b,HNHT_Consumer. port_a) annotation (Line(points={{90,20},{90,10},{78,10}}, color={0,127,255}));
   connect(HNHT_Consumer.port_b, pipe9.port_a) annotation (Line(points={{78,-10},{78,-16},{80,-16},{80,-20}}, color={0,127,255}));
   connect(CondensingBoilerSystem.port_a, CondensingBoilerSystem_pressureDrop.port_b) annotation (Line(points={{-100,-10},{-100,-20},{-96,-20}}, color={0,127,255}));
   connect(CondensingBoilerSystem_pressureDrop.port_a, pipe5.port_b) annotation (Line(points={{-76,-20},{-66,-20}}, color={0,127,255}));
@@ -332,13 +332,13 @@ equation
   connect(pipe9.port_a, port_consumer_return) annotation (Line(points={{80,-20},{168,-20},{168,-60},{182,-60}}, color={0,127,255}));
   connect(boundary.ports[1], pipe9.port_a) annotation (Line(points={{140,-40},{100,-40},{100,-20},{80,-20}}, color={0,127,255}));
   connect(pipe8.port_b, port_consumer_feed) annotation (Line(points={{90,20},{164,20},{164,60},{180,60}}, color={0,127,255}));
-  connect(kW_to_W3.u, add1.y) annotation (Line(points={{80,-46.8},{80,-51}}, color={0,0,127}));
-  connect(fHeatFlowRate_CentralMachineHeating, add1.u2) annotation (Line(points={{96,-120},{96,-82},{86,-82},{86,-74}}, color={0,0,127}));
-  connect(add1.u1, fHeatFlowRate_StaticHeating) annotation (Line(points={{74,-74},{-80,-74},{-80,-120}}, color={0,0,127}));
-  connect(m3h_to_kgs3.u, add.y) annotation (Line(points={{40,-34.8},{40,-39}}, color={0,0,127}));
-  connect(add.u2, fVolumeFlow_CentralMachineHeating) annotation (Line(points={{46,-62},{46,-84},{152,-84},{152,-120}}, color={0,0,127}));
-  connect(fVolumeFlow_StaticHeating, add.u1) annotation (Line(points={{-40,-120},{-40,-62},{34,-62}}, color={0,0,127}));
-  connect(kW_to_W3.y, HNHT_Consumer.Q_flow) annotation (Line(points={{80,-37.6},{88,-37.6},{88,-14},{56,-14},{56,0},{66,0}}, color={0,0,127}));
-  connect(m3h_to_kgs3.y, HNHT_Consumer.m_flow_in) annotation (Line(points={{40,-25.6},{40,-22},{50,-22},{50,10},{66,10}}, color={0,0,127}));
+  connect(kW_to_W3.y,HNHT_Consumer. Q_flow) annotation (Line(points={{64,-37.6},{56,-37.6},{56,0},{66,0}},                   color={0,0,127}));
+  connect(m3h_to_kgs3.y,HNHT_Consumer. m_flow_in) annotation (Line(points={{30,-45.6},{30,-22},{50,-22},{50,10},{66,10}}, color={0,0,127}));
+  connect(m3h_to_kgs3.u, add1.y) annotation (Line(points={{30,-54.8},{30,-59}}, color={0,0,127}));
+  connect(fVolumeFlow_StaticHeating, add1.u1) annotation (Line(points={{-40,-120},{-40,-82},{24,-82}}, color={0,0,127}));
+  connect(fVolumeFlow_CentralMachineHeating, add1.u2) annotation (Line(points={{152,-120},{152,-94},{50,-94},{50,-82},{36,-82}}, color={0,0,127}));
+  connect(kW_to_W3.u, add2.y) annotation (Line(points={{64,-46.8},{64,-55}}, color={0,0,127}));
+  connect(add2.u1, fHeatFlowRate_StaticHeating) annotation (Line(points={{58,-78},{48,-78},{48,-96},{-14,-96},{-14,-120},{-80,-120}}, color={0,0,127}));
+  connect(fHeatFlowRate_CentralMachineHeating, add2.u2) annotation (Line(points={{96,-120},{96,-86},{70,-86},{70,-78}}, color={0,0,127}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(coordinateSystem(preserveAspectRatio=false)));
 end HNHT;

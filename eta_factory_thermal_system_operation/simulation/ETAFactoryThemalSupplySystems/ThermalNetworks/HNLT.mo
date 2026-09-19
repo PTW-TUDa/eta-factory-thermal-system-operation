@@ -100,7 +100,7 @@ model HNLT
   Modelica.Blocks.Math.Gain m3h_to_kgs1(k=1/3.6) annotation (Placement(transformation(
         extent={{-4,-4},{4,4}},
         rotation=90,
-        origin={-70,-18})));
+        origin={-48,-22})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe1(
     length=1,
     diameter=0.05,
@@ -127,13 +127,6 @@ model HNLT
         extent={{-20,-20},{20,20}},
         rotation=90,
         origin={-120,-120})));
-  ThermalSystemsControlLib.Components.Consumer.IdealConsumerSystem_DefinedMassFlow HNLT_Consumer(
-    redeclare package Medium = Medium,
-    V_int=0.005,
-    T_start=T_start_upper_HNLT) annotation (Placement(transformation(
-        extent={{-10,-10},{10,10}},
-        rotation=270,
-        origin={120,2})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe5(
     length=1,
     diameter=0.05,
@@ -152,18 +145,6 @@ model HNLT
         extent={{10,10},{-10,-10}},
         rotation=90,
         origin={98,30})));
-  Modelica.Blocks.Interfaces.RealInput fHeatFlowRate_OuterCapillaryTubeMats "Input signal connector" annotation (Placement(transformation(
-        extent={{-20,-20},{20,20}},
-        rotation=90,
-        origin={120,-120})));
-  Modelica.Blocks.Interfaces.RealInput fVolumeFlow_OuterCapillaryTubeMats "Input signal connector" annotation (Placement(transformation(
-        extent={{-20,-20},{20,20}},
-        rotation=90,
-        origin={154,-120})));
-  Modelica.Blocks.Math.Gain m3h_to_kgs3(k=1/3.6) annotation (Placement(transformation(
-        extent={{-4,-4},{4,4}},
-        rotation=90,
-        origin={154,-78})));
   ThermalSystemsControlLib.Components.Pipes.PhysicalModels.Pipe pipe11(
     length=1,
     diameter=0.05,
@@ -236,18 +217,21 @@ model HNLT
         extent={{10,10},{-10,-10}},
         rotation=90,
         origin={62,-90})));
+  ThermalSystemsControlLib.Applications.ETA_Factory.Systems.HNLT.OuterCapillaryTubeMatsSystem
+                                            OuterCapillaryTubeMats(redeclare package Medium = Medium)
+                                                                   annotation (Placement(transformation(extent={{112,12},{132,-8}})));
+  Modelica.Blocks.Math.Gain kW_to_W2(k=1000) annotation (Placement(transformation(
+        extent={{-4,-4},{4,4}},
+        rotation=0,
+        origin={-84,0})));
   Modelica.Blocks.Math.Add add annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=90,
-        origin={-146,-36})));
-  Modelica.Blocks.Math.Gain kW_to_W3(k=1000) annotation (Placement(transformation(
-        extent={{-4,-4},{4,4}},
-        rotation=90,
-        origin={-146,-14})));
+        origin={-118,-20})));
   Modelica.Blocks.Math.Add add1 annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=90,
-        origin={-70,-38})));
+        origin={-48,-42})));
 equation
    //states
   localState1.fUpperTemperature = BufferStorage.localStorageState.fUpperTemperature;
@@ -257,10 +241,14 @@ equation
   localState1.fLowerTemperature_ActiveStorage =HVFASystem.localStorageState.fLowerTemperature;
 
   //controls
+  OuterCapillaryTubeMats.bSetStatusOnAutomatic = controlAutomatic.bSetStatusOn_OuterCapillaryTubeMats;
+  OuterCapillaryTubeMats.bAlgorithmPermission = controlAutomatic.bAlgorithmPermission;
+  OuterCapillaryTubeMats.fSetPointAutomatic = controlAutomatic.fFeedTemperature_Cooling;
   HVFASystem.bSetStatusOnAutomatic = controlAutomatic.bSetStatusOn_HVFASystem;
   HVFASystem.bAlgorithmPermission = controlAutomatic.bAlgorithmPermission;
   HVFASystem.fSetPointAutomatic = 70;
   HVFASystem.bLoadingAutomatic = controlAutomatic.bLoading_HVFASystem;
+  ambientState.fOutsideTemperature = OuterCapillaryTubeMats.fAmbientTemperature;
 
   connect(localState.thermalNetworkState1, localState1) annotation (Line(points={{-79,90},{-50,90},{-50,110}}, color={0,0,0}));
   connect(HVFASystem.port_a1, pipe9.port_b) annotation (Line(points={{16,10},{16,44},{54,44},{54,40},{60,40}},
@@ -276,14 +264,9 @@ equation
   connect(HNLT_Producer.port_a, pipe2.port_b) annotation (Line(points={{-40,-10},{-40,-20},{-20,-20}}, color={0,127,255}));
   connect(boundary.ports[1], pipe10.port_a) annotation (Line(points={{54,-54},{54,-40},{60,-40}}, color={0,127,255}));
   connect(BufferStorage.port_b2, pipe8.port_a) annotation (Line(points={{80,10},{80,20},{88,20}}, color={0,127,255}));
-  connect(pipe8.port_b, HNLT_Consumer.port_a) annotation (Line(points={{108,20},{120,20},{120,12}}, color={0,127,255}));
   connect(pipe2.port_a, pipe7.port_b) annotation (Line(points={{0,-20},{20,-20}}, color={0,127,255}));
   connect(pipe1.port_b, pipe6.port_a) annotation (Line(points={{0,20},{20,20}}, color={0,127,255}));
   connect(BufferStorage.port_a2, pipe5.port_b) annotation (Line(points={{80,-10},{82,-10},{82,-18},{90,-18}}, color={0,127,255}));
-  connect(HNLT_Consumer.port_b, pipe5.port_a) annotation (Line(points={{120,-8},{120,-18},{110,-18}}, color={0,127,255}));
-  connect(fVolumeFlow_OuterCapillaryTubeMats, m3h_to_kgs3.u) annotation (Line(points={{154,-120},{154,-82.8}}, color={0,0,127}));
-  connect(HNLT_Consumer.m_flow_in, m3h_to_kgs3.y) annotation (Line(points={{108,12},{108,-73.6},{154,-73.6}}, color={0,0,127}));
-  connect(fHeatFlowRate_OuterCapillaryTubeMats, HNLT_Consumer.Q_flow) annotation (Line(points={{120,-120},{120,-12},{96,-12},{96,2},{108,2}}, color={0,0,127}));
   connect(pipe11.port_b, port_b_HNHT_HNLT_producer_return) annotation (Line(points={{-84,-100},{-100,-100}}, color={0,127,255}));
   connect(pipe11.port_a, BufferStorage.port_b1) annotation (Line(points={{-64,-100},{32,-100},{32,-32},{76,-32},{76,-10}}, color={0,127,255}));
   connect(pipe12.port_b, port_a_HNHT_HNLT_producer_feed) annotation (Line(points={{-20,100},{-36,100},{-36,124},{-100,124},{-100,100}}, color={0,127,255}));
@@ -301,13 +284,15 @@ equation
   connect(pipe17.port_b, BufferStorage.port_a1) annotation (Line(points={{68,100},{76,100},{76,10}}, color={0,127,255}));
   connect(pipe18.port_b, port_b_HNLT_CN_producer_return) annotation (Line(points={{72,-100},{72,-104},{76,-104},{76,-100},{100,-100}}, color={0,127,255}));
   connect(BufferStorage.port_b1, pipe18.port_a) annotation (Line(points={{76,-10},{76,-22},{52,-22},{52,-100}}, color={0,127,255}));
-  connect(add.u1, fHeatFlowRate_CentralMachineSupply) annotation (Line(points={{-152,-48},{-154,-48},{-154,-120}}, color={0,0,127}));
-  connect(fHeatFlowRate_Compressor, add.u2) annotation (Line(points={{-70,-120},{-70,-56},{-86,-56},{-86,-46},{-132,-46},{-132,-48},{-140,-48}}, color={0,0,127}));
-  connect(kW_to_W3.u, add.y) annotation (Line(points={{-146,-18.8},{-146,-25}}, color={0,0,127}));
-  connect(HNLT_Producer.Q_flow, kW_to_W3.y) annotation (Line(points={{-52,0},{-146,0},{-146,-9.6}}, color={0,0,127}));
-  connect(add1.y, m3h_to_kgs1.u) annotation (Line(points={{-70,-27},{-70,-22.8}}, color={0,0,127}));
-  connect(HNLT_Producer.m_flow_in, m3h_to_kgs1.y) annotation (Line(points={{-52,-10},{-70,-10},{-70,-13.6}}, color={0,0,127}));
-  connect(add1.u2, fVolumeFlow_Compressor) annotation (Line(points={{-64,-50},{-50,-50},{-50,-96},{-30,-96},{-30,-120}}, color={0,0,127}));
-  connect(fVolumeFlow_CentralMachineSupply, add1.u1) annotation (Line(points={{-120,-120},{-120,-44},{-84,-44},{-84,-50},{-76,-50}}, color={0,0,127}));
+  connect(OuterCapillaryTubeMats.port_a, pipe8.port_b) annotation (Line(points={{132,12},{132,20},{108,20}}, color={0,127,255}));
+  connect(OuterCapillaryTubeMats.port_b, pipe5.port_a) annotation (Line(points={{132,-8},{132,-18},{110,-18}}, color={0,127,255}));
+  connect(HNLT_Producer.m_flow_in, m3h_to_kgs1.y) annotation (Line(points={{-52,-10},{-52,-14},{-48,-14},{-48,-17.6}}, color={0,0,127}));
+  connect(HNLT_Producer.Q_flow, kW_to_W2.y) annotation (Line(points={{-52,0},{-79.6,0}}, color={0,0,127}));
+  connect(add.y, kW_to_W2.u) annotation (Line(points={{-118,-9},{-118,0},{-88.8,0}}, color={0,0,127}));
+  connect(add.u1, fHeatFlowRate_CentralMachineSupply) annotation (Line(points={{-124,-32},{-140,-32},{-140,-120},{-154,-120}}, color={0,0,127}));
+  connect(fHeatFlowRate_Compressor, add.u2) annotation (Line(points={{-70,-120},{-70,-40},{-112,-40},{-112,-32}}, color={0,0,127}));
+  connect(m3h_to_kgs1.u, add1.y) annotation (Line(points={{-48,-26.8},{-48,-31}}, color={0,0,127}));
+  connect(add1.u2, fVolumeFlow_Compressor) annotation (Line(points={{-42,-54},{-42,-96},{-30,-96},{-30,-120}}, color={0,0,127}));
+  connect(add1.u1, fVolumeFlow_CentralMachineSupply) annotation (Line(points={{-54,-54},{-86,-54},{-86,-46},{-120,-46},{-120,-120}}, color={0,0,127}));
   annotation (Icon(coordinateSystem(preserveAspectRatio=false)), Diagram(coordinateSystem(preserveAspectRatio=false)));
 end HNLT;

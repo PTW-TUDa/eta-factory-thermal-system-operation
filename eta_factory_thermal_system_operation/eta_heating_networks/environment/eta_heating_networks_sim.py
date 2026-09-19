@@ -17,12 +17,12 @@ if TYPE_CHECKING:
     from eta_ctrl.util.type_annotations import StepResult
 
 from eta_factory_thermal_system_operation.common import metrics
-from eta_factory_thermal_system_operation.eta_core.core_utils.action_maps import (
+from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.action_maps import (
     AutomaticActionMap,
     BaseActionMap,
 )
-from eta_factory_thermal_system_operation.eta_core.core_utils.evaluation import EpisodeEvaluator
-from eta_factory_thermal_system_operation.eta_core.core_utils.render import MetricRender, Plotter
+from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.evaluation import EpisodeEvaluator
+from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.render import MetricRender, Plotter
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.plot_bidding_log import (
     maybe_render_mbc_bidding_plots_after_episode,
 )
@@ -35,9 +35,9 @@ pd.set_option("future.no_silent_downcasting", True)
 SECONDS_PER_HOUR = 3600
 
 
-class ThreeNetworksCore(SimEnv):
+class HeatingNetworks(SimEnv):
     """
-    ETA-Factory Three Networks Core Simulation Environment.
+    ETA-Factory heating networks simulation environment.
 
     Uses a constant zero reward and exports episode results locally.
 
@@ -45,8 +45,8 @@ class ThreeNetworksCore(SimEnv):
 
     # set info
     version = "v0"
-    description = "Three Networks Core Simulation Environment"
-    fmu_name = "eta_core"
+    description = "Heating Networks Simulation Environment"
+    fmu_name = "eta_heating_networks"
 
     def __init__(  # noqa: PLR0913
         self,
@@ -72,12 +72,6 @@ class ThreeNetworksCore(SimEnv):
         hnlt_hvfa_storage_upper_init_range: tuple[float, float],
         hnlt_hvfa_storage_mid_init_range: tuple[float, float],
         hnlt_hvfa_storage_lower_init_range: tuple[float, float],
-        cn_buffer_storage_upper_init_range: tuple[float, float],
-        cn_buffer_storage_mid_init_range: tuple[float, float],
-        cn_buffer_storage_lower_init_range: tuple[float, float],
-        cn_hvfa_storage_upper_init_range: tuple[float, float],
-        cn_hvfa_storage_mid_init_range: tuple[float, float],
-        cn_hvfa_storage_lower_init_range: tuple[float, float],
         consider_algorithm_permission: bool = False,
         **kwargs: Any,
     ):
@@ -105,13 +99,6 @@ class ThreeNetworksCore(SimEnv):
         self.hnlt_hvfa_storage_upper_init_range = hnlt_hvfa_storage_upper_init_range
         self.hnlt_hvfa_storage_mid_init_range = hnlt_hvfa_storage_mid_init_range
         self.hnlt_hvfa_storage_lower_init_range = hnlt_hvfa_storage_lower_init_range
-        self.cn_buffer_storage_upper_init_range = cn_buffer_storage_upper_init_range
-        self.cn_buffer_storage_mid_init_range = cn_buffer_storage_mid_init_range
-        self.cn_buffer_storage_lower_init_range = cn_buffer_storage_lower_init_range
-        self.cn_hvfa_storage_upper_init_range = cn_hvfa_storage_upper_init_range
-        self.cn_hvfa_storage_mid_init_range = cn_hvfa_storage_mid_init_range
-        self.cn_hvfa_storage_lower_init_range = cn_hvfa_storage_lower_init_range
-
         self.consider_algorithm_permission = consider_algorithm_permission
 
         with Path.open(fmu_parameters_path, "r") as f:  # read json file for fmu params
@@ -155,6 +142,13 @@ class ThreeNetworksCore(SimEnv):
         """
         pass
 
+    def simulate(self) -> tuple[bool, float]:
+        """Set the model's time-of-day input before advancing the FMU."""
+        simulation_datetime = self.scenario_manager.start_time + timedelta(seconds=self.simulator.time)
+        hour = simulation_datetime.hour + simulation_datetime.minute / 60 + simulation_datetime.second / 3600
+        self.state["hour"] = np.array([hour])
+        return super().simulate()
+
     def _step(self) -> StepResult:
         """
         Perform one time step and return its results.
@@ -175,8 +169,8 @@ class ThreeNetworksCore(SimEnv):
             # Check for algorithm permission and terminate episode, if necessary
             if self.consider_algorithm_permission:
                 terminated = terminated or not all(
-                    self.state[f"Strategy_localState_bAlgorithmPermission_{network}"]
-                    for network in ("HNHT", "HNLT", "CN")
+                    np.all(self.state[f"Strategy_localState_bAlgorithmPermission_{network}"])
+                    for network in ("HNHT", "HNLT")
                 )
 
         else:
@@ -218,16 +212,10 @@ class ThreeNetworksCore(SimEnv):
             + self.state["HNHT_HNLT_HeatExchanger1System_PU315_P_el"]
             + self.state["HNHT_HNLT_HeatPump1System_P_el"]
             + self.state["HNHT_HNLT_HeatPump1System_PU242_P_el"]
-            + self.state["HNHT_HNLT_HeatPump1System_PU_int_P_el"]
             + self.state["HNLT_HVFASystem_PU7x0_P_el"]
             + self.state["HNLT_HVFASystem_PUx05_P_el"]
-            + self.state["HNLT_CN_HeatPump2System_P_el"]
-            + self.state["HNLT_CN_HeatPump2System_PU_int_CN_P_el"]
-            + self.state["HNLT_CN_HeatPump2System_PU_int_HNLT_P_el"]
-            + self.state["CN_eChillerSystem_P_el"]
-            + self.state["CN_eChillerSystem_PU138_P_el"]
-            + self.state["CN_HVFASystem_PU7x0_P_el"]
-            + self.state["CN_HVFASystem_PUx05_P_el"]
+            + self.state["HNLT_OuterCapillaryTubeMats_PU235_P_el"]
+            + self.state["HNLT_OuterCapillaryTubeMats_PU600_P_el"]
         )  # kW; CHP generation is negative and pump inputs are scaled in the state-variable CSV
 
         self.state["gas_consumption"] = (
@@ -240,11 +228,6 @@ class ThreeNetworksCore(SimEnv):
         target_temperature = 70 if self.state["bProductionModeActivated"] else 55
         self.state["absolute_temperature_error"] = metrics.abs_temperature_error_heating_network(
             temperature=self.state["HNHT_localState_fUpperTemperature"], target_temperature=target_temperature
-        )
-
-        self.state["total_thermal_load"] = (
-            self.state["HNHT_Consumer_WMZxxx_sensorState_fHeatFlowRate"]
-            + self.state["HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate"]
         )
 
         # calulcate chp runtime
@@ -287,7 +270,6 @@ class ThreeNetworksCore(SimEnv):
         # Initialize derived values before ETA Ctrl logs the initial state.
         self.state["HNHT_CHP1System_CHP_runtime"] = np.array([0.0])
         self.state["HNHT_CHP2System_CHP_runtime"] = np.array([0.0])
-        self.state["total_thermal_load"] = np.array([0.0])
         self.state["electricity_consumption"] = np.array([0.0])
         self.state["gas_consumption"] = np.array([0.0])
 
@@ -316,12 +298,6 @@ class ThreeNetworksCore(SimEnv):
             "ActiveStorageHNLT_T_start_upper": self.hnlt_hvfa_storage_upper_init_range,
             "ActiveStorageHNLT_T_start_mid": self.hnlt_hvfa_storage_mid_init_range,
             "ActiveStorageHNLT_T_start_lower": self.hnlt_hvfa_storage_lower_init_range,
-            "BufferCN_T_start_upper": self.cn_buffer_storage_upper_init_range,
-            "BufferCN_T_start_mid": self.cn_buffer_storage_mid_init_range,
-            "BufferCN_T_start_lower": self.cn_buffer_storage_lower_init_range,
-            "ActiveStorageCN_T_start_upper": self.cn_hvfa_storage_upper_init_range,
-            "ActiveStorageCN_T_start_mid": self.cn_hvfa_storage_mid_init_range,
-            "ActiveStorageCN_T_start_lower": self.cn_hvfa_storage_lower_init_range,
         }
         for parameter, init_range in storage_init_ranges.items():
             self.model_parameters[parameter] = self.np_random.uniform(*init_range) + 273.15
@@ -364,7 +340,7 @@ class ThreeNetworksCore(SimEnv):
             episode_duration=self.episode_duration,
             episode_datetime_begin=episode_datetime_begin,
         )
-        plotter.render_core_sim_episode(save_name=self.plot_name_ep)
+        plotter.render_heating_networks_sim_episode(save_name=self.plot_name_ep)
 
         maybe_render_mbc_bidding_plots_after_episode(
             series_results_path=self.series_results_path,

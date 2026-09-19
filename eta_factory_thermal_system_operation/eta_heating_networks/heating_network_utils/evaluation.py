@@ -39,8 +39,8 @@ class EpisodeEvaluator:
     def calc_energy_costs(
         sampling_time: float,
         p_chp: float,
-        p_core: float,
-        p_eta_without_hnht: float,
+        p_hnht_hnlt: float,
+        p_eta_without_hnht_hnlt: float,
         c_el_price: float,
         c_feed_in_tariff: float,
         c_self_consumption_remuneration: float,
@@ -55,11 +55,11 @@ class EpisodeEvaluator:
         p_chp : float
             CHP electric power generation in kW.
             Expected as negative generation value.
-        p_core : float
-            Net electric power of the modeled core in kW.
+        p_hnht_hnlt : float
+            Net electric power of the modeled HNHT and HNLT systems in kW.
             Consumption is positive, generation is negative.
-        p_eta_without_hnht : float
-            Electric power of the factory without HNHT in kW.
+        p_eta_without_hnht_hnlt : float
+            Electric power of the factory without HNHT and HNLT in kW.
             Consumption is positive, generation is negative.
         c_el_price : float
             Electricity price in €/kWh.
@@ -91,22 +91,22 @@ class EpisodeEvaluator:
         - Remunerations are negative
         - p_chp is always < 0
         """
-        p_eta = p_core + p_eta_without_hnht
+        p_eta = p_hnht_hnlt + p_eta_without_hnht_hnlt
         sampling_time_in_hours = sampling_time / SECONDS_PER_HOUR
 
         costs_el = 0
         remuneration_feed_in = 0
         remuneration_self_consumption = 0
 
-        if p_core >= 0:
-            # electricity purchased for the modeled core
-            costs_el = p_core * c_el_price * sampling_time_in_hours
+        if p_hnht_hnlt >= 0:
+            # electricity purchased for HNHT and HNLT
+            costs_el = p_hnht_hnlt * c_el_price * sampling_time_in_hours
 
         else:
-            # Core electricity that offsets factory demand
-            core_self_consumption = min(-p_core, max(p_eta_without_hnht, 0))
+            # HNHT and HNLT electricity generation that offsets factory demand
+            hnht_hnlt_self_consumption = min(-p_hnht_hnlt, max(p_eta_without_hnht_hnlt, 0))
 
-            costs_el = -core_self_consumption * c_el_price * sampling_time_in_hours
+            costs_el = -hnht_hnlt_self_consumption * c_el_price * sampling_time_in_hours
 
         # remuneration for self consumption of chp el production only for other consumers without chp
         # p_chp always < 0
@@ -231,8 +231,8 @@ class EpisodeEvaluator:
                 p_chp=(
                     self.episode_df["HNHT_CHP1System_P_el"].iloc[i] + self.episode_df["HNHT_CHP2System_P_el"].iloc[i]
                 ),
-                p_core=self.episode_df["electricity_consumption"].iloc[i],
-                p_eta_without_hnht=self.episode_df["eta_without_hnht_electric_power"].iloc[i],
+                p_hnht_hnlt=self.episode_df["electricity_consumption"].iloc[i],
+                p_eta_without_hnht_hnlt=self.episode_df["eta_without_hnht_hnlt_electric_power"].iloc[i],
                 c_el_price=self.episode_df["price_electricity_00h"].iloc[i],
                 c_feed_in_tariff=self.episode_df["feed_in_tariff"].iloc[i],
                 c_self_consumption_remuneration=self.episode_df["chp_remuneration_self_consumption"].iloc[i],
@@ -305,22 +305,45 @@ class EpisodeEvaluator:
     def _calculate_supply_security(
         self, episode_duration_in_hours: float, sampling_time_in_hours: float
     ) -> dict[str, float]:
-        target_temperature_series = np.where(self.episode_df["bProductionModeActivated"], 70, 55)
-        rmse = float(
+        production_mode = self.episode_df["bProductionModeActivated"].astype(bool)
+        hnht_target_temperature = np.where(production_mode, 70, 55)
+        hnlt_heating_target_temperature = np.where(production_mode, 34, 40)  # 34 in production mode
+        hnlt_cooling_target_temperature = np.where(production_mode, 40, 46)  # 40 in production mode
+        hnlt_mid_temperature = self.episode_df["HNLT_localState_fMidTemperature"]
+
+        hnht_rmse = float(
             metrics.rmse_heating_network(
                 self.episode_df["HNHT_localState_fUpperTemperature"],
-                target_temperature=target_temperature_series,
+                target_temperature=hnht_target_temperature,
+            )
+        )
+        hnlt_heating_rmse = float(
+            metrics.rmse_heating_network(
+                hnlt_mid_temperature,
+                target_temperature=hnlt_heating_target_temperature,
+            )
+        )
+        hnlt_cooling_rmse = float(
+            metrics.rmse_cooling_network(
+                hnlt_mid_temperature,
+                target_temperature=hnlt_cooling_target_temperature,
             )
         )
 
-        exceeded_abs = float(
+        hnht_exceeded_abs = float(
             (self.episode_df["Strategy_localState_bAlgorithmPermission_HNHT"] == 0).sum() * sampling_time_in_hours
         )
-        exceeded_rel = float(exceeded_abs / episode_duration_in_hours * 100)
+        hnlt_exceeded_abs = float(
+            (self.episode_df["Strategy_localState_bAlgorithmPermission_HNLT"] == 0).sum() * sampling_time_in_hours
+        )
         return {
-            "exceeded_temperature_limits_abs": exceeded_abs,
-            "exceeded_temperature_limits_relative": exceeded_rel,
-            "rmse": rmse,
+            "hnht_exceeded_temperature_limits_abs": hnht_exceeded_abs,
+            "hnht_exceeded_temperature_limits_relative": hnht_exceeded_abs / episode_duration_in_hours * 100,
+            "hnht_rmse": hnht_rmse,
+            "hnlt_exceeded_temperature_limits_abs": hnlt_exceeded_abs,
+            "hnlt_exceeded_temperature_limits_relative": hnlt_exceeded_abs / episode_duration_in_hours * 100,
+            "hnlt_heating_rmse": hnlt_heating_rmse,
+            "hnlt_cooling_rmse": hnlt_cooling_rmse,
         }
 
     def _calculate_emission_metrics(self, thermal_totals, sampling_time_in_hours) -> dict[str, float]:
@@ -446,15 +469,31 @@ class EpisodeEvaluator:
                 },
             },
             "security_of_supply": {
-                "exceeded_temperature_limits_abs": {
-                    "value": float(round(supply_security["exceeded_temperature_limits_abs"], 2)),
+                "hnht_exceeded_temperature_limits_abs": {
+                    "value": float(round(supply_security["hnht_exceeded_temperature_limits_abs"], 2)),
                     "unit": "hours",
                 },
-                "exceeded_temperature_limits_relative": {
-                    "value": float(round(supply_security["exceeded_temperature_limits_relative"], 2)),
+                "hnht_exceeded_temperature_limits_relative": {
+                    "value": float(round(supply_security["hnht_exceeded_temperature_limits_relative"], 2)),
                     "unit": "%",
                 },
-                "rmse": {"value": float(round(supply_security["rmse"], 2)), "unit": "Kelvin"},
+                "hnht_rmse": {"value": float(round(supply_security["hnht_rmse"], 2)), "unit": "Kelvin"},
+                "hnlt_exceeded_temperature_limits_abs": {
+                    "value": float(round(supply_security["hnlt_exceeded_temperature_limits_abs"], 2)),
+                    "unit": "hours",
+                },
+                "hnlt_exceeded_temperature_limits_relative": {
+                    "value": float(round(supply_security["hnlt_exceeded_temperature_limits_relative"], 2)),
+                    "unit": "%",
+                },
+                "hnlt_heating_rmse": {
+                    "value": float(round(supply_security["hnlt_heating_rmse"], 2)),
+                    "unit": "Kelvin",
+                },
+                "hnlt_cooling_rmse": {
+                    "value": float(round(supply_security["hnlt_cooling_rmse"], 2)),
+                    "unit": "Kelvin",
+                },
             },
             "wear_and_tear": {
                 "n_chp1_runtime_violation": {"value": int(runtime_metrics["n_chp1_runtime_violation"]), "unit": "-"},

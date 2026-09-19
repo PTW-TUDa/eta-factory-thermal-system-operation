@@ -1,5 +1,5 @@
 within ETAFactoryThemalSupplySystems;
-model ETA_Core
+model ETA_HNHT_HNLT
   extends ThermalSystemsControlLib.BaseClasses.Icons.Applications_Icon;
   ETAFactoryThemalSupplySystems.ThermalNetworks.HNHT HNHT(
     T_start=T_start_HNHT,
@@ -9,10 +9,20 @@ model ETA_Core
     VSIStorageSystem_T_start_lower=ActiveStorageHNHT_T_start_lower,
     VSIStorageSystem_T_start_mid=ActiveStorageHNHT_T_start_mid,
     VSIStorageSystem_T_start_upper=ActiveStorageHNHT_T_start_upper,
+    HNHT_Consumer(
+      idealConsumer_DefinedMassFlow(
+        firstOrder1(y(stateSelect=StateSelect.always)))),
     redeclare package Medium = Medium)                                                                  annotation (Placement(transformation(extent={{-90,0},{-70,20}})));
 
-  ETAFactoryThemalSupplySystems.ThermalNetworks.HNHT_HNLT HNHT_HNLT(redeclare package Medium = Medium)
-                                                                    annotation (Placement(transformation(extent={{-50,0},{-30,20}})));
+  ETAFactoryThemalSupplySystems.ThermalNetworks.HNHT_HNLT HNHT_HNLT(
+    redeclare package Medium = Medium,
+    HeatExchanger1System(
+      PU315(
+        pump_Physical(
+          firstOrder(y(stateSelect=StateSelect.always)))),
+      RV315(
+        threeWayValve_Physical(
+          firstOrder(y(stateSelect=StateSelect.always))))))         annotation (Placement(transformation(extent={{-50,0},{-30,20}})));
   ETAFactoryThemalSupplySystems.ThermalNetworks.HNLT HNLT(
     T_start=T_start_HNLT,
     T_start_lower_HNLT=BufferHNLT_T_start_lower,
@@ -22,27 +32,18 @@ model ETA_Core
     T_start_ActiveStorage_mid_HNLT=ActiveStorageHNLT_T_start_mid,
     T_start_ActiveStorage_upper_HNLT=ActiveStorageHNLT_T_start_upper,
     redeclare package Medium = Medium)                                                                  annotation (Placement(transformation(extent={{-10,0},{10,20}})));
-  ETAFactoryThemalSupplySystems.Strategies.Strategy.StrategyController Strategy annotation (Placement(transformation(extent={{-10,60},{10,80}})));
+  Strategies.Strategy.StrategyController_HNHT_HNLT                     Strategy annotation (Placement(transformation(extent={{-10,60},{10,80}})));
   ETAFactoryThemalSupplySystems.ThermalNetworks.Ambient Ambient annotation (Placement(transformation(
         extent={{-10,-10},{10,10}},
         rotation=270,
         origin={0,-50})));
-  ETAFactoryThemalSupplySystems.ThermalNetworks.HNLT_CN HNLT_CN(redeclare package Medium = Medium,
-    port_a_CN_producer_return(redeclare package Medium = Medium),
+  ThermalNetworks.HNLT_CN_simple HNLT_CN(
+    redeclare package Medium = Medium,
     port_a_HNLT_producer_return(redeclare package Medium = Medium),
     port_a_HNLT_consumer_feed(redeclare package Medium = Medium),
     port_b_HNLT_producer_feed(redeclare package Medium = Medium),
-    T_start_HNLT=T_start_HNLT,
-    T_start_CN=T_start_CN)                                      annotation (Placement(transformation(extent={{30,0},{50,20}})));
-  ETAFactoryThemalSupplySystems.ThermalNetworks.CN CN(
-    T_start=T_start_CN,
-    T_start_lower_CN=BufferCN_T_start_lower,
-    T_start_mid_CN=BufferCN_T_start_mid,
-    T_start_upper_CN=BufferCN_T_start_upper,
-    T_start_ActiveStorage_lower_CN=ActiveStorageCN_T_start_lower,
-    T_start_ActiveStorage_upper_CN=ActiveStorageCN_T_start_upper,
-    redeclare package Medium = Medium,
-    T_start_ActiveStorage_mid_CN=ActiveStorageCN_T_start_mid)                                       annotation (Placement(transformation(extent={{70,0},{90,20}})));
+    T_start_HNLT=T_start_HNLT)
+                           annotation (Placement(transformation(extent={{30,0},{50,20}})));
   Modelica.Blocks.Interfaces.RealInput T_ambient "Connector of Real input signal 1" annotation (Placement(transformation(
         extent={{-20,-20},{20,20}},
         rotation=90,
@@ -67,10 +68,6 @@ model ETA_Core
         extent={{-20,-20},{20,20}},
         rotation=90,
         origin={120,-120})));
-  Modelica.Blocks.Interfaces.RealInput fHeatFlowRate_CentralMachineCoolingCN "Connector of Real input signal" annotation (Placement(transformation(
-        extent={{-20,-20},{20,20}},
-        rotation=90,
-        origin={200,-120})));
   parameter Modelica.Units.SI.Temperature T_start_HNHT=338.15 "Start value of boundaries and volumes HNHT";
   parameter Modelica.Media.Interfaces.Types.Temperature BufferHNHT_T_start_lower=328.15 "Start value of temperature";
   parameter Modelica.Media.Interfaces.Types.Temperature BufferHNHT_T_start_mid=333.15 "Start value of temperature";
@@ -84,12 +81,7 @@ model ETA_Core
   parameter Modelica.Units.SI.Temperature ActiveStorageHNLT_T_start_lower=318.15 "Start value for lower temperature";
   parameter Modelica.Units.SI.Temperature ActiveStorageHNLT_T_start_mid=320.65 "Start value for lower temperature";
   parameter Modelica.Units.SI.Temperature ActiveStorageHNLT_T_start_upper=323.15 "Start value for upper temperature";
-  parameter Modelica.Media.Interfaces.Types.Temperature BufferCN_T_start_lower=288.15 "Start value of temperature";
-  parameter Modelica.Media.Interfaces.Types.Temperature BufferCN_T_start_mid=290.65 "Start value of temperature";
-  parameter Modelica.Media.Interfaces.Types.Temperature BufferCN_T_start_upper=293.15 "Start value of temperature";
-  parameter Modelica.Units.SI.Temperature ActiveStorageCN_T_start_lower=288.15 "Start value for lower temperature";
-  parameter Modelica.Units.SI.Temperature ActiveStorageCN_T_start_mid=293.15 "Start value for lower temperature";
-  parameter Modelica.Units.SI.Temperature ActiveStorageCN_T_start_upper=298.15 "Start value for upper temperature";
+  parameter Modelica.Units.SI.Temperature T_start_HNLT=313.15  "Start temperature of volumes";
   Modelica.Blocks.Interfaces.RealInput fVolumeFlowRate_StaticHeating "Prescribed mass flow rate" annotation (Placement(transformation(
         extent={{-20,-20},{20,20}},
         rotation=90,
@@ -102,13 +94,10 @@ model ETA_Core
         extent={{-20,-20},{20,20}},
         rotation=90,
         origin={80,-120})));
-  Modelica.Blocks.Interfaces.RealInput fVolumeFlowRate_CentralMachineCoolingCN "Prescribed mass flow rate" annotation (Placement(transformation(
-        extent={{-20,-20},{20,20}},
-        rotation=90,
-        origin={240,-120})));
   Modelica.Blocks.Interfaces.RealInput bProductionModeActivated "Connector of Real input signal" annotation (Placement(transformation(extent={{-460,20},{-420,60}})));
   Modelica.Blocks.Interfaces.RealInput bHeatingModeActivated "Connector of Real input signal" annotation (Placement(transformation(extent={{-460,-20},{-420,20}})));
-  replaceable package Medium = Modelica.Media.Water.ConstantPropertyLiquidWater annotation (choicesAllMatching=true);
+  replaceable package Medium = ThermalSystemsControlLib.BaseClasses.Media.Water constrainedby Modelica.Media.Water.ConstantPropertyLiquidWater
+                                                                                annotation (choicesAllMatching=true);
   Modelica.Blocks.Interfaces.RealInput hour "Connector of Real input signal used as measurement signal" annotation (Placement(transformation(extent={{-460,80},{-420,120}})));
   Modelica.Blocks.Interfaces.RealInput fVolumeFlowRate_Compressor "Input signal connector" annotation (Placement(transformation(
         extent={{-20,-20},{20,20}},
@@ -118,14 +107,6 @@ model ETA_Core
         extent={{-20,-20},{20,20}},
         rotation=90,
         origin={160,-120})));
-  Modelica.Blocks.Interfaces.RealInput fVolumeFlow_OuterCapillaryTubeMats "Input signal connector" annotation (Placement(transformation(
-        extent={{-20,-20},{20,20}},
-        rotation=90,
-        origin={-60,-120})));
-  Modelica.Blocks.Interfaces.RealInput fHeatFlowRate_OuterCapillaryTubeMats "Input signal connector" annotation (Placement(transformation(
-        extent={{-20,-20},{20,20}},
-        rotation=90,
-        origin={-100,-120})));
   Modelica.Blocks.Interfaces.RealInput fVolumeFlow_CentralMachineSupplyHNLT "Input signal connector" annotation (Placement(transformation(
         extent={{-20,-20},{20,20}},
         rotation=90,
@@ -134,17 +115,11 @@ model ETA_Core
         extent={{-20,-20},{20,20}},
         rotation=90,
         origin={-260,-120})));
-  parameter Modelica.Units.SI.Temperature T_start_HNLT=313.15  "Start temperature of volumes";
-  parameter Modelica.Units.SI.Temperature T_start_CN=288.15  "Start temperature of volumes";
-  inner Modelica.Fluid.System system(
-    allowFlowReversal=true,
-    energyDynamics=Modelica.Fluid.Types.Dynamics.FixedInitial,
-    T_start=T_start)                                   annotation (Placement(transformation(extent={{220,78},{240,98}})));
+
 equation
   connect(Ambient.ambientState, HNHT.ambientState) annotation (Line(points={{0,-39},{0,-20},{-80,-20},{-80,-1}},                       color={0,0,0}));
   connect(Strategy.ambientState, HNHT.ambientState) annotation (Line(points={{0,81},{0,84},{-110,84},{-110,-20},{-80,-20},{-80,-1}}));
   connect(HNLT.ambientState, HNHT.ambientState) annotation (Line(points={{0,-1},{0,-20},{-80,-20},{-80,-1}}));
-  connect(CN.ambientState, HNHT.ambientState) annotation (Line(points={{80,-1},{80,-20},{-80,-20},{-80,-1}}));
   connect(HNHT.controlAutomatic, Strategy.hnhtControl) annotation (Line(points={{-85,21},{-85,59},{-14,59}},color={0,0,0}));
   connect(HNHT.localState1, Strategy.hnhtState) annotation (Line(points={{-75,21},{-75,50},{-10,50},{-10,59}},
                                                                                                            color={0,0,0}));
@@ -153,9 +128,6 @@ equation
   connect(Strategy.hnltControl, HNLT.controlAutomatic) annotation (Line(points={{2,59},{2,21},{5,21}},    color={0,0,0}));
   connect(Strategy.hnltState, HNLT.localState1) annotation (Line(points={{-2,59},{-2,21},{-5,21}},
                                                                                                 color={0,0,0}));
-  connect(Strategy.hnltCnLinkageControl,HNLT_CN. controlAutomatic) annotation (Line(points={{6,59},{6,40},{40,40},{40,21}},   color={0,0,0}));
-  connect(Strategy.cnState,CN. localState1) annotation (Line(points={{10,59},{10,50},{75,50},{75,21}}, color={0,0,0}));
-  connect(Strategy.cnControl,CN. controlAutomatic) annotation (Line(points={{14,59},{86,59},{86,21},{85,21}}, color={0,0,0}));
   connect(HNLT_CN.ambientState, HNHT.ambientState) annotation (Line(points={{40,-1},{40,-20},{-80,-20},{-80,-1}}));
   connect(Strategy.bProductionModeActivated, bProductionModeActivated) annotation (Line(points={{-12,72},{-400,72},{-400,40},{-440,40}},
                                                                                                                     color={0,0,127}));
@@ -166,14 +138,10 @@ equation
   connect(HNHT.port_producer_feed, HNHT_HNLT.port_HNHT_producer_feed) annotation (Line(points={{-62,20},{-50,20}}, color={0,127,255}));
   connect(Ambient.T_ambient, T_ambient) annotation (Line(points={{0,-62},{0,-120}}, color={0,0,127}));
   connect(Strategy.hour, hour) annotation (Line(points={{-11.8,78},{-300,78},{-300,100},{-440,100}}, color={0,0,127}));
-  connect(CN.fHeatFlowRate_CentralMachineCooling, fHeatFlowRate_CentralMachineCoolingCN) annotation (Line(points={{87.2,-2},{132,-2},{132,-42},{200,-42},{200,-120}}, color={0,0,127}));
-  connect(CN.fVolumeFlowRate_CentralMachineCooling, fVolumeFlowRate_CentralMachineCoolingCN) annotation (Line(points={{84,-2},{84,-20},{240,-20},{240,-120}}, color={0,0,127}));
   connect(HNLT_CN.fVolumeFlowRate_InnerCapillaryTubeMats, fVolumeFlowRate_InnerCapillaryTubeMats) annotation (Line(points={{48.6,-2},{48.6,-60},{160,-60},{160,-120}}, color={0,0,127}));
   connect(HNLT_CN.fHeatFlowRate_InnerCapillaryTubeMats, fHeatFlowRate_InnerCapillaryTubeMats) annotation (Line(points={{45,-2},{44,-2},{44,-64},{120,-64},{120,-120}}, color={0,0,127}));
   connect(HNLT_CN.fVolumeFlowRate_UnderfloorHeating, fVolumeFlowRate_UnderfloorHeating) annotation (Line(points={{37.6,-2},{37.6,-70},{80,-70},{80,-120}}, color={0,0,127}));
   connect(fHeatFlowRate_UnderfloorHeating, HNLT_CN.fHeatFlowRate_UnderfloorHeating) annotation (Line(points={{40,-120},{40,-80},{34,-80},{34,-2}}, color={0,0,127}));
-  connect(HNLT.fVolumeFlow_OuterCapillaryTubeMats, fVolumeFlow_OuterCapillaryTubeMats) annotation (Line(points={{15.4,-2},{15.4,-84},{-60,-84},{-60,-120}}, color={0,0,127}));
-  connect(HNLT.fHeatFlowRate_OuterCapillaryTubeMats, fHeatFlowRate_OuterCapillaryTubeMats) annotation (Line(points={{12,-2},{12,-80},{-100,-80},{-100,-120}}, color={0,0,127}));
   connect(HNLT.fVolumeFlow_Compressor, fVolumeFlowRate_Compressor) annotation (Line(points={{-3,-2},{-4,-2},{-4,-72},{-140,-72},{-140,-120}}, color={0,0,127}));
   connect(HNLT.fHeatFlowRate_Compressor, fHeatFlowRate_Compressor) annotation (Line(points={{-7,-2},{-7,-68},{-180,-68},{-180,-120}}, color={0,0,127}));
   connect(HNLT.fVolumeFlow_CentralMachineSupply, fVolumeFlow_CentralMachineSupplyHNLT) annotation (Line(points={{-12,-2},{-12,-34},{-220,-34},{-220,-120}}, color={0,0,127}));
@@ -182,11 +150,6 @@ equation
   connect(fVolumeFlowRate_StaticHeating, HNHT.fVolumeFlow_StaticHeating) annotation (Line(points={{-380,-120},{-380,-8},{-84,-8},{-84,-2}}, color={0,0,127}));
   connect(HNHT.fHeatFlowRate_CentralMachineHeating, fHeatFlowRate_CentralMachineHeatingHNHT) annotation (Line(points={{-70.4,-2},{-70,-2},{-70,-14},{-340,-14},{-340,-120}}, color={0,0,127}));
   connect(HNHT.fVolumeFlow_CentralMachineHeating, fVolumeFlowRate_CentralMachineHeatingHNHT) annotation (Line(points={{-64.8,-2},{-66,-2},{-66,-20},{-300,-20},{-300,-120}}, color={0,0,127}));
-  connect(HNLT_CN.bHeatingMode, bHeatingModeActivated) annotation (Line(points={{28,10},{20,10},{20,42},{-320,42},{-320,0},{-440,0}}, color={0,0,127}));
-  connect(CN.port_a_HNLT_CN_consumer_return, HNLT_CN.port_b_CN_consumer_return) annotation (Line(points={{70,20},{50,20}}, color={0,127,255}));
-  connect(HNLT_CN.port_a_CN_producer_return, CN.port_b_HNLT_HNLT_CN_producer_return) annotation (Line(points={{50,16},{70,16}}, color={0,127,255}));
-  connect(CN.port_a_HNLT_CN_producer_feed, HNLT_CN.port_b_CN_producer_feed) annotation (Line(points={{70,4},{50,4}}, color={0,127,255}));
-  connect(HNLT_CN.port_a_CN_consumer_feed, CN.port_b_HNLT_CN_consumer_feed) annotation (Line(points={{50,0},{60,0},{60,0.2},{70,0.2}}, color={0,127,255}));
   connect(HNLT_CN.port_a_HNLT_producer_return, HNLT.port_b_HNLT_CN_producer_return) annotation (Line(points={{30,0},{10,0}}, color={0,127,255}));
   connect(HNLT_CN.port_b_HNLT_consumer_return, HNLT.port_a_HNLT_CN_consumer_return) annotation (Line(points={{30,4},{10,4}}, color={0,127,255}));
   connect(HNLT.port_b_HNLT_CN_consumer_feed, HNLT_CN.port_a_HNLT_consumer_feed) annotation (Line(points={{10,16},{30,16}}, color={0,127,255}));
@@ -202,7 +165,8 @@ equation
         grid={2,2})),
     experiment(
       StopTime=86400,
-      Interval=30,
+      Interval=29.999988,
+      Tolerance=1e-05,
       __Dymola_fixedstepsize=0.001,
       __Dymola_Algorithm="Cvode"),
     __Dymola_experimentFlags(Advanced(
@@ -210,22 +174,28 @@ equation
         InlineOrder=2,
         InlineFixedStep=0.001)),
     Documentation(info="<html>
-<p>This model implements the coupled thermal network use case of the ETA Research Factory, covering all three thermal networks: HNHT, HNLT, and CN as well as linkage networks HNHT_HNLT and HNLT_CN. Not all systems of each network are represented &mdash; the following are excluded: OvenExhaust (HNHT), OvenSealing (HNLT), and HeatPumpAir (HNLT_CN).</p>
-<p><br>The producer, storage, and network-coupling systems are modeled in detail and are controllable model inputs: CHP1 (HNHT), CHP2 (HNHT), Condensing Boiler (HNHT), VSI (HNHT); HP1 (HNHT_HNLT), HEX1 (HNHT_HNLT); HVFA (HNLT); HP2 (HNLT_CN); Chiller, HVFA (CN).</p>
-<p><br>The remaining consumer systems are simplified as ideal consumers, with mass flow and heat flow provided as external load signal inputs: StaticHeating, CentralMachineHeating (HNHT); OuterCapillaryTubeMats (HNLT), CentralMachineSupply (HNLT), Compressor (HNLT); UnderfloorHeating (HNLT_CN), InnerCapillaryTubeMats (HNLT_CN); CentralMachineCooling (CN). </p>
-<p><br><br><br>This model can be exported as an FMU and integrated in simulation environments.</p>
-<p>Other model inputs are:</p>
+<p>This model represents the coupled high-temperature (HNHT) and low-temperature (HNLT) heating networks of the ETA Research Factory. The networks are connected by the detailed HNHT_HNLT linkage. A simplified HNLT_CN branch connects the underfloor heating and inner capillary tube mats to HNLT during the heating period. The cooling network (CN) itself and the detailed HNLT_CN linkage are not included.</p>
+<p>The following producer, storage, and coupling systems are modeled in detail and controlled by the integrated strategy:</p>
 <ul>
-<li>bHeatingModeActivated (0/1) &mdash; determines the operating mode (heating/cooling) of the coupled HNLT_CN network</li>
-<li>bProductionModeActivated (0/1)</li>
-<li>T_ambient</li>
-<li>hour</li>
+<li>HNHT: CHP1, CHP2, condensing boiler, stratified buffer storage, and VSI storage system.</li>
+<li>HNHT_HNLT: HeatPump1 and HeatExchanger1.</li>
+<li>HNLT: stratified buffer storage, HVFA storage system, and outer capillary tube mats.</li>
 </ul>
-<p>Some model parameters are propagated. This includes the following categories:</p>
+<p>The remaining thermal loads are represented by ideal consumers. Their heat-flow rates (kW) and volume-flow rates (m3/h) are supplied as external inputs:</p>
 <ul>
-<li>Temperatures: To be initialized at simulation start t=0</li>
-<li>Parameter Identification: Parameters available for parameter identification (for now, only HNHT)</li>
-<li>Constants: Parameters can not be changed after compiling and therefore not available for parameter identificatio</li>
+<li>HNHT: StaticHeating and CentralMachineHeating.</li>
+<li>HNLT: CentralMachineSupply and Compressor.</li>
+<li>Simplified HNLT_CN branch: UnderfloorHeating and InnerCapillaryTubeMats.</li>
 </ul>
+<p>The external volume-flow signals are converted internally from m3/h to kg/s using a factor of 1/3.6, assuming water with a density of approximately 1000 kg/m3.</p>
+<p>Additional model inputs are:</p>
+<ul>
+<li><code>bProductionModeActivated</code> (0/1): selects the production-mode temperature targets and permission limits.</li>
+<li><code>bHeatingModeActivated</code> (0/1): provides the seasonal heating-mode state to the strategy.</li>
+<li><code>T_ambient</code>: ambient air temperature.</li>
+<li><code>hour</code>: time of day used by the automatic control strategy.</li>
+</ul>
+<p>The propagated top-level parameters define the initial temperatures at simulation start (<code>t=0</code>) for the HNHT and HNLT network volumes, buffer storages, and active storage systems. Component constants and parameter-identification settings remain defined in the respective submodels.</p>
+<p>The model can be exported as an FMU and integrated into simulation and control environments.</p>
 </html>"));
-end ETA_Core;
+end ETA_HNHT_HNLT;
