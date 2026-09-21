@@ -21,11 +21,11 @@ def main() -> None:
         "settings": {
             "scenario_time_begin": "2024-08-10 01:00",
             "scenario_time_end": "2025-08-20 00:00",
-        },
-        "environment_specific": {},
-        "agent_specific": {
-            "learning_rate": LinearSchedule(0.0002, 0.00002).value,
-            "device": "cuda",  # "cuda" on systems with cuda installed
+            "environment": {},
+            "agent": {
+                "learning_rate": LinearSchedule(0.0002, 0.00002).value,
+                "device": "cuda",  # "cuda" on systems with cuda installed
+            },
         },
     }
 

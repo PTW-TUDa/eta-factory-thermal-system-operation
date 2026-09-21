@@ -17,8 +17,7 @@ def main() -> None:
 
     config = {
         "setup": {},
-        "settings": {},
-        "environment_specific": {},
+        "settings": {"environment": {}},
     }
 
     experiment_1 = MaskableEtaCtrl(

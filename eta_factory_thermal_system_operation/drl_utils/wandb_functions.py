@@ -18,14 +18,33 @@ import yaml
 from eta_ctrl import EtaCtrl
 from eta_ctrl.common import LinearSchedule
 from eta_ctrl.config import Config
+from pydantic import BaseModel
 from wandb.integration.sb3 import WandbCallback
 
 from eta_factory_thermal_system_operation.drl_utils.action_masks import MaskableEtaCtrl
+from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 
 log = logging.getLogger(__name__)
 
 
-def cfg_to_dict(obj):
+def cfg_to_dict(obj: Any) -> Any:
+    """Convert ETA Ctrl's Pydantic config and nested values into W&B-compatible data."""
+    if isinstance(obj, Config):
+        obj = obj.model_dump(
+            exclude={
+                "settings": {
+                    "environment": {"scenario_manager", "state_config"},
+                },
+            },
+        )
+    elif isinstance(obj, BaseModel):
+        obj = obj.model_dump()
+    if isinstance(obj, Mapping):
+        return {key: cfg_to_dict(value) for key, value in obj.items()}
+    if isinstance(obj, (list, tuple, set)):
+        return [cfg_to_dict(value) for value in obj]
+    if isinstance(obj, type):
+        return f"{obj.__module__}.{obj.__qualname__}"
     if hasattr(obj, "__slots__"):
         return {k: cfg_to_dict(getattr(obj, k)) for k in obj.__slots__ if k != "__weakref__" and hasattr(obj, k)}
     if hasattr(obj, "__fspath__"):
@@ -71,7 +90,7 @@ class EtaCtrlWandbCallback(WandbCallback):
         self.gradient_save_freq = gradient_save_freq
         self.verbose = verbose
 
-        wandb_dir = self.config.results_path / self.series_name
+        WANDB_ROOT.mkdir(parents=True, exist_ok=True)
 
         self.run = wandb.init(
             project=self.project,
@@ -79,7 +98,7 @@ class EtaCtrlWandbCallback(WandbCallback):
             config=cfg_to_dict(self.config),
             sync_tensorboard=True,
             name=f"{self.series_name}/{self.run_name}",
-            dir=str(wandb_dir),
+            dir=str(WANDB_ROOT),
             save_code=True,
             reinit="finish_previous",
             tags=self.tags,
@@ -278,10 +297,10 @@ class WandbSweep:
         This function updates the config overwrite dict for the learn and play function.
 
         Two special cases are handled:
-        - "agent_specific.policy_kwargs.activation_fn": converts string to torch activation function.
-        - "agent_specific.learning_rate": converts nested parameters with initial and final values to LinearSchedule
-            nested parameters example:
-                agent_specific.learning_rate:
+        - "settings.agent.policy_kwargs.activation_fn": converts string to torch activation function.
+        - "settings.agent.learning_rate": accepts a numeric constant or converts nested parameters with
+            initial and final values to LinearSchedule. Nested parameters example:
+                settings.agent.learning_rate:
                     parameters:
                     initial:
                         values: [0.0004, 0.0002, 0.0001]
@@ -289,16 +308,16 @@ class WandbSweep:
                         values: [0.0001, 0.00002, 0.00001]
         """
         # catch special cases
-        if key == "agent_specific.policy_kwargs.activation_fn":
+        if key == "settings.agent.policy_kwargs.activation_fn":
             if value == "ReLu":
                 value = th.nn.ReLU
             elif value == "Tanh":
                 value = th.nn.Tanh
             else:
                 raise ValueError(f"Unsupported activation function: {value}")
-        if key == "agent_specific.learning_rate":
-            if not isinstance(value, dict) or "initial" not in value or "final" not in value:
-                raise ValueError("learning_rate must be a dict with 'initial' and 'final' keys for LinearSchedule.")
+        if key == "settings.agent.learning_rate" and isinstance(value, dict):
+            if "initial" not in value or "final" not in value:
+                raise ValueError("A scheduled learning_rate must be a dict with 'initial' and 'final' keys.")
             value = LinearSchedule(initial_p=value["initial"], final_p=value["final"]).value
 
         keys = key.split(".")
@@ -334,13 +353,14 @@ class WandbSweep:
             trial_idx = getattr(self, "_trial_counter", 0)
             custom_series_name = f"{self.series_name}_{trial_idx:03d}"
             self._trial_counter = trial_idx + 1
-            wandb_dir = self.root_path / "results" / custom_series_name
+            WANDB_ROOT.mkdir(parents=True, exist_ok=True)
+            results_dir = self.root_path / "results" / custom_series_name
 
             run_name = "agent"
             _ = wandb.init(
                 sync_tensorboard=True,
                 name=f"{custom_series_name}/{run_name}",
-                dir=str(wandb_dir),
+                dir=str(WANDB_ROOT),
                 save_code=False,
                 reinit="finish_previous",
                 tags=self.tags,
@@ -383,7 +403,7 @@ class WandbSweep:
             assert experiment_play.config.settings.n_environments == 1
 
             wandb_summary = {}
-            wandb_summary_path = wandb_dir / f"{run_name}_wandb_summary.json"
+            wandb_summary_path = results_dir / f"{run_name}_wandb_summary.json"
             try:
                 with Path.open(wandb_summary_path, "r") as f:  # read json file
                     wandb_summary = json.load(f)

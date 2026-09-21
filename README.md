@@ -4,12 +4,21 @@
 
 The energy- and cost-efficient operation of industrial energy systems is challenging for conventional control strategies. Advanced control strategies, such as deep reinforcement learning or model predictive control, can optimize operation, but are often benchmarked only in simulation. The **ETA Factory Thermal System Operation** framework supports the development, benchmarking, and simulation-to-real transfer of optimized control strategies. It implements the Heating Network High Temperature (HNHT) of the ETA Research Factory as a real-world industrial use case.
 
+## Use Cases
+
+This framework includes two use cases. The `eta_hnht_only` covers the Heating Network High Temperature (HNHT) of the ETA Research Factory. The `eta_heating_networks` extends it by the Heating Network Low Temperature (HNLT).
+
+| Name | Number of thermal networks | Number of controllable systems | Number of non-controllable systems | Number of active storages |
+| --- | ---: | ---: | ---: | ---: |
+| `eta_hnht_only` | 1 | 4 | 3 | 1 |
+| `eta_heating_networks` | 2 | 8 | 6 | 2 |
+
 ## Framework Structure
 
 The Python package is located in `eta_factory_thermal_system_operation/`. The most relevant parts are:
 
 - `eta_hnht_only/`: the HNHT use case. It contains controller implementations, environment definitions, scenario data utilities, evaluation code, and result folders.
-- `eta_hnht_only/experiments/`: self-contained experiment families for automatic control, rule-based debugging, the multi-agent market-based controller (MBC), MPC, RL, and FMU parameter identification, together with their experiment-specific configs and state-variable CSVs. RL algorithms are grouped below `experiments/rl/`, starting with PPO.
+- `eta_hnht_only/experiments/`: self-contained experiment families for automatic control, rule-based debugging, the multi-agent market-based controller (MBC), MPC, RL, and FMU parameter identification, together with their experiment-specific configs and state-variable CSVs.
 - `eta_hnht_only/evaluation/`: shared episode evaluation and plotting scripts.
 - `eta_hnht_only/environment/`: simulation and live environments, the FMU, FMU parameter files, and live OPC UA mappings.
 - `eta_hnht_only/controller/`: controller-side code and configuration for rule-based, MPC, DRL, and market-based control experiments.
@@ -25,26 +34,48 @@ The Python package is located in `eta_factory_thermal_system_operation/`. The mo
 
 If you want to perform experiments or development work, install Poetry first. See the [ETA Ctrl docs](https://eta-ctrl.readthedocs.io/en/latest/guide/development.html) for more information.
 
-### Install Required Packages
+### Install required packages
 
-To install the project along with its development dependencies, navigate to the project folder and execute the following command:
-   ```bash
-   poetry sync
-   ```
+To install the project with CPU-only PyTorch and its development dependencies,
+navigate to the project folder and execute:
 
-Followed by
-   ```bash
-   poetry run pre-commit install
-   ```
+```bash
+poetry sync
+```
+
+For PyTorch-based training, such as IQL and the Stable-Baselines3 algorithms,
+install the CUDA 12.8 PyTorch build to use a supported NVIDIA GPU:
+
+```bash
+poetry sync --extras gpu
+```
+
+This option only enables GPU execution for code implemented with PyTorch. It
+does not accelerate the FMU simulation, environment stepping, data preparation,
+or code using other computational backends. The installation requires a working
+NVIDIA driver, but not a separately installed CUDA Toolkit. Verify that PyTorch
+detects the GPU with:
+
+```bash
+poetry run python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
+```
+
+### Install Git hooks
+
+For development, install the pre-commit hooks after either of the dependency
+installation commands above:
+
+```bash
+poetry run pre-commit install
+```
 
 Pre-commit runs the configured checks before commits, fixes some code style issues automatically, and reports problems that need manual attention.
 
 ### Gurobi
 
-If you want to develop the MPC-module you additionally need to install gurobi on your device and add it to poetry via
-   ```bash
-   poetry add gurobipy
-   ```
+The `gurobipy` Python package is included in the project dependencies and is
+installed by `poetry sync`. Running the MPC experiments additionally requires a
+working Gurobi installation and license.
 
 ### Recommended Extensions
 
@@ -80,6 +111,18 @@ Live experiments require access to the ETA Factory building automation system. T
 ```shell
 poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.automatic.live
 ```
+
+Before a live experiment is initialized, the command displays a warning and
+requires the case-sensitive confirmation phrase `LIVE`. Any other input, or a
+non-interactive launch without console input, aborts before a live environment
+can be initialized. This confirmation is an accident safeguard, not an
+authentication mechanism. It must only be given when real-system access and
+all operational safety conditions are available.
+
+New live experiment entry points must use the scoped
+`common.live_safety.live_system_confirmation` helper around both experiment
+construction and execution. The live environment independently verifies this
+confirmation before initializing its parent environment.
 
 ## Simulation Model
 

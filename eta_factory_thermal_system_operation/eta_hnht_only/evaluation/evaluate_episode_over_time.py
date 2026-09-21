@@ -37,15 +37,15 @@ CONFIG_EXPERIMENT_PLAY = {
         "episode_duration": SECONDS_PER_DAY * 3,
         "sampling_time": 60 * 3,
         "plot_interval": 1,
-    },
-    "environment_specific": {
-        "consider_algorithm_permission": False,
-        "buffer_storage_upper_init_range": [60, 70],
-        "buffer_storage_mid_init_range": [55, 60],
-        "buffer_storage_lower_init_range": [45, 55],
-        "vsi_storage_upper_init_range": [60, 70],
-        "vsi_storage_mid_init_range": [50, 60],
-        "vsi_storage_lower_init_range": [45, 50],
+        "environment": {
+            "consider_algorithm_permission": False,
+            "buffer_storage_upper_init_range": [60, 70],
+            "buffer_storage_mid_init_range": [55, 60],
+            "buffer_storage_lower_init_range": [45, 55],
+            "vsi_storage_upper_init_range": [60, 70],
+            "vsi_storage_mid_init_range": [50, 60],
+            "vsi_storage_lower_init_range": [45, 50],
+        },
         "scenario_files": [
             {
                 "path": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
@@ -383,7 +383,7 @@ def perform_experiment_with_initial_temperatures_from_csv(
 
         for column, config_key in INITIAL_TEMPERATURE_COLUMNS_TO_CONFIG.items():
             temperature = float(initial_state[column])
-            config_overwrite["environment_specific"][config_key] = [temperature, temperature]
+            config_overwrite["settings"]["environment"][config_key] = [temperature, temperature]
 
         experiment = EtaCtrl(
             root_path=root_path,

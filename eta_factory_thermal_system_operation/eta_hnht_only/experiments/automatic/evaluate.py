@@ -18,15 +18,15 @@ CONFIG_EXPERIMENT_PLAY = {
         "episode_duration": SECONDS_PER_DAY * 14,  # 14 days
         "sampling_time": 60 * 3,  # 3 min
         "plot_interval": 1,
-    },
-    "environment_specific": {
-        "consider_algorithm_permission": False,
-        "buffer_storage_upper_init_range": [60, 60],
-        "buffer_storage_mid_init_range": [50, 50],
-        "buffer_storage_lower_init_range": [45, 45],
-        "vsi_storage_upper_init_range": [65, 65],
-        "vsi_storage_mid_init_range": [55, 55],
-        "vsi_storage_lower_init_range": [53.5, 53.5],
+        "environment": {
+            "consider_algorithm_permission": False,
+            "buffer_storage_upper_init_range": [60, 60],
+            "buffer_storage_mid_init_range": [50, 50],
+            "buffer_storage_lower_init_range": [45, 45],
+            "vsi_storage_upper_init_range": [65, 65],
+            "vsi_storage_mid_init_range": [55, 55],
+            "vsi_storage_lower_init_range": [53.5, 53.5],
+        },
     },
 }
 

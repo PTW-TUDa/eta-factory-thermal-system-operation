@@ -1,0 +1,52 @@
+{
+    "setup": {
+        "environment_import": "eta_factory_thermal_system_operation.eta_heating_networks.environment.eta_heating_networks_sim.HeatingNetworks",
+        "agent_import": "eta_factory_thermal_system_operation.eta_heating_networks.controller.dummy_controller.RuleBasedController",
+        "norm_wrapper_obs": false,
+        "norm_wrapper_reward": false
+    },
+    "paths": {
+        "scenarios_relpath": "data/",
+        "results_relpath": "results/",
+        "state_file_relpath": "experiments/automatic/state_variables.csv"
+    },
+    "settings": {
+        "sampling_time": 60,
+        "save_model_every_x_episodes": 1000,
+        "episode_duration": 518400,
+        "n_episodes_learn": 10000,
+        "n_episodes_play": 1,
+        "n_environments": 1,
+        "scenario_time_begin": "2024-08-10 01:00",
+        "scenario_time_end": "2025-09-25 00:00",
+        "use_random_time_slice" : true,
+        "plot_interval": 1,
+        "verbose": 2,
+        "seed": 123,
+        "scenario_files":
+            [{
+                "path": "ETAFactory_HNHT_HNLT_ScenarioData.csv",
+                "interpolation_method": "ffill",
+                "time_conversion_str": "%Y-%m-%d %H:%M:%S",
+                "scale_factors": {}
+            }],
+        "environment": {
+            "action_space_map":"AutomaticActionMap",
+            "fmu_parameters_path" : "eta_factory_thermal_system_operation/eta_heating_networks/environment/fmu_parameters/fmu_params_baseline.json",
+            "hnht_buffer_storage_upper_init_range": [60,70],
+            "hnht_buffer_storage_mid_init_range": [55,60],
+            "hnht_buffer_storage_lower_init_range": [45,55],
+            "hnht_vsi_storage_upper_init_range": [60,70],
+            "hnht_vsi_storage_mid_init_range": [55,60],
+            "hnht_vsi_storage_lower_init_range": [45,55],
+            "hnlt_buffer_storage_upper_init_range": [30,45],
+            "hnlt_buffer_storage_mid_init_range": [30,45],
+            "hnlt_buffer_storage_lower_init_range": [30,45],
+            "hnlt_hvfa_storage_upper_init_range": [25,35],
+            "hnlt_hvfa_storage_mid_init_range": [25,35],
+            "hnlt_hvfa_storage_lower_init_range": [25,35],
+            "consider_algorithm_permission":false
+        },
+        "agent": {}
+    }
+}
