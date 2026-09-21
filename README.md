@@ -4,6 +4,15 @@
 
 The energy- and cost-efficient operation of industrial energy systems is challenging for conventional control strategies. Advanced control strategies, such as deep reinforcement learning or model predictive control, can optimize operation, but are often benchmarked only in simulation. The **ETA Factory Thermal System Operation** framework supports the development, benchmarking, and simulation-to-real transfer of optimized control strategies. It implements the Heating Network High Temperature (HNHT) of the ETA Research Factory as a real-world industrial use case.
 
+## Use Cases
+
+This framework includes two use cases. The `eta_hnht_only` covers the Heating Network High Temperature (HNHT) of the ETA Research Factory. The `eta_heating_networks` extends it by the Heating Network Low Temperature (HNLT).
+
+| Name | Number of thermal networks | Number of controllable systems | Number of non-controllable systems | Number of active storages |
+| --- | ---: | ---: | ---: | ---: |
+| `eta_hnht_only` | 1 | 4 | 3 | 1 |
+| `eta_heating_networks` | 2 | 8 | 6 | 2 |
+
 ## Framework Structure
 
 The Python package is located in `eta_factory_thermal_system_operation/`. The most relevant parts are:
