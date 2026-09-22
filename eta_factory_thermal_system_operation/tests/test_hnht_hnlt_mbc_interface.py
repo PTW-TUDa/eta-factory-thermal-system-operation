@@ -1,0 +1,173 @@
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+from xml.etree import ElementTree
+from zipfile import ZipFile
+
+import pytest
+
+from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.mbc_interface import (
+    AUTOMATIC_STATE_VARIABLES_PATH,
+    HNHT_HNLT_MBC_INTERFACE,
+    HNHT_ONLY_MBC_STATE_VARIABLES_PATH,
+    SCENARIO_DATA_PATH,
+    SCENARIO_SIGNALS,
+    SIMULATION_FMU_PATH,
+    AgentType,
+    Unit,
+    VariableRole,
+    iter_variables,
+)
+
+
+def _read_state_variables(path: Path) -> dict[str, dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as state_file:
+        return {row["name"]: row for row in csv.DictReader(state_file, delimiter=";")}
+
+
+@pytest.fixture(scope="module")
+def state_variables() -> dict[str, dict[str, str]]:
+    return _read_state_variables(AUTOMATIC_STATE_VARIABLES_PATH)
+
+
+@pytest.fixture(scope="module")
+def fmu_variables() -> dict[str, dict[str, str | None]]:
+    with ZipFile(SIMULATION_FMU_PATH) as fmu_archive:
+        model_description = fmu_archive.read("modelDescription.xml")
+    root = ElementTree.fromstring(model_description)
+    variables: dict[str, dict[str, str | None]] = {}
+    for variable in root.findall("./ModelVariables/ScalarVariable"):
+        scalar = next(iter(variable))
+        variables[variable.attrib["name"]] = {
+            "causality": variable.attrib.get("causality"),
+            "variability": variable.attrib.get("variability"),
+            "scalar_type": scalar.tag.rsplit("}", maxsplit=1)[-1],
+            "unit": scalar.attrib.get("unit"),
+        }
+    return variables
+
+
+def test_contract_covers_planned_hnht_hnlt_agents() -> None:
+    assert set(HNHT_HNLT_MBC_INTERFACE) == {
+        "CHP1",
+        "CHP2",
+        "CB",
+        "VSI",
+        "HNHTBuffer",
+        "StaticHeating",
+        "CentralMachineHeating",
+        "HEX1",
+        "HP1",
+        "HNLTBuffer",
+        "HVFA",
+        "OCTM",
+        "CentralMachineSupply",
+        "Compressor",
+        "UnderfloorHeating",
+        "InnerCapillaryTubeMats",
+    }
+    assert HNHT_HNLT_MBC_INTERFACE["OCTM"].agent_type is AgentType.CONVERTER
+    assert HNHT_HNLT_MBC_INTERFACE["HEX1"].agent_type is AgentType.HEAT_EXCHANGER
+    assert HNHT_HNLT_MBC_INTERFACE["HP1"].agent_type is AgentType.HEAT_PUMP
+
+
+def test_all_contract_states_are_declared_and_match_fmu_ids(
+    state_variables: dict[str, dict[str, str]],
+    fmu_variables: dict[str, dict[str, str | None]],
+) -> None:
+    for variable in iter_variables():
+        if variable.role is VariableRole.ACTION:
+            continue
+        row = state_variables[variable.name]
+        assert row["ext_id"] == variable.ext_id
+        assert variable.ext_id in fmu_variables
+        assert fmu_variables[variable.ext_id]["scalar_type"] == variable.scalar_type
+
+
+def test_all_algorithm_actions_are_tunable_real_fmu_parameters(
+    fmu_variables: dict[str, dict[str, str | None]],
+) -> None:
+    actions = [variable for variable in iter_variables() if variable.role is VariableRole.ACTION]
+    assert actions
+    for action in actions:
+        metadata = fmu_variables[action.ext_id]
+        assert metadata == {
+            "causality": "parameter",
+            "variability": "tunable",
+            "scalar_type": "Real",
+            "unit": None,
+        }
+
+
+@pytest.mark.parametrize(
+    ("component", "expected_action_suffixes"),
+    [
+        ("VSI", {"control.bSetStatusOnAlgorithm", "localSetParameters.bLoadingAlgorithm"}),
+        ("HVFA", {"control.bSetStatusOnAlgorithm", "localSetParameters.bLoadingAlgorithm"}),
+        ("HEX1", {"control.bSetStatusOnAlgorithm", "setSetPoint.fSetPointAlgorithm"}),
+        ("HP1", {"control.bSetStatusOnAlgorithm", "setSetPoint.fSetPointAlgorithm"}),
+        ("OCTM", {"control.bSetStatusOnAlgorithm", "setSetPoint.fSetPointAlgorithm"}),
+    ],
+)
+def test_specialized_components_expose_required_actions(
+    component: str,
+    expected_action_suffixes: set[str],
+) -> None:
+    actions = HNHT_HNLT_MBC_INTERFACE[component].actions
+    assert {".".join(action.ext_id.split(".")[-2:]) for action in actions} == expected_action_suffixes
+
+
+def test_both_system_operators_have_upper_and_lower_buffer_states() -> None:
+    for component in ("HNHTBuffer", "HNLTBuffer"):
+        state_names = {state.name for state in HNHT_HNLT_MBC_INTERFACE[component].states}
+        assert any("fUpperTemperature" in name for name in state_names)
+        assert any("fLowerTemperature" in name for name in state_names)
+
+
+def test_six_consumer_scenario_signals_are_declared(state_variables: dict[str, dict[str, str]]) -> None:
+    assert {signal.scenario_id for signal in SCENARIO_SIGNALS.values()} == {
+        "static_heating_thermal_load",
+        "hnht_central_machine_heating_thermal_load",
+        "hnlt_central_machine_supply_thermal_load",
+        "compressor_thermal_load",
+        "underfloor_heating_thermal_load",
+        "inner_capillary_tube_mats_thermal_load",
+    }
+    for signal in SCENARIO_SIGNALS.values():
+        row = state_variables[signal.name]
+        assert row["from_scenario"].lower() == "true"
+        assert row["scenario_id"] == signal.scenario_id
+
+
+def test_local_scenario_data_contains_contract_signals() -> None:
+    if not SCENARIO_DATA_PATH.exists():
+        pytest.skip("External HNHT/HNLT scenario CSV is intentionally not versioned")
+    with SCENARIO_DATA_PATH.open(encoding="utf-8-sig", newline="") as scenario_file:
+        header = next(csv.reader(scenario_file, delimiter=";"))
+    assert {signal.scenario_id for signal in SCENARIO_SIGNALS.values()} <= set(header)
+
+
+def test_contract_units_and_binary_types_are_explicit() -> None:
+    variables = iter_variables()
+    assert {variable.unit for variable in variables} <= set(Unit)
+    for variable in variables:
+        if variable.unit is Unit.BINARY and variable.role is VariableRole.STATE:
+            assert variable.scalar_type == "Boolean"
+        if variable.role is VariableRole.ACTION:
+            assert variable.scalar_type == "Real"
+    assert HNHT_HNLT_MBC_INTERFACE["HP1"].actions[1].unit is Unit.KELVIN
+
+
+def test_existing_hnht_mbc_action_interface_is_preserved() -> None:
+    hnht_only_actions = {
+        row["ext_id"]
+        for row in _read_state_variables(HNHT_ONLY_MBC_STATE_VARIABLES_PATH).values()
+        if row["is_agent_action"].lower() == "true"
+    }
+    contract_hnht_actions = {
+        action.ext_id
+        for component_name in ("CHP1", "CHP2", "CB", "VSI")
+        for action in HNHT_HNLT_MBC_INTERFACE[component_name].actions
+    }
+    assert contract_hnht_actions <= hnht_only_actions
