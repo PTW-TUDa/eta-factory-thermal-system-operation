@@ -346,7 +346,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         plotter.render_hnht_only_live_episode(save_name=self.plot_file_name)
         maybe_render_mbc_bidding_plots_after_episode(
             series_results_path=self.series_results_path,
-            config_run=self.run_info,
+            run_info=self.run_info,
             file_name_prefix=file_name_prefix,
         )
 

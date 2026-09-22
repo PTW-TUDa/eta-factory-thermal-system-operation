@@ -2,18 +2,21 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import numpy as np
+from stable_baselines3.common.base_class import BaseAlgorithm
 
 from eta_factory_thermal_system_operation.drl_utils.iql.trainer import IQLTrainer
 
 
-class IQLPolicy:
+class IQLPolicy(BaseAlgorithm):
     """Expose a checkpointed IQL actor through ETA Ctrl's prediction interface.
 
     The adapter deliberately implements only inference. It loads the complete
     trainer so observation ordering and normalization come from the checkpoint,
-    then presents the familiar ``predict`` method consumed by ETA Ctrl.
+    then presents the familiar ``predict`` method consumed by ETA Ctrl. The
+    ``BaseAlgorithm`` inheritance satisfies ETA Ctrl's setup validation.
     """
 
     def __init__(self, checkpoint_path: Path, *, device: str = "auto") -> None:
@@ -27,6 +30,15 @@ class IQLPolicy:
 
         self.trainer = IQLTrainer.load(checkpoint_path, device=device, restore_optimizers=False)
         self.policy = self.trainer.loss_module.actor_network
+
+    def _setup_model(self) -> None:
+        """Reject Stable-Baselines model setup, which is not used for offline IQL."""
+        raise NotImplementedError("IQL models must be loaded from an offline-training checkpoint.")
+
+    def learn(self, *args: Any, **kwargs: Any) -> IQLPolicy:
+        """Reject Stable-Baselines training, which is not used for offline IQL."""
+        del args, kwargs
+        raise NotImplementedError("Use the offline IQL training workflow instead of ETA Ctrl learn().")
 
     def predict(
         self,
