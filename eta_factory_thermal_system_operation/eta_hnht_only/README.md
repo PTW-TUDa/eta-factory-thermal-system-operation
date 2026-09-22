@@ -31,7 +31,7 @@ Scripts named `live.py` can connect to the real ETA Factory automation system. T
 
 ## System Overview
 
-![HNHT-only system overview](docs/hydraulic_scheme_HNHT_only.png)
+![HNHT-only system overview](docs/scheme_HNHT_only.drawio.svg)
 
 The main components of the system include: two combined heat and power units (CHP1, CHP2), one condensing boiler (CB), a passive buffer storage (BS), and an active vacuum super insulated storage (VSI).
 
