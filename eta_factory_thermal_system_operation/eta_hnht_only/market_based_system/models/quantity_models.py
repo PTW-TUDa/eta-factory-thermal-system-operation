@@ -45,6 +45,18 @@ def heating_utility(parameters: dict[str, Any]) -> dict[str, np.ndarray]:
     }
 
 
+def cooling_utility(parameters: dict[str, Any]) -> dict[str, np.ndarray]:
+    """Return residual heat-withdrawal capacity for an ambient cooling converter."""
+
+    product_hours = parameters["model_inputs"]["product_type"] / 3600
+    trading_hours = parameters["model_inputs"]["trading_time"] / 3600
+    cleared_buy_power = max(parameters["model_inputs"]["cleared_energy_neg"], default=0.0) / trading_hours
+    nominal_power = parameters["model_parameters"]["nominal_thermal_power"]
+    available_power = max(0.0, nominal_power - cleared_buy_power)
+    thermal_energy = available_power * product_hours * parameters["model_inputs"]["product_allocation"]
+    return {"thermal_energy": np.array([thermal_energy], dtype=np.float64)}
+
+
 def storage(parameters: dict[str, Any]) -> dict[str, np.ndarray | float]:
     upper = parameters["model_inputs"]["fUpperTemperature"]
     lower = parameters["model_inputs"]["fLowerTemperature"]

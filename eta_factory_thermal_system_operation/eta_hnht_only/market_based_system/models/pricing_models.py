@@ -80,6 +80,28 @@ def heat_producer_pricing(parameters: dict[str, Any]) -> list[dict[str, Any]]:
     return msgs
 
 
+def cool_producer_pricing(parameters: dict[str, Any]) -> list[dict[str, Any]]:
+    """Bid for heat withdrawal without introducing a separate cooling commodity."""
+
+    quantity = float(parameters["model_inputs"]["quantities"]["thermal_energy"][0])
+    price = parameters["model_inputs"]["positive_market_limit"] * parameters["model_parameters"].get(
+        "willingness_to_pay_ratio", 1.0
+    )
+    return [
+        order_msg(
+            sender_id=parameters["model_parameters"]["name"],
+            reciever_id=parameters["model_parameters"]["markets"][0],
+            order_type="buy",
+            product_type=parameters["model_inputs"]["product_type"],
+            product_lead_time=parameters["model_inputs"]["product_lead_time"],
+            quantity=quantity,
+            price=float(price),
+            min_acceptance_ratio=parameters["model_parameters"]["min_acceptance_ratio"],
+            coupled_order=None,
+        )
+    ]
+
+
 def storage_pricing(parameters: dict[str, Any]) -> list[dict[str, Any]]:
     quantities = parameters["model_inputs"]["quantities"]
     if not parameters["model_inputs"]["shorttime_product"]:

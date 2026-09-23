@@ -29,6 +29,7 @@ def main() -> None:
         raise ValueError("duration-hours must be positive")
 
     os.environ["MBC_AGENTS_CONFIG_PATH"] = str(MBC_AGENTS_CONFIG_PATH)
+    os.environ["MBC_SCENARIO_DATA_DIR"] = str(HEATING_NETWORKS_ROOT / "data")
     os.environ["MBC_EXPECT_MODE"] = "sim"
 
     experiment = EtaCtrl(

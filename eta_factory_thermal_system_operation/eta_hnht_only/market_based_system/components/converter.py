@@ -10,9 +10,11 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.comp
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.trader import TraderAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.pricing_models import (
+    cool_producer_pricing,
     heat_producer_pricing,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.quantity_models import (
+    cooling_utility,
     heating_utility,
 )
 
@@ -93,6 +95,13 @@ class ConverterAgent(TraderAgent):
         energy_difference = _heat_flow_from_observation(
             current_observation, energy_key, self.experiment_config
         ) - _heat_flow_from_observation(last_observation, energy_key, self.experiment_config)
+        direction = self.agent_config["model_config"]["model_parameters"].get(
+            "physical_heat_flow_direction", "injection_positive"
+        )
+        if direction == "withdrawal_positive":
+            energy_difference *= -1
+        elif direction != "injection_positive":
+            raise ValueError(f"Unknown physical_heat_flow_direction: {direction!r}")
         if energy_difference < 0:
             self.trading_table[0]["real_energy_neg"] = abs(energy_difference)
         else:
@@ -103,6 +112,13 @@ class ConverterAgent(TraderAgent):
         physical["model_inputs"]["product_allocation"] = self.product_allocation[product["product_type"]][
             product["lead_time"]
         ]
+        capacity_model = self.agent_config["model_config"]["capacity_model"]
+        if capacity_model == "cooling_utility":
+            quantities = cooling_utility(physical)
+            pricing = self._build_pricing_parameters(product, quantities)
+            return cool_producer_pricing(pricing)
+        if capacity_model != "heating_utility":
+            raise ValueError(f"Unsupported converter capacity model: {capacity_model!r}")
         quantities = heating_utility(physical)
         pricing = self._build_pricing_parameters(product, quantities)
         pricing["model_inputs"]["is_running"] = (
@@ -125,7 +141,10 @@ class ConverterAgent(TraderAgent):
         inputs = pricing["model_inputs"]
         inputs["electricity_price"] = self._electricity_price(observation, start_time, end_time)
         inputs["fuel_price"] = self._fuel_price(observation, start_time, end_time)
-        inputs["electricity_demand"] = observation["eta_without_hnht_electric_power"]
+        electricity_demand_signal = self.experiment_config.get(
+            "electricity_demand_signal", "eta_without_hnht_electric_power"
+        )
+        inputs["electricity_demand"] = observation[electricity_demand_signal]
         inputs["chp_renumeration"] = self._feed_in_price(observation, start_time, end_time)
 
     def _electricity_price(self, observation: dict[str, float], start_time: float, end_time: float) -> float:
