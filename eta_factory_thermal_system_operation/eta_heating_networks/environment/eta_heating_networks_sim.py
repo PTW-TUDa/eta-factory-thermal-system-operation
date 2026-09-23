@@ -20,6 +20,7 @@ from eta_factory_thermal_system_operation.common import metrics
 from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.action_maps import (
     AutomaticActionMap,
     BaseActionMap,
+    MBCActionMap,
 )
 from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.evaluation import EpisodeEvaluator
 from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.render import MetricRender, Plotter
@@ -115,6 +116,7 @@ class HeatingNetworks(SimEnv):
 
         available_action_maps: dict[str, type[BaseActionMap]] = {
             "AutomaticActionMap": AutomaticActionMap,
+            "MBCActionMap": MBCActionMap,
         }
 
         if action_space_map in available_action_maps:
