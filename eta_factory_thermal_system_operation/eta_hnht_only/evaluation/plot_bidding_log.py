@@ -17,11 +17,11 @@ import logging
 import os
 import re
 from pathlib import Path
-from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from eta_ctrl.config import RunInfo
 
 logger = logging.getLogger(__name__)
 
@@ -232,9 +232,9 @@ def plot_bidding_log(
         logger.info("MBC bidding plot (agent %s): %s", ag, agent_path)
 
 
-def resolve_mbc_bidding_log_csv(series_results_path: Path | str, config_run: Any) -> Path | None:
+def resolve_mbc_bidding_log_csv(series_results_path: Path | str, run_info: RunInfo) -> Path | None:
     """Locate MBC bidding CSV: ``MBC_BIDDING_LOG_PATH``, then next to series results."""
-    run_name = getattr(config_run, "run_name", None) or "experiment_1"
+    run_name = getattr(run_info, "name", None) or "experiment_1"
     candidates: list[Path] = []
     env_path = os.environ.get("MBC_BIDDING_LOG_PATH")
     if env_path:
@@ -252,14 +252,9 @@ def resolve_mbc_bidding_log_csv(series_results_path: Path | str, config_run: Any
     return None
 
 
-def _config_run_uses_mbc_controller(config_run: Any, series_results_path: Path | str) -> bool:
+def _run_uses_mbc_controller(run_info: RunInfo, series_results_path: Path | str) -> bool:
     """True when the experiment uses MBCController (same runs that write bidding logs)."""
-    setup = getattr(config_run, "setup", None)
-    if isinstance(setup, dict):
-        ai = str(setup.get("agent_import", ""))
-        if "mbc_controller" in ai.lower():
-            return True
-    run_name = getattr(config_run, "name", None) or getattr(config_run, "run_name", None) or "experiment_1"
+    run_name = getattr(run_info, "name", None) or "experiment_1"
     info_path = Path(series_results_path) / f"{run_name}_info.json"
     try:
         if info_path.is_file():
@@ -276,13 +271,13 @@ def _config_run_uses_mbc_controller(config_run: Any, series_results_path: Path |
 def maybe_render_mbc_bidding_plots_after_episode(
     *,
     series_results_path: Path | str,
-    config_run: Any,
+    run_info: RunInfo,
     file_name_prefix: str,
 ) -> None:
     """After episode evaluation plots, write MBC bidding figures if MBC ran and a bidding log CSV exists."""
-    if not _config_run_uses_mbc_controller(config_run, series_results_path):
+    if not _run_uses_mbc_controller(run_info, series_results_path):
         return
-    csv_path = resolve_mbc_bidding_log_csv(series_results_path, config_run)
+    csv_path = resolve_mbc_bidding_log_csv(series_results_path, run_info)
     if csv_path is None:
         logger.info("MBC bidding log CSV not found; skipping bidding plots.")
         return

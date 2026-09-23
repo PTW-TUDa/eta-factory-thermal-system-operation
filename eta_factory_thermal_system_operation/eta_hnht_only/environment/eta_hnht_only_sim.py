@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
-from eta_ctrl.config import ConfigRun
+from eta_ctrl.config import RunInfo
 from eta_ctrl.envs import SimEnv, StateConfig
 from eta_ctrl.util.type_annotations import TimeStep
 
@@ -59,7 +59,7 @@ class HeatingNetworkHighTemperature(SimEnv):
     def __init__(  # noqa: PLR0913
         self,
         env_id: int,
-        config_run: ConfigRun,  # config_run contains run_name, general_settings, path_settings, env_info
+        run_info: RunInfo,
         verbose: int = 2,
         callback: Callable | None = None,
         *,
@@ -84,7 +84,7 @@ class HeatingNetworkHighTemperature(SimEnv):
     ):
         super().__init__(
             env_id=env_id,
-            config_run=config_run,
+            run_info=run_info,
             verbose=verbose,
             callback=callback,
             sampling_time=sampling_time,
@@ -115,7 +115,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         self.episode_df = pd.DataFrame()
 
         # define file name prefix
-        self.file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
+        self.file_name_prefix = f"{self.run_info.name}_{self.n_episodes:03d}-{self.env_id:02d}"
 
         # build final state_config
         self.state_config = state_config
@@ -421,7 +421,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         """Function to render episode results after evaluation."""
 
         # overwrite file name prefix
-        self.file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
+        self.file_name_prefix = f"{self.run_info.name}_{self.n_episodes:03d}-{self.env_id:02d}"
 
         self.render_name_ep_metrics = Path(f"{self.file_name_prefix}_episode_evaluation.pdf")
         self.render_name_sim2real_metrics = Path(f"{self.file_name_prefix}_episode_sim2real_evaluation.pdf")
@@ -494,7 +494,7 @@ class HeatingNetworkHighTemperature(SimEnv):
 
         maybe_render_mbc_bidding_plots_after_episode(
             series_results_path=self.series_results_path,
-            config_run=self.config_run,
+            run_info=self.run_info,
             file_name_prefix=self.file_name_prefix,
         )
 
@@ -520,7 +520,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         episode_df = episode_df.bfill().infer_objects(copy=False)
 
         episode_df_file_name = (
-            f"{self.config_run.name}_{str(self.n_episodes).zfill(3)}-{str(self.env_id).zfill(2)}_episode.csv"
+            f"{self.run_info.name}_{str(self.n_episodes).zfill(3)}-{str(self.env_id).zfill(2)}_episode.csv"
         )
 
         file_path = Path(self.series_results_path) / episode_df_file_name
@@ -538,7 +538,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         Write current logs to results path.
         This function does not use the prefix, so it overwrites the wandb summary.
         """
-        save_path = Path(self.series_results_path) / f"{self.config_run.name}_wandb_summary.json"
+        save_path = Path(self.series_results_path) / f"{self.run_info.name}_wandb_summary.json"
         try:
             with Path.open(save_path, "w") as f:
                 json.dump(wandb_summary, f, indent=4, sort_keys=True)

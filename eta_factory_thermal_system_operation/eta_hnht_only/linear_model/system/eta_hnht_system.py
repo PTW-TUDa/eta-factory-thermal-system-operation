@@ -20,10 +20,13 @@ from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.components.
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.components.storage import (
     BufferStorage1R1C,
-    Storage1R1C,
+    Storage1R1C_deadband,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.system.base_system import BaseSystem
-from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.utils.utils import generate_variable_time_array
+from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.utils.utils import (
+    aggregate_to_variable_time_grid,
+    generate_variable_time_array,
+)
 
 
 class ETASystem(BaseSystem):
@@ -32,12 +35,12 @@ class ETASystem(BaseSystem):
         self.CHP1 = CombinedHeatPower("CHP1")
         self.CHP2 = CombinedHeatPower("CHP2")
         self.CB = CondensingBoiler("CB")
-        self.VSI = Storage1R1C("VSI")
+        self.VSI = Storage1R1C_deadband("VSI")
         self.BS = BufferStorage1R1C("BS")
         self.solver = SolverFactory("gurobi")
 
     def _initialize(
-        self, time_start, prediction_duration, sampling_time, number_timesteps_per_timedelta
+        self, time_start, prediction_duration, sampling_time, number_timesteps_per_timedelta, time_delta_minutes
     ) -> AbstractModel:
         """
         Initializes a concrete model for the HNHT system of the ETA factory of TU Darmstadt.
@@ -53,9 +56,10 @@ class ETASystem(BaseSystem):
             prediction_duration=prediction_duration,
             sampling_time=sampling_time,
             number_timesteps_per_timedelta=number_timesteps_per_timedelta,
+            time_delta_minutes=time_delta_minutes,
         )
         time_in_seconds = [int((time_t - self.time_array[0]).total_seconds()) for time_t in self.time_array]
-        self.ts_data = self.ts_data.loc[time_in_seconds]
+        self.ts_data = aggregate_to_variable_time_grid(self.ts_data, time_in_seconds, int(sampling_time))
         self.cost_temperature_per_degree = 1
         # create model
         m = AbstractModel()
@@ -115,7 +119,8 @@ class ETASystem(BaseSystem):
                 "Q_th": m.q_th_VSI,
                 "T": m.T_VSI,
                 "T_HNHT": m.T_HNHT,
-                "loading_possible": m.loading_possible_VSI,
+                "is_charging": m.is_charging_VSI,
+                "is_discharging": m.is_discharging_VSI,
             }
         )
         self.BS.set_variables({"Q_th": m.q_th_BS, "T_HNHT": m.T_HNHT})
@@ -166,8 +171,8 @@ class ETASystem(BaseSystem):
             return m.temp_dev[t] >= m.target_temp[t] - m.T_HNHT[t]
 
         def temp_dev_neg_rule(m, t):
-            # don't exceed 70 degrees --> mean of all levels 68°
-            return m.temp_dev[t] >= -(68 - m.T_HNHT[t])
+            # don't exceed 80 degrees
+            return m.temp_dev[t] >= -(72 - m.T_HNHT[t])
 
         m.temp_dev_pos = Constraint(m.t, rule=temp_dev_pos_rule)
         m.temp_dev_neg = Constraint(m.t, rule=temp_dev_neg_rule)
@@ -246,7 +251,8 @@ class ETASystem(BaseSystem):
             within=NonNegativeReals,
             bounds=lambda model, t: (self.BS.params["T_min"], self.BS.params["T_max"]),
         )
-        m.loading_possible_VSI = Var(m.t, within=Binary)
+        m.is_charging_VSI = Var(m.t, within=Binary)
+        m.is_discharging_VSI = Var(m.t, within=Binary)
         # BS
         m.q_th_BS = Var(
             m.t,
@@ -262,8 +268,8 @@ class ETASystem(BaseSystem):
             bounds=lambda model, t: (self.BS.params["T_min"], self.BS.params["T_max"]),
         )
         # add debug variable
-        m.DEBUG = Var(m.t, within=NonNegativeReals, bounds=(0, 200))
-        m.DEBUG_neg = Var(m.t, within=NegativeReals, bounds=(-200, 0))
+        m.DEBUG = Var(m.t, within=NonNegativeReals, bounds=(0, 2000))
+        m.DEBUG_neg = Var(m.t, within=NegativeReals, bounds=(-2000, 0))
 
     def _add_initial_state(self, m) -> None:
         # add constraints for fixing the initialized state

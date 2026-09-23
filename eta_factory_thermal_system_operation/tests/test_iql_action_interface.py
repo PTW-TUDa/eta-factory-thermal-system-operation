@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 
 import numpy as np
+from stable_baselines3.common.base_class import BaseAlgorithm
 
+from eta_factory_thermal_system_operation.drl_utils.iql.policy import IQLPolicy
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
     DRLAgentDiscreteActionMap,
 )
@@ -25,6 +27,7 @@ def test_iql_joint_action_interface_covers_all_component_actions() -> None:
 def test_iql_config_uses_project_owned_policy_and_state_variables() -> None:
     config = json.loads((IQL_ROOT / "config.json").read_text(encoding="utf-8"))
     assert config["setup"]["agent_import"].endswith(".drl_utils.iql.policy.IQLPolicy")
+    assert issubclass(IQLPolicy, BaseAlgorithm)
     assert "qrdqn" not in json.dumps(config).lower()
     assert config["paths"]["state_file_relpath"] == ("experiments/rl/iql/data_sources/simulation/state_variables.csv")
 

@@ -11,12 +11,31 @@ import numpy as np
 import pandas as pd
 from eta_ctrl.agents import MpcAgent
 from pyomo.environ import Var
-from pyomo.opt import TerminationCondition
 
 if TYPE_CHECKING:
     from typing import Any
 
 log = getLogger(__name__)
+
+WATER_SPECIFIC_HEAT_CAPACITY_KJ_PER_KG_K = 4.181
+WATER_DENSITY_KG_PER_M3 = 988.0
+MIN_VSI_TEMPERATURE_DIFFERENCE_K = 1.0
+
+
+def calculate_vsi_volume_flow_m3_per_h(
+    q_th_vsi_kw: float,
+    temperature_difference: float,
+) -> float:
+    """Convert signed VSI heat flow to signed volume flow."""
+    temperature_difference = abs(temperature_difference)
+    if q_th_vsi_kw == 0.0 or temperature_difference < MIN_VSI_TEMPERATURE_DIFFERENCE_K:
+        return 0.0
+    return (
+        q_th_vsi_kw
+        * 3600.0
+        / (temperature_difference * WATER_SPECIFIC_HEAT_CAPACITY_KJ_PER_KG_K * WATER_DENSITY_KG_PER_M3)
+    )
+
 
 """
 Important!
@@ -189,6 +208,23 @@ class HnhtMpcAgent(MpcAgent):
         updated_action[0][4] = target_temp_cb
         log.info("Updated action 'target_temp_cb' value: %s °C", np.asarray(target_temp_cb).item())
 
+        # Convert the signed VSI heat-flow request from kW (kJ/s) to m³/h.
+        # Direction comes exclusively from q_th_VSI: negative means charging.
+        vsi_temperature = float(observation["T_VSI_obs"][0][0])
+        hnht_temperature = float(observation["T_HNHT_obs"][0][0])
+        vsi_temperature_difference = abs(vsi_temperature - hnht_temperature)
+        q_th_vsi_kw = float(action_array[0][3])
+        vsi_volume_flow_m3_per_h = calculate_vsi_volume_flow_m3_per_h(q_th_vsi_kw, vsi_temperature_difference)
+        if q_th_vsi_kw != 0.0 and vsi_temperature_difference < MIN_VSI_TEMPERATURE_DIFFERENCE_K:
+            log.warning(
+                "Cannot convert q_th_VSI=%s kW because the VSI/HNHT temperature difference is below 1 K; "
+                "commanding VSI off.",
+                q_th_vsi_kw,
+            )
+            vsi_volume_flow_m3_per_h = 0.0
+        updated_action[0][3] = vsi_volume_flow_m3_per_h
+        log.info("Updated action 'vsi_volume_flow' value: %s m³/h", vsi_volume_flow_m3_per_h)
+
         if type(self.env.envs[0]).__name__ == "HeatingNetworkHighTemperatureLive":
             self.env.envs[0].action_space_map.include_sim_only_actions = False
         else:
@@ -233,29 +269,15 @@ class HnhtMpcAgent(MpcAgent):
         )
         return prepared_df
 
-    # Function needed as long as the MaxTimeLimit is not caught by eta_ctrl
-    def handle_solve_failed(self, result: Any) -> None:
-        termination = result.solver.termination_condition
-
-        if termination == TerminationCondition.maxTimeLimit:
-            solver_model = getattr(self.solver, "_solver_model", None)
-            solution_count = getattr(solver_model, "SolCount", 0)
-
-            if solution_count > 0:
-                self.solver.load_vars()
-                log.warning(
-                    "Gurobi terminated because of MaxTimeLimit; continuing with best solution from %s found solutions.",
-                    solution_count,
-                )
-                return
-
-        super().handle_solve_failed(result)
-
     # Solve for measuring the solving time of the runs
     def solve(self):
         start = time.perf_counter()
         status = "success"
+        gurobi_solving_time = termination = solution_count = obj_bound = node_count = iteration_count = obj_val = (
+            mip_gap
+        ) = None
         try:
+            self._sanitize_initial_state()
             self._prepare_partial_warmstart()
             model = super().solve()
             solver_model = getattr(self.solver, "_solver_model", None)
@@ -301,7 +323,7 @@ class HnhtMpcAgent(MpcAgent):
     ) -> None:
         results_path = Path(self.env.get_attr("series_results_path", 0)[0])
         results_path.mkdir(parents=True, exist_ok=True)
-        run_name = self.env.get_attr("config_run", 0)[0].name
+        run_name = self.env.get_attr("run_info", 0)[0].name
         csv_path = results_path / f"{run_name}_mpc_solving_times.csv"
         file_exists = csv_path.exists()
         environment_step = self.env.get_attr("n_steps", 0)[0]
@@ -346,6 +368,8 @@ class HnhtMpcAgent(MpcAgent):
             "is_on_chp1",
             "is_on_chp2",
             "is_on_cb",
+            "is_charging_VSI",
+            "is_discharging_VSI",
         }
         # Remove stale solution values from every variable that should not
         # be part of the MIP start.
@@ -382,3 +406,37 @@ class HnhtMpcAgent(MpcAgent):
                 model.is_on_chp1[t].set_value(1)
             if model.must_run_initial_chp2[t].value >= 0.5:
                 model.is_on_chp2[t].set_value(1)
+
+    def _sanitize_initial_state(self) -> None:
+        model = self.model.model
+
+        # The model permits CHP operation only between 50 and 100 percent load.
+        for chp in ("chp1", "chp2"):
+            status = getattr(model, f"HNHT_CHP{chp[-1]}System_CHP_bStatusOn")
+            operating_point = getattr(
+                model,
+                f"HNHT_CHP{chp[-1]}System_setPointState_fOperatingPoint",
+            )
+
+            if status.value >= 0.5 and operating_point.value < 50:
+                log.warning(
+                    "%s is on at %.1f %% load, below the minimum; treating it as off for the initial MPC state.",
+                    chp.upper(),
+                    operating_point.value,
+                )
+                status.set_value(1)
+                operating_point.set_value(60)
+
+        # The model permits boiler operation at no less than 10 percent of 23.7 kW.
+        cb_status = model.HNHT_CondensingBoilerSystem_controlState_bStatusOn
+        cb_heat_flow = model.HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate
+        cb_minimum = 0.1 * 23.7
+
+        if cb_status.value >= 0.5 and cb_heat_flow.value < cb_minimum:
+            log.warning(
+                "CB is on at %.2f kW, below the %.2f kW minimum; treating it as off for the initial MPC state.",
+                cb_heat_flow.value,
+                cb_minimum,
+            )
+            cb_status.set_value(1)
+            cb_heat_flow.set_value(3)

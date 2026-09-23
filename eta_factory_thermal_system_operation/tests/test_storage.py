@@ -23,6 +23,7 @@ def _make_storage(experiment_config: dict) -> StorageAgent:
             "pricing_model": "storage_pricing",
             "model_parameters": {
                 "is_heat_storage": True,
+                "orientation_storage_mode": False,
                 "soc_range": [0, 1],
                 "buy_product_allocation": [[0], [0.5, 0.5, 0.5]],
                 "market_limit_ratio": 1.0,

@@ -429,6 +429,12 @@ class DRLAgentContinuousActionMap(BaseActionMap):
 
 
 class MPCActionMap(BaseActionMap):
+    VSI_VALVE_QUADRATIC_A = 0.0006333
+    VSI_VALVE_QUADRATIC_B = 0.11057
+    VSI_VALVE_QUADRATIC_OFFSET = 2.76238
+    VSI_VALVE_MIN_SETPOINT_PERCENT = 34.0
+    VSI_VALVE_MAX_SETPOINT_PERCENT = 87.0
+
     def __init__(self, state_config_actions: list[str]) -> None:
         """
         Defines default action for chp1, chp2 and boiler, while vsi is operated with one action [-1, 0, 1]
@@ -436,7 +442,9 @@ class MPCActionMap(BaseActionMap):
         super().__init__(state_config_actions)
 
         # MpcAgent requires a Box action space.
-        # Action vector order: [chp1, chp2, cb, vsi_power, cb_target_temp]
+        # The Model initially returns VSI heat flow in the fourth position. HnhtMpcAgent
+        # converts it to signed volume flow before the action reaches this map.
+        # Action vector order: [chp1, chp2, cb, vsi_volume_flow, cb_target_temp]
         self._action_space = spaces.Box(
             low=np.array([0.0, 0.0, 0.0, -200.0, -1.0], dtype=np.float32),
             high=np.array([1.0, 1.0, 1.0, 200.0, 200.0], dtype=np.float32),
@@ -453,6 +461,48 @@ class MPCActionMap(BaseActionMap):
         """
         return self._action_space
 
+    @classmethod
+    def vsi_volume_flow_to_valve_setpoint(cls, volume_flow_m3_per_h: float) -> float:
+        """Convert signed VSI volume flow to an SV307 valve setpoint.
+
+        The fitted characteristic is ``V_dot = -a*u² + b*u - c``, with volume
+        flow ``V_dot`` in m³/h and valve setpoint ``u`` in percent. The flow
+        magnitude is inverted using the increasing, minus-root branch; flow
+        direction is handled separately by the VSI loading action. Setpoints
+        are limited to 34-87 %, and flow requests at or above the value reached
+        at 87 % return that maximum setpoint.
+
+        :param volume_flow_m3_per_h: Signed VSI volume-flow request in m³/h.
+        :return: SV307 valve setpoint in percent.
+        """
+        volume_flow = abs(volume_flow_m3_per_h)
+
+        # V_dot_max = -a * u_max² + b * u_max - c
+        maximum_volume_flow = (
+            -cls.VSI_VALVE_QUADRATIC_A * cls.VSI_VALVE_MAX_SETPOINT_PERCENT**2
+            + cls.VSI_VALVE_QUADRATIC_B * cls.VSI_VALVE_MAX_SETPOINT_PERCENT
+            - cls.VSI_VALVE_QUADRATIC_OFFSET
+        )
+        if volume_flow >= maximum_volume_flow:
+            return cls.VSI_VALVE_MAX_SETPOINT_PERCENT
+
+        # D = b² - 4 * a * (V_dot + c)
+        discriminant = cls.VSI_VALVE_QUADRATIC_B**2 - 4.0 * cls.VSI_VALVE_QUADRATIC_A * (
+            volume_flow + cls.VSI_VALVE_QUADRATIC_OFFSET
+        )
+
+        # Minus-root formula: u = (b - sqrt(D)) / (2 * a).
+        setpoint = (cls.VSI_VALVE_QUADRATIC_B - np.sqrt(max(0.0, discriminant))) / (2.0 * cls.VSI_VALVE_QUADRATIC_A)
+
+        # Saturation formula: u_cmd = min(max(u, u_min), u_max).
+        return float(
+            np.clip(
+                setpoint,
+                cls.VSI_VALVE_MIN_SETPOINT_PERCENT,
+                cls.VSI_VALVE_MAX_SETPOINT_PERCENT,
+            )
+        )
+
     def map_action(self, action: np.array) -> np.array:
         """
         Map action to control signals: [chp1, chp2, is_on_cb, bloading, boiler_temp]
@@ -460,7 +510,7 @@ class MPCActionMap(BaseActionMap):
         :param action: List or np.array with values: [0/1, 0/1, 0/1, float, float]
         :return: List of control values.
         """
-        chp1, chp2, cb_on, vsi_power, cb_target_temp = action
+        chp1, chp2, cb_on, vsi_volume_flow, cb_target_temp = action
 
         # First switch on the system, then open the RV (Regelventil), then switch on the CHP and change its mode to %
         if chp1 >= 0.5:
@@ -491,10 +541,12 @@ class MPCActionMap(BaseActionMap):
             rv2_set_point = 100
             chp2_parameters = 0
 
-        # vsi one of three states: off, on/loading, on/discharging
-        if vsi_power > 0.5:  # discharge
+        # Negative volume flow denotes charging; the valve characteristic uses
+        # the unsigned flow magnitude.
+        valve_setpoint = self.vsi_volume_flow_to_valve_setpoint(vsi_volume_flow)
+        if vsi_volume_flow > 0.0:  # discharge
             bsetstatuson, bloading = 1, 0
-        elif vsi_power < -0.5:  # charge
+        elif vsi_volume_flow < 0.0:  # charge
             bsetstatuson, bloading = 1, 1
         else:  # idle
             bsetstatuson, bloading = 0, 0
@@ -510,6 +562,8 @@ class MPCActionMap(BaseActionMap):
             "HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm": float(cb_target_temp),
             "HNHT_VSIStorageSystem_control_bSetStatusOnAlgorithm": bsetstatuson,
             "HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm": bloading,
+            "HNHT_VSIStorageSystem_SV307_control_bSetStatusOnAlgorithm": bsetstatuson,
+            "HNHT_VSIStorageSystem_SV307_setSetPoint_fSetPointAlgorithm": valve_setpoint,
         }
 
         if self.include_sim_only_actions:

@@ -142,6 +142,116 @@ class Storage1R1C(BaseComponent):
         )
 
 
+class Storage1R1C_deadband(BaseComponent):  # noqa: N801
+    """Linear 1R1C storage with mutually exclusive charging and discharging modes."""
+
+    def __init__(self, unique_name) -> None:
+        super().__init__(unique_name)
+        self.params = {
+            "m": None,
+            "c_p": None,
+            "dot(m)_const": None,  # fluid mass flow into the storage
+            "ua": None,
+            "delta_t_deadband": 1.0,
+        }
+        self.vars = {
+            "Q_th": None,
+            "T": None,
+            "T_HNHT": None,
+            "is_charging": None,
+            "is_discharging": None,
+        }
+        self.unique_name = unique_name
+        self.BigM_temp = 1e2
+        self.BigM_q = 2e2
+
+    def get_constraints(self, model):
+        """
+        Apply constraints related to thermal storage component to the Pyomo model.
+
+        Input
+        model: Pyomo model to which constraints are applied.
+        """
+
+        def storage_filling(m, t):
+            q_th = getattr(m, self.vars["Q_th"].name)
+            temp = getattr(m, self.vars["T"].name)
+            if t == m.t.last():
+                return Constraint.Skip
+            t_next = m.t.next(t)
+            delta_t = t_next - t
+            return (
+                temp[t_next]
+                == temp[t]
+                - ((q_th[t] - self.params["ua"] * (m.t_env[t] - temp[t])) / (self.params["m"] * self.params["c_p"]))
+                * delta_t
+            )
+
+        def storage_mode_rule(m, t):
+            is_charging = getattr(m, self.vars["is_charging"].name)
+            is_discharging = getattr(m, self.vars["is_discharging"].name)
+            return is_charging[t] + is_discharging[t] <= 1
+
+        def charging_temperature_rule(m, t):
+            temp_hnht = getattr(m, self.vars["T_HNHT"].name)
+            temp = getattr(m, self.vars["T"].name)
+            is_charging = getattr(m, self.vars["is_charging"].name)
+            return temp_hnht[t] - temp[t] >= (
+                self.params["delta_t_deadband"] * is_charging[t] - self.BigM_temp * (1 - is_charging[t])
+            )
+
+        def discharging_temperature_rule(m, t):
+            temp_hnht = getattr(m, self.vars["T_HNHT"].name)
+            temp = getattr(m, self.vars["T"].name)
+            is_discharging = getattr(m, self.vars["is_discharging"].name)
+            return temp_hnht[t] - temp[t] <= (
+                -self.params["delta_t_deadband"] * is_discharging[t] + self.BigM_temp * (1 - is_discharging[t])
+            )
+
+        def heat_flow_lower_rule(m, t):
+            q_th = getattr(m, self.vars["Q_th"].name)
+            is_charging = getattr(m, self.vars["is_charging"].name)
+            return q_th[t] >= -self.BigM_q * is_charging[t]
+
+        def heat_flow_upper_rule(m, t):
+            q_th = getattr(m, self.vars["Q_th"].name)
+            is_discharging = getattr(m, self.vars["is_discharging"].name)
+            return q_th[t] <= self.BigM_q * is_discharging[t]
+
+        def charging_capacity_rule(m, t):
+            q_th = getattr(m, self.vars["Q_th"].name)
+            temp_hnht = getattr(m, self.vars["T_HNHT"].name)
+            temp = getattr(m, self.vars["T"].name)
+            is_charging = getattr(m, self.vars["is_charging"].name)
+            return q_th[t] >= (
+                -(temp_hnht[t] - temp[t]) * self.params["dot(m)_const"] * self.params["c_p"]
+                - self.BigM_q * (1 - is_charging[t])
+            )
+
+        def discharging_capacity_rule(m, t):
+            q_th = getattr(m, self.vars["Q_th"].name)
+            temp_hnht = getattr(m, self.vars["T_HNHT"].name)
+            temp = getattr(m, self.vars["T"].name)
+            is_discharging = getattr(m, self.vars["is_discharging"].name)
+            return q_th[t] <= (
+                -(temp_hnht[t] - temp[t]) * self.params["dot(m)_const"] * self.params["c_p"]
+                + self.BigM_q * (1 - is_discharging[t])
+            )
+
+        constraints = {
+            "storage_filling": storage_filling,
+            "storage_mode": storage_mode_rule,
+            "storage_charging_temperature": charging_temperature_rule,
+            "storage_discharging_temperature": discharging_temperature_rule,
+            "storage_heat_flow_lower": heat_flow_lower_rule,
+            "storage_heat_flow_upper": heat_flow_upper_rule,
+            "storage_charging_capacity": charging_capacity_rule,
+            "storage_discharging_capacity": discharging_capacity_rule,
+        }
+        for name, rule in constraints.items():
+            setattr(model, f"constraint_{name}_{self.unique_name}", Constraint(model.t, rule=rule))
+
+
 class Storage1R1Cnonlinear(BaseComponent):
     def __init__(self, unique_name) -> None:
         super().__init__()
@@ -224,6 +334,7 @@ class BufferStorage1R1C(BaseComponent):
             "T_HNHT": None,
         }
         self.unique_name = unique_name
+        self.t_amb_room = 23
 
     def get_constraints(self, model):
         """
@@ -241,7 +352,7 @@ class BufferStorage1R1C(BaseComponent):
             t_next = m.t.next(t)
             delta_t = t_next - t
             return -q_th[t] == self.params["C"] * (temp_hnht[t_next] - temp_hnht[t]) / delta_t - self.params["ua"] * (
-                m.t_env[t] - temp_hnht[t]
+                self.t_amb_room - temp_hnht[t]
             )
 
         setattr(

@@ -89,9 +89,9 @@ def evaluate_iql(
         device=device,
     )
     experiment.play(series_name=series_name, run_name=run_name)
-    if experiment.config_run is None:
-        raise RuntimeError("ETA Ctrl did not create an evaluation result configuration.")
-    summary_path = experiment.config_run.series_results_path / f"{run_name}_wandb_summary.json"
+    if experiment.run_info is None:
+        raise RuntimeError("ETA Ctrl did not create run information for the evaluation.")
+    summary_path = experiment.run_info.series_results_path / f"{run_name}_wandb_summary.json"
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     metrics = {f"eval/{name}": value for name, value in flatten_metrics(summary).items()}
     if callback is not None:

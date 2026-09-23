@@ -10,6 +10,7 @@
 
 #Agents
 PLAN.local.md
+live_experiment_watchdog.toml
 
 # Development environment
 .idea/
