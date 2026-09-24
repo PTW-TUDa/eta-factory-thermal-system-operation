@@ -21,6 +21,5 @@ HNHT supplies its original two permission nodes in
 poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.monitoring.live_experiment_watchdog
 ```
 
-An existing local configuration from `common/` must be migrated explicitly: add the permission-node
-list from the HNHT example and pass its path with `--config`, or place it beside the HNHT entry point.
-Local configuration files and credentials are not moved automatically.
+The HNHT command reads `eta_factory_thermal_system_operation/eta_hnht_only/monitoring/live_experiment_watchdog.toml` by default.
+If you keep your configuration elsewhere, pass its path to the same command with `--config`.

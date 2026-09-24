@@ -1,9 +1,10 @@
-## Weights & Biases Integration
+# Weights & Biases integration
 
-### Overview
+
+## Overview
 Weights & Biases (W&B) is a powerful tool for experiment tracking, visualization, and collaboration. It allows you to monitor training metrics (e.g., episode rewards, policy loss) in real-time, visualize results, and share experiments with your team. The framework includes a callback and sweep class for EtaCtrl.
 
-### Setup
+## Setup
 
 1. **Log in to W&B**: Log in via the terminal using your API key (found in your [W&B account settings](https://wandb.ai/settings)):
    ```bash
@@ -11,11 +12,11 @@ Weights & Biases (W&B) is a powerful tool for experiment tracking, visualization
    ```
 2. **Verify Setup**: Ensure your W&B team (entity) and project names are ready for use.
 
-### Usage
+## Usage
 
 The W&B functions are located in `utils.rl_utils.wandb_functions.py`.
 
-#### Callback
+### Callback
 
 - The callback **`EtaCtrlWandbCallback`** can be initialized according to the class description and passed to the `learn()` method.
 - Remember to define `tags`. This is extremely useful for filtering and grouping experiments in the W&B dashboard (e.g., distinguishing between "production", "test", or specific algorithm versions).
@@ -25,18 +26,18 @@ The W&B functions are located in `utils.rl_utils.wandb_functions.py`.
   - **Algorithm-Specific**: e.g. Policy loss, value loss, entropy loss, KL divergence, clipping ratio, explained variance, learning rate.
 - Each training run uploads the environment source to W&B as an artifact; you can view and download it from the run’s Artifacts tab in the W&B project UI.
 
-#### Hyperparameter Sweeps
+### Hyperparameter Sweeps
 W&B sweeps enable automated hyperparameter optimization (e.g., tuning learning rates or gamma values). Sweeps are integrated with the `WandbSweep` and can run on a single machine or distributed across multiple machines for parallel execution.
 
 The search space (parameters) and method (grid, random, bayes) are defined with a sweep config. `sweep_example.yaml` provides an example file.
 
 
-#### Running Sweeps on a Single Machine
+### Running Sweeps on a Single Machine
 For local testing or small sweeps:
   - Create an instance of the `WandbSweep`.
   - Call the class method `create_and_run_sweep()`, which initializes and starts the sweep.
 
-#### Running Distributed Sweeps (Multiple Machines)
+### Running Distributed Sweeps (Multiple Machines)
 For large-scale parallel sweeps:
 1. **On the Controller Machine** (e.g., your local machine):
    - Create an instance of the `WandbSweep`.

@@ -89,6 +89,7 @@ docs-build:
     - poetry sync --only docs
     - poetry run mkdocs build --strict
   artifacts:
+    expose_as: Docs preview
     paths:
       - site/
     expire_in: 1 week

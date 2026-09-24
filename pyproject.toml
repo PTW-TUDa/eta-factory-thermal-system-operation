@@ -74,6 +74,7 @@ pytest = "^9.0.2"
 
 [tool.poetry.group.docs.dependencies]
 mkdocs = "1.6.1"
+pymdown-extensions = "^12.1"
 
 [tool.ruff]
 include = ["pyproject.toml", "eta_factory_thermal_system_operation/**/*.py"]
