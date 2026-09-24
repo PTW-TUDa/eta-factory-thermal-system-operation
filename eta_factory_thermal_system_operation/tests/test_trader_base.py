@@ -63,6 +63,36 @@ def test_billing_guard_no_crash_on_empty_longtime(experiment_config):
     agent.process_msg(msg)
 
 
+def test_clearing_retains_product_and_market_specific_quantity_and_price(experiment_config):
+    agent = _make_trader(experiment_config)
+    agent.process_msg(
+        {
+            "type": "trade_msg",
+            "sender_id": "HNHT",
+            "trade_type": "sell",
+            "product_type": 900,
+            "product_lead_time": 0,
+            "quantity": 2.0,
+            "price": 0.2,
+        }
+    )
+    agent.process_msg(
+        {
+            "type": "trade_msg",
+            "sender_id": "HNHT",
+            "trade_type": "sell",
+            "product_type": 900,
+            "product_lead_time": 0,
+            "quantity": 1.0,
+            "price": 0.5,
+        }
+    )
+
+    assert agent.trading_table[0]["cleared_energy_pos"] == 3.0
+    assert agent.cleared_energy_for_market("HNHT") == 3.0
+    assert agent.trading_table[0]["price_900_HNHT"] == 0.3
+
+
 def test_energy_controlled_mode_set_actions(experiment_config):
     experiment_config["is_power_controlled"] = False
     agent = _make_trader(experiment_config)

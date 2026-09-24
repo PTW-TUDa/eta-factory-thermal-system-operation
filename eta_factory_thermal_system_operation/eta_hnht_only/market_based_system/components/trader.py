@@ -73,6 +73,9 @@ class TraderAgent(BaseAgent):
         max_horizon = int((msg["product_lead_time"] + msg["product_type"]) / self.trading_time)
         quantity = msg["quantity"] / (max_horizon - min_horizon)
         for idx in range(min_horizon, max_horizon):
+            market_quantity_key = f"{msg['product_type']}_{msg['sender_id']}"
+            market_price_key = f"price_{msg['product_type']}_{msg['sender_id']}"
+            current_market_quantity = self.trading_table[idx][market_quantity_key]
             if self.trading_table[idx]["cleared_energy" + trade_suffix] != 0:
                 current = self.trading_table[idx]["cleared_energy" + trade_suffix]
                 self.trading_table[idx]["price" + trade_suffix] = (
@@ -80,7 +83,19 @@ class TraderAgent(BaseAgent):
                 ) / (current + quantity)
             else:
                 self.trading_table[idx]["price" + trade_suffix] = msg["price"]
+            if current_market_quantity != 0:
+                self.trading_table[idx][market_price_key] = (
+                    current_market_quantity * self.trading_table[idx][market_price_key] + quantity * msg["price"]
+                ) / (current_market_quantity + quantity)
+            else:
+                self.trading_table[idx][market_price_key] = msg["price"]
             self.trading_table[idx]["cleared_energy" + trade_suffix] += quantity
+            self.trading_table[idx][market_quantity_key] += quantity
+
+    def cleared_energy_for_market(self, market: str, horizon: int = 0) -> float:
+        """Return all product-specific energy cleared on one market and horizon."""
+
+        return float(sum(self.trading_table[horizon][f"{product}_{market}"] for product in self.products))
 
     def get_state(self, observation: dict[str, float], control_step: int) -> None:
         self.observations.append(observation)
