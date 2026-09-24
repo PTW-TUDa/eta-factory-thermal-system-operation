@@ -60,9 +60,9 @@ HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate;;True;HNHT.Condensi
 HNHT_CondensingBoilerSystem_WMZ331_sensorState_fVolumeFlowRate;;;HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate;;True;;;;;;;;
 HNHT_VSIStorageSystem_WMZ305_sensorState_fHeatFlowRate;;;HNHT.VSIStorageSystem.WMZ305.sensorState.fHeatFlowRate;;True;;;;;;;;
 HNHT_VSIStorageSystem_WMZ305_sensorState_fVolumeFlowRate;;;HNHT.VSIStorageSystem.WMZ305.sensorState.fVolumeFlowRate;;True;;;;;;;;
-HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate;;;HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate;;True;;;;;;;;
+HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate;;True;HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate;;True;;;;;;;;
 HNHT_HeatExchanger1System_WMZxxx_sensorState_fVolumeFlowRate;;;HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fVolumeFlowRate;;True;;;;;;;;
-HNHT_HNLT_HeatPump1System_WMZ342_sensorState_fHeatFlowRate;;;HNHT_HNLT.HeatPump1System.WMZ342.sensorState.fHeatFlowRate;;True;;;;;;;;
+HNHT_HNLT_HeatPump1System_WMZ342_sensorState_fHeatFlowRate;;True;HNHT_HNLT.HeatPump1System.WMZ342.sensorState.fHeatFlowRate;;True;;;;;;;;
 HNHT_HNLT_HeatPump1System_WMZ342_sensorState_fVolumeFlowRate;;;HNHT_HNLT.HeatPump1System.WMZ342.sensorState.fVolumeFlowRate;;True;;;;;;;;
 HNLT_Producer_WMZxxx_sensorState_fHeatFlowRate;;;HNLT.HNLT_Producer.WMZxxx.sensorState.fHeatFlowRate;;True;;;;;;;;
 HNLT_Producer_WMZxxx_sensorState_fVolumeFlowRate;;;HNLT.HNLT_Producer.WMZxxx.sensorState.fVolumeFlowRate;;True;;;;;;;;
@@ -99,7 +99,7 @@ HNHT_VSIStorageSystem_PU305_P_el;;;HNHT.VSIStorageSystem.PU305.pump_Physical.Int
 HNHT_VSIStorageSystem_PU306_P_el;;;HNHT.VSIStorageSystem.PU306.pump_Physical.InterpolationTable_Power.y;;True;;;;1e-3;;;;
 HNHT_HNLT_HeatExchanger1System_PU215_P_el;;;HNHT_HNLT.HeatExchanger1System.PU215.pump_Physical.InterpolationTable_Power.y;;True;;;;1e-3;;;;
 HNHT_HNLT_HeatExchanger1System_PU315_P_el;;;HNHT_HNLT.HeatExchanger1System.PU315.pump_Physical.InterpolationTable_Power.y;;True;;;;1e-3;;;;
-HNHT_HNLT_HeatPump1System_P_el;;;HNHT_HNLT.HeatPump1System.P_el;;True;;;;;;;;
+HNHT_HNLT_HeatPump1System_P_el;;True;HNHT_HNLT.HeatPump1System.P_el;;True;;;;;;;;
 HNHT_HNLT_HeatPump1System_PU242_P_el;;;HNHT_HNLT.HeatPump1System.PU242.pump_Physical.InterpolationTable_Power.y;;True;;;;1e-3;;;;
 HNLT_HVFASystem_PU7x0_P_el;;;HNLT.HVFASystem.PU7x0.pump_Physical.InterpolationTable_Power.y;;True;;;;1e-3;;;;
 HNLT_HVFASystem_PUx05_P_el;;;HNLT.HVFASystem.PUx05.pump_Physical.InterpolationTable_Power.y;;True;;;;1e-3;;;;

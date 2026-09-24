@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
@@ -75,6 +76,20 @@ def test_every_baseline_agent_has_exactly_one_expected_market(mbc_config: dict[s
         "HeatExchanger1System": ["HNHT", "HNLT"],
         "HeatPump1System": ["HNHT", "HNLT"],
     }
+
+
+def test_all_configured_fmu_inputs_are_available_to_agents(mbc_config: dict[str, object]) -> None:
+    state_path = CONFIG_PATH.parents[1] / "experiments" / "mbc" / "state_variables.csv"
+    with state_path.open(encoding="utf-8", newline="") as state_file:
+        state_variables = {row["name"]: row for row in csv.DictReader(state_file, delimiter=";")}
+
+    configured_inputs = {
+        state_name
+        for agent in mbc_config["agents"]
+        for state_name in agent["config"]["base_config"]["env_inputs"].values()
+    }
+    assert configured_inputs
+    assert all(state_variables[name]["is_agent_observation"].lower() == "true" for name in configured_inputs)
 
 
 def _demand_order(physical_heat_flow_kw: float) -> dict[str, object]:
