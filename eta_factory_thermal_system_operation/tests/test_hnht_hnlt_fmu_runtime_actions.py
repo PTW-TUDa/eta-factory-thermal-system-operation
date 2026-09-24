@@ -29,7 +29,7 @@ OCTM_STATUS = "HNLT_OuterCapillaryTubeMats_controlState_bStatusOn"
 HNLT_LOWER_TEMPERATURE = "HNLT_localState_fLowerTemperature"
 HNLT_UPPER_TEMPERATURE = "HNLT_localState_fUpperTemperature"
 
-TEST_COMPONENTS = ("OCTM", "VSI", "HVFA")
+TEST_COMPONENTS = ("OCTM", "VSI", "HVFA", "HEX1", "HP1")
 TEST_ACTIONS = tuple(action for component in TEST_COMPONENTS for action in HNHT_HNLT_MBC_INTERFACE[component].actions)
 PROBE_NAMES = {action.name: f"probe_{action.name}" for action in TEST_ACTIONS}
 INTERNAL_ACTION_SIGNALS = {
@@ -48,6 +48,18 @@ INTERNAL_ACTION_SIGNALS = {
     "HNLT_HVFASystem_control_bSetStatusOnAlgorithm": "HNLT.HVFASystem.control.control1.bSetStatusOnAlgorithm",
     "HNLT_HVFASystem_localSetParameters_bLoadingAlgorithm": (
         "HNLT.HVFASystem.localSetParameters.localSetParameters1.bLoadingAlgorithm"
+    ),
+    "HNHT_HNLT_HeatExchanger1System_control_bSetStatusOnAlgorithm": (
+        "HNHT_HNLT.HeatExchanger1System.control.control1.bSetStatusOnAlgorithm"
+    ),
+    "HNHT_HNLT_HeatExchanger1System_setSetPoint_fSetPointAlgorithm": (
+        "HNHT_HNLT.HeatExchanger1System.setSetPoint.setSetPoint1.fSetPointAlgorithm"
+    ),
+    "HNHT_HNLT_HeatPump1System_control_bSetStatusOnAlgorithm": (
+        "HNHT_HNLT.HeatPump1System.control.control1.bSetStatusOnAlgorithm"
+    ),
+    "HNHT_HNLT_HeatPump1System_setSetPoint_fSetPointAlgorithm": (
+        "HNHT_HNLT.HeatPump1System.setSetPoint.setSetPoint1.fSetPointAlgorithm"
     ),
 }
 INTERNAL_PROBE_NAMES = {name: f"probe_internal_{name}" for name in INTERNAL_ACTION_SIGNALS}
@@ -68,7 +80,7 @@ def _runtime_state_config() -> StateConfig:
                     is_agent_action=True,
                     is_ext_input=True,
                     low_value=0,
-                    high_value=100,
+                    high_value=400 if "HeatPump1System_setSetPoint" in action.name else 100,
                 ),
                 StateVar(
                     name=PROBE_NAMES[action.name],
@@ -148,6 +160,10 @@ def _action_vector(**overrides: float) -> np.ndarray:
         "HNHT_VSIStorageSystem_localSetParameters_bLoadingAlgorithm": 1.0,
         "HNLT_HVFASystem_control_bSetStatusOnAlgorithm": 1.0,
         "HNLT_HVFASystem_localSetParameters_bLoadingAlgorithm": 1.0,
+        "HNHT_HNLT_HeatExchanger1System_control_bSetStatusOnAlgorithm": 1.0,
+        "HNHT_HNLT_HeatExchanger1System_setSetPoint_fSetPointAlgorithm": 44.0,
+        "HNHT_HNLT_HeatPump1System_control_bSetStatusOnAlgorithm": 1.0,
+        "HNHT_HNLT_HeatPump1System_setSetPoint_fSetPointAlgorithm": 338.15,
     }
     values.update(overrides)
     return np.asarray([values[action.name] for action in TEST_ACTIONS], dtype=np.float64)
