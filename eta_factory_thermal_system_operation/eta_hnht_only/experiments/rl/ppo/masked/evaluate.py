@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from eta_factory_thermal_system_operation.drl_utils.action_masks import MaskableEtaCtrl
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.utils.rl_utils.action_masks import MaskableEtaCtrl
 
 SECONDS_PER_HOUR = 60 * 60
 SECONDS_PER_DAY = SECONDS_PER_HOUR * 24

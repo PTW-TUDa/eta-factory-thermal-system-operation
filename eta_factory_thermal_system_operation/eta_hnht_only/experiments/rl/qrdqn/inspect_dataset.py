@@ -17,8 +17,8 @@ from matplotlib.backends.backend_pdf import PdfPages
 from stable_baselines3.common.buffers import ReplayBuffer
 from stable_baselines3.common.save_util import load_from_pkl
 
-from eta_factory_thermal_system_operation.drl_utils.trajectory_recorder import OBSERVATION_PREFIX
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.utils.rl_utils.trajectory_recorder import OBSERVATION_PREFIX
 
 logger = logging.getLogger(__name__)
 

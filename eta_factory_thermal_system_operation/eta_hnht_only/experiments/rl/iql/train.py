@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import logging
 
-from eta_factory_thermal_system_operation.drl_utils.iql.callbacks import IQLWandbCallback
-from eta_factory_thermal_system_operation.drl_utils.iql.training import run_training
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import IQL_ROOT
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.paths import WANDB_ROOT
+from eta_factory_thermal_system_operation.utils.rl_utils.iql.callbacks import IQLWandbCallback
+from eta_factory_thermal_system_operation.utils.rl_utils.iql.training import run_training
 
 
 def main() -> None:

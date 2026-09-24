@@ -10,11 +10,11 @@ from gymnasium import spaces
 from stable_baselines3.common.buffers import DictReplayBuffer
 from stable_baselines3.common.save_util import save_to_pkl
 
-from eta_factory_thermal_system_operation.drl_utils.replay_buffer_initialization import (
-    load_npz_trajectories_into_replay_buffer,
-)
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils import action_maps
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import BaseActionMap
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.replay_buffer_initialization import (
+    load_npz_trajectories_into_replay_buffer,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
 DATASET_DIRECTORY = HNHT_ROOT / "results" / "qrdqn_automatic_dataset"

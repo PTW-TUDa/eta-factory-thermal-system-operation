@@ -14,17 +14,17 @@ eta_factory_thermal_system_operation/
 
 Key areas:
 
-- `common/`: shared helpers, metrics, and state-variable processing.
-- `drl_utils/`: reinforcement-learning helpers, action masks, rewards, trajectories, and W&B helpers.
+- `utils/`: use-case independent evaluation, data, live, RL, MPC, and FMU identification utilities.
+- `utils/rl_utils/`: reinforcement-learning helpers, action masks, rewards, trajectories, and W&B helpers.
 - `eta_hnht_only/`: HNHT experiments, controllers, environments, data utilities, and evaluation tools.
 - `eta_hnht_only/experiments/`: experiment families with entry points, ETA Ctrl configs, and experiment-specific state-variable CSVs; RL algorithms are nested under `experiments/rl/`.
 - `eta_hnht_only/evaluation/`: shared episode evaluation and result-plotting scripts.
 - `eta_hnht_only/environment/`: simulation/live environments, FMU assets, and OPC UA mappings.
 - `eta_hnht_only/controller/`: rule-based, MPC, DRL, and market-based controllers (MBC).
-- `eta_hnht_only/linear_model/`: linear HNHT model for MPC.
+- `eta_hnht_only/experiments/mpc/model/`: linear HNHT model for MPC.
 - `eta_hnht_only/market_based_system/`: market-based control components.
-- `parameter_identification/`: reusable FMU parameter-identification workflow.
-- `simulation/`: Modelica package and Dymola setup files.
+- `utils/fmu_parameter_identification/`: reusable FMU parameter-identification workflow.
+- `simulation_models/`: Modelica package and Dymola setup files.
 - `tests/`: pytest tests, mainly for market-based control and helpers.
 
 ## Project planning

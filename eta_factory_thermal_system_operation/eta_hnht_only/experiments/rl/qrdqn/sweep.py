@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from eta_factory_thermal_system_operation.drl_utils.wandb_functions import WandbSweep
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.utils.rl_utils.wandb_functions import WandbSweep
 
 SECONDS_PER_DAY = 24 * 60 * 60
 N_SWEEP_RUNS = 10

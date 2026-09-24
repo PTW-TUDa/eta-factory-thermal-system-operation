@@ -22,12 +22,12 @@ The Python package is located in `eta_factory_thermal_system_operation/`. The mo
 - `eta_hnht_only/evaluation/`: shared episode evaluation and plotting scripts.
 - `eta_hnht_only/environment/`: simulation and live environments, the FMU, FMU parameter files, and live OPC UA mappings.
 - `eta_hnht_only/controller/`: controller-side code and configuration for rule-based, MPC, DRL, and market-based control experiments.
-- `eta_hnht_only/linear_model/`: the linear HNHT model used by the MPC controller.
+- `eta_hnht_only/experiments/mpc/model/`: the linear HNHT model used by the MPC controller.
 - `eta_hnht_only/market_based_system/`: market-based control components, including traders, market models, pricing models, and message utilities.
-- `common/`: use-case independent helpers, metrics, and state-variable processing.
-- `drl_utils/`: utilities for RL experiments, including action masking, reward helpers, trajectory recording, and Weights and Biases support for callbacks and sweeps.
-- `parameter_identification/`: reusable FMU parameter-identification workflow and helper functions.
-- `simulation/`: Modelica package for the ETA Factory thermal supply system and the HNHT FMU export model.
+- `utils/`: use-case independent evaluation, data, live, RL, MPC, and FMU identification utilities.
+- `utils/rl_utils/`: utilities for RL experiments, including action masking, reward helpers, trajectory recording, and Weights and Biases support for callbacks and sweeps.
+- `utils/fmu_parameter_identification/`: reusable FMU parameter-identification workflow and helper functions.
+- `simulation_models/`: Modelica package for the ETA Factory thermal supply system and the HNHT FMU export model.
 - `tests/`: pytest tests for the market-based control components and related helpers.
 
 ## Development
@@ -120,13 +120,13 @@ authentication mechanism. It must only be given when real-system access and
 all operational safety conditions are available.
 
 New live experiment entry points must use the scoped
-`common.live_safety.live_system_confirmation` helper around both experiment
+`utils.live_utils.live_safety.live_system_confirmation` helper around both experiment
 construction and execution. The live environment independently verifies this
 confirmation before initializing its parent environment.
 
 ## Simulation Model
 
-The Modelica package is available in `eta_factory_thermal_system_operation/simulation/ETAFactoryThemalSupplySystems`. To open the model in Dymola, clone the [ThermalSystemsControlLib](https://doi.org/10.5281/zenodo.19823023) and adjust `eta_factory_thermal_system_operation/simulation/Dymola_setup.mos` according to your local system paths.
+The Modelica package is available in `eta_factory_thermal_system_operation/simulation_models/ETAFactoryThemalSupplySystems`. To open the model in Dymola, clone the [ThermalSystemsControlLib](https://doi.org/10.5281/zenodo.19823023) and adjust `eta_factory_thermal_system_operation/simulation_models/Dymola_setup.mos` according to your local system paths.
 
 The model to export as an FMU is `ETAFactoryThemalSupplySystems.ETA_HNHT_Producers_Only`. The exported FMU used by the simulation environment is stored as `eta_factory_thermal_system_operation/eta_hnht_only/environment/eta_hnht_only.fmu`. Additional information can be found in the Modelica model documentation.
 

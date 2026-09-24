@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from eta_factory_thermal_system_operation.drl_utils.iql import callbacks
-from eta_factory_thermal_system_operation.drl_utils.iql.callbacks import (
+from eta_factory_thermal_system_operation.utils.rl_utils.iql import callbacks
+from eta_factory_thermal_system_operation.utils.rl_utils.iql.callbacks import (
     IQLRunMetadata,
     IQLWandbCallback,
     IQLWandbSweep,

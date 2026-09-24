@@ -4,6 +4,14 @@ The HNHT use case develops and benchmarks operational control strategies for the
 
 ## Experiment Layout
 
+Scenario-data tools in `data/` are named `aggregate_scenario_data.py`,
+`plot_scenario_data.py`, and `update_scenario_data.py`.
+Consumer volume-flow state names use `VolumeFlow_CentralMachineHeating`,
+`VolumeFlow_HeatExchanger1`, and `VolumeFlow_StaticHeating`. These replace the
+former `MassFlow_` names without changing units, external signal mappings, or values.
+Historical episode logs retain their old column names; rename those columns before
+using the current plotting code. Source scenario-data columns are unchanged.
+
 Executable experiment definitions are grouped by controller family. Each family owns the entry points, ETA Ctrl JSON configurations, and state-variable interfaces required to run it:
 
 ```text
@@ -158,6 +166,6 @@ State-variable configurations are stored beside their experiment entry points un
 - `environment/`: simulation and live HNHT environments and FMU parameters.
 - `hnht_utils/evaluation.py`: KPI calculation for completed episodes.
 - `controller/`: rule-based, MPC, MBC, and supporting controllers.
-- `linear_model/`: linear HNHT model used by MPC.
+- `experiments/mpc/model/`: linear HNHT model used by MPC.
 - `market_based_system/`: market-based control components.
 - `data/`: system metadata and scenario data utilities.

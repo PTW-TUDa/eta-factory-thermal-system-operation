@@ -3,8 +3,8 @@ from __future__ import annotations
 from eta_ctrl.common import LinearSchedule
 from eta_ctrl.core import EtaCtrl
 
-from eta_factory_thermal_system_operation.drl_utils.wandb_functions import EtaCtrlWandbCallback
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.utils.rl_utils.wandb_functions import EtaCtrlWandbCallback
 
 SECONDS_PER_HOUR = 60 * 60
 SECONDS_PER_DAY = SECONDS_PER_HOUR * 24

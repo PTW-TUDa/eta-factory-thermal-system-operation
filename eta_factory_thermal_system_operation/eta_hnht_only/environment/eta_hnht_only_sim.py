@@ -18,8 +18,6 @@ from eta_ctrl.util.type_annotations import TimeStep
 if TYPE_CHECKING:
     from eta_ctrl.util.type_annotations import StepResult
 
-from eta_factory_thermal_system_operation.common import metrics
-from eta_factory_thermal_system_operation.drl_utils.trajectory_recorder import TrajectoryRecorder
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.plot_bidding_log import (
     maybe_render_mbc_bidding_plots_after_episode,
 )
@@ -35,6 +33,8 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.evaluation import EpisodeEvaluator
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.render import MetricRender, Plotter
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.reward_calculation import RewardCalculator
+from eta_factory_thermal_system_operation.utils.evaluation_utils import metrics
+from eta_factory_thermal_system_operation.utils.rl_utils.trajectory_recorder import TrajectoryRecorder
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)

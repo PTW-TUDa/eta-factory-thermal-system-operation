@@ -24,7 +24,7 @@
         "scenario_time_end": "2026-01-06 23:55",
         "use_random_time_slice": false,
         "agent": {
-            "model_import": "eta_factory_thermal_system_operation.eta_hnht_only.linear_model.eta_hnht_only_model.HNHTonlyModel",
+            "model_import": "eta_factory_thermal_system_operation.eta_hnht_only.experiments.mpc.model.eta_hnht_only_model.HNHTonlyModel",
             "solver_name": "gurobi_direct",
             "solver_options":{
                 "MIPGap": 0.0001,

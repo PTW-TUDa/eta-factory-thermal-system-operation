@@ -10,9 +10,9 @@ from typing import Any
 
 from eta_ctrl.core import EtaCtrl
 
-from eta_factory_thermal_system_operation.drl_utils.iql.callbacks import IQLTrainingCallback
-from eta_factory_thermal_system_operation.drl_utils.iql.policy import IQLPolicy
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.utils.rl_utils.iql.callbacks import IQLTrainingCallback
+from eta_factory_thermal_system_operation.utils.rl_utils.iql.policy import IQLPolicy
 
 SECONDS_PER_DAY = 24 * 60 * 60
 
