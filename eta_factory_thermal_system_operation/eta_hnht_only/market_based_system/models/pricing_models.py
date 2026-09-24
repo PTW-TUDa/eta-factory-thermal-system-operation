@@ -219,3 +219,32 @@ def thermal_network_pricing(parameters: dict[str, Any]) -> list[dict[str, Any]]:
             coupled_order=None,
         )
     ]
+
+
+def heat_exchanger_pricing(parameters: dict[str, Any]) -> list[dict[str, Any]]:
+    """Create the asymmetric heat-exchanger orders defined by Borst."""
+
+    model = parameters["model_parameters"]
+    inputs = parameters["model_inputs"]
+    hot_market, cold_market = model["markets"]
+    if not model["additional_producer"] and model["heating_use_case"]:
+        bids = [(cold_market, "sell", inputs["positive_market_limit"])]
+    elif not model["additional_producer"]:
+        bids = [(hot_market, "buy", inputs["negative_market_limit"])]
+    else:
+        bids = [(hot_market, "buy", 0.0), (cold_market, "sell", 0.0)]
+    quantity = abs(float(inputs["quantities"]["thermal_energy"][0]))
+    return [
+        order_msg(
+            sender_id=model["name"],
+            reciever_id=market,
+            order_type=order_type,
+            product_type=inputs["product_type"],
+            product_lead_time=inputs["product_lead_time"],
+            quantity=quantity,
+            price=float(price),
+            min_acceptance_ratio=model["min_acceptance_ratio"],
+            coupled_order=None,
+        )
+        for market, order_type, price in bids
+    ]

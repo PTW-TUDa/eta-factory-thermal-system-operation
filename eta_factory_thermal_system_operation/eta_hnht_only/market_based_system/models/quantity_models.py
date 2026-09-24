@@ -160,3 +160,28 @@ def thermal_network(parameters: dict[str, Any]) -> dict[str, np.ndarray | float]
             / 3600
         )
     return {"thermal_energy": np.array(thermal_energy, dtype=np.float64), "soc": soc}
+
+
+def heat_exchanger(parameters: dict[str, Any]) -> dict[str, np.ndarray]:
+    """Return transferable heat based on Borst's counter-flow NTU model."""
+
+    model = parameters["model_parameters"]
+    inputs = parameters["model_inputs"]
+    capacity_min = min(model["max_capacity_flow_hot"], model["max_capacity_flow_cold"])
+    capacity_max = max(model["max_capacity_flow_hot"], model["max_capacity_flow_cold"])
+    temperature_difference = max(inputs["fFeedTemperature_hot"] - inputs["fReturnTemperature_cold"], 0.0)
+    if capacity_min <= 0 or capacity_max <= 0 or temperature_difference <= 0:
+        effectiveness = 0.0
+    else:
+        capacity_ratio = capacity_min / capacity_max
+        ntu = model["heat_transfer_coefficient"] * model["heat_exchanger_area"] / capacity_min
+        if np.isclose(capacity_ratio, 1.0):
+            effectiveness = ntu / (1.0 + ntu)
+        else:
+            decay = np.exp(-(1.0 - capacity_ratio) * ntu)
+            effectiveness = (1.0 - decay) / (1.0 - capacity_ratio * decay)
+    cleared = inputs["cleared_energy_pos"] if model["heating_use_case"] else inputs["cleared_energy_neg"]
+    cleared_power = max(cleared, default=0.0) / (inputs["trading_time"] / 3600)
+    available_power = max(capacity_min * temperature_difference * effectiveness - cleared_power, 0.0)
+    energy = available_power * inputs["product_type"] * inputs["product_allocation"] / 3600
+    return {"thermal_energy": np.array([energy], dtype=np.float64)}

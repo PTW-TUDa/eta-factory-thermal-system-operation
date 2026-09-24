@@ -81,6 +81,8 @@ BASELINE_MBC_ACTIONS = (
     "HNLT_HVFASystem_localSetParameters_bLoadingAlgorithm",
     "HNLT_OuterCapillaryTubeMats_control_bSetStatusOnAlgorithm",
     "HNLT_OuterCapillaryTubeMats_setSetPoint_fSetPointAlgorithm",
+    "HNHT_HNLT_HeatExchanger1System_control_bSetStatusOnAlgorithm",
+    "HNHT_HNLT_HeatExchanger1System_setSetPoint_fSetPointAlgorithm",
 )
 
 
@@ -123,6 +125,7 @@ class MBCComponentActionAdapter:
 
     HNHT_SETPOINTS_C: ClassVar[dict[bool, float]] = {False: 59.0, True: 74.0}
     OCTM_SETPOINTS_C: ClassVar[dict[bool, float]] = {False: 40.0, True: 34.0}
+    HEX1_SETPOINTS_C: ClassVar[dict[bool, float]] = {False: 44.0, True: 38.0}
     HNHT_PRODUCERS = (
         "HNHT_CHP1System",
         "HNHT_CHP2System",
@@ -157,6 +160,12 @@ class MBCComponentActionAdapter:
         octm_on = agent_actions.get(octm_status, 0.0) >= 0.5
         mapped[octm_status] = float(octm_on)
         mapped[octm_setpoint] = self.OCTM_SETPOINTS_C[production_mode] if octm_on else 0.0
+
+        hex_status = "HNHT_HNLT_HeatExchanger1System_control_bSetStatusOnAlgorithm"
+        hex_setpoint = "HNHT_HNLT_HeatExchanger1System_setSetPoint_fSetPointAlgorithm"
+        hex_on = agent_actions.get(hex_status, 0.0) >= 0.5
+        mapped[hex_status] = float(hex_on)
+        mapped[hex_setpoint] = self.HEX1_SETPOINTS_C[production_mode] if hex_on else 0.0
 
         return np.asarray([mapped[name] for name in self.action_names], dtype=np.float64)
 

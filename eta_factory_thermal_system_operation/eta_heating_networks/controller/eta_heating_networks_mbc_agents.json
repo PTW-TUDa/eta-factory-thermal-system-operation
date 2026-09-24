@@ -95,7 +95,8 @@
                                                                                       "CHP2System",
                                                                                       "CondensingBoilerSystem",
                                                                                       "CentralMachineHeatingSystem",
-                                                                                      "VSIStorageSystem"
+                                                                                      "VSIStorageSystem",
+                                                                                      "HeatExchanger1System"
                                                                                   ],
                                                           "env_inputs":  {
                                                                              "fUpperTemperature":  "HNHT_localState_fUpperTemperature",
@@ -161,7 +162,8 @@
                                                                                       "UnderfloorHeatingSystem",
                                                                                       "InnerCapillaryTubeMatsSystem",
                                                                                       "HVFAStorageSystem",
-                                                                                      "OuterCapillaryTubeMatsSystem"
+                                                                                      "OuterCapillaryTubeMatsSystem",
+                                                                                      "HeatExchanger1System"
                                                                                   ],
                                                           "env_inputs":  {
                                                                              "fUpperTemperature":  "HNLT_localState_fUpperTemperature",
@@ -870,6 +872,54 @@
                                                                                     "short_product_forecast_margin":  0.05,
                                                                                     "short_product_forecast_std_factor":  1.0,
                                                                                     "short_product_volatility_threshold":  0.25
+                                                                                }
+                                                       }
+                                  }
+                   },
+                   {
+                       "name":  "HeatExchanger1System",
+                       "type":  "heat_exchanger",
+                       "config":  {
+                                      "base_config":  {
+                                                          "connections_markets":  [
+                                                                                      "HNHT",
+                                                                                      "HNLT"
+                                                                                  ],
+                                                          "connections_traders":  [
+
+                                                                                  ],
+                                                          "env_inputs":  {
+                                                                             "fHeatFlowRate":  "HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate",
+                                                                             "fFeedTemperature_hot":  "HNHT_localState_fUpperTemperature",
+                                                                             "fReturnTemperature_cold":  "HNLT_localState_fLowerTemperature"
+                                                                         },
+                                                          "env_outputs":  {
+                                                                              "bSetStatusOn":  "HNHT_HNLT_HeatExchanger1System_control_bSetStatusOnAlgorithm",
+                                                                              "fSetPoint":  "HNHT_HNLT_HeatExchanger1System_setSetPoint_fSetPointAlgorithm"
+                                                                          }
+                                                      },
+                                      "model_config":  {
+                                                           "pricing_model":  "heat_exchanger_pricing",
+                                                           "capacity_model":  "heat_exchanger",
+                                                           "model_parameters":  {
+                                                                                    "additional_producer":  false,
+                                                                                    "heating_use_case":  true,
+                                                                                    "min_acceptance_ratio":  0.5,
+                                                                                    "product_allocation":  [
+                                                                                                               [
+                                                                                                                   1
+                                                                                                               ],
+                                                                                                               [
+                                                                                                                   1,
+                                                                                                                   0,
+                                                                                                                   0
+                                                                                                               ]
+                                                                                                           ],
+                                                                                    "max_capacity_flow_hot":  2.9,
+                                                                                    "max_capacity_flow_cold":  3.8,
+                                                                                    "heat_transfer_coefficient":  1.49,
+                                                                                    "heat_exchanger_area":  1.12,
+                                                                                    "bid_discretization":  1
                                                                                 }
                                                        }
                                   }

@@ -12,6 +12,9 @@ from eta_ctrl.agents.rule_based import RuleBased
 
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import ConsumerAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.converter import ConverterAgent
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.heat_exchanger import (
+    HeatExchangerAgent,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.market import MarketAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.storage import StorageAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.system_operator import (
@@ -31,6 +34,7 @@ AGENT_CLASSES: dict[str, type] = {
     "storage": StorageAgent,
     "consumer": ConsumerAgent,
     "system_operator": SystemOperatorAgent,
+    "heat_exchanger": HeatExchangerAgent,
 }
 logger = logging.getLogger(__name__)
 
@@ -80,9 +84,7 @@ class MBCController(RuleBased):
         )
         self.clearing_order = str(_env.get("clearing_order", "forward_first"))
         if self.clearing_order not in CLEARING_ORDERS:
-            raise ValueError(
-                f"clearing_order must be one of {sorted(CLEARING_ORDERS)}, not {self.clearing_order!r}"
-            )
+            raise ValueError(f"clearing_order must be one of {sorted(CLEARING_ORDERS)}, not {self.clearing_order!r}")
         self.sampling_time = int(self.config["environment_specific"]["sampling_time"])
         self.projection_high_threshold = PROJECTION_HIGH_THRESHOLD_C
         self.projection_low_setpoint = PROJECTION_LOW_SETPOINT_C
