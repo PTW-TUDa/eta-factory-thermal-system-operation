@@ -185,3 +185,67 @@ def heat_exchanger(parameters: dict[str, Any]) -> dict[str, np.ndarray]:
     available_power = max(capacity_min * temperature_difference * effectiveness - cleared_power, 0.0)
     energy = available_power * inputs["product_type"] * inputs["product_allocation"] / 3600
     return {"thermal_energy": np.array([energy], dtype=np.float64)}
+
+
+def _interpolate_efficiency_map(values: list[list[float]], hot_temperature: float, cold_temperature: float) -> float:
+    """Bilinearly interpolate Borst's rectangular temperature map, clamping at its edges."""
+
+    table = np.asarray(values, dtype=np.float64)
+    hot_axis = table[0, 1:]
+    cold_axis = table[1:, 0]
+    hot_interpolated = np.asarray(
+        [np.interp(hot_temperature, hot_axis, row) for row in table[1:, 1:]],
+        dtype=np.float64,
+    )
+    return float(np.interp(cold_temperature, cold_axis, hot_interpolated))
+
+
+def heat_pump(parameters: dict[str, Any]) -> dict[str, np.ndarray]:
+    """Return residual source, sink, and electric energy from Borst's HP maps."""
+
+    model = parameters["model_parameters"]
+    inputs = parameters["model_inputs"]
+    thermal_efficiency = _interpolate_efficiency_map(
+        model["thermal_efficiencies"],
+        inputs["fReturnTemperature_hot"],
+        inputs["fReturnTemperature_cold"],
+    )
+    electric_efficiency = _interpolate_efficiency_map(
+        model["electric_efficiencies"],
+        inputs["fReturnTemperature_hot"],
+        inputs["fReturnTemperature_cold"],
+    )
+    nominal_cooling_power = thermal_efficiency * model["nominal_cooling_power"]
+    nominal_electric_power = electric_efficiency * model["nominal_electric_power"]
+    nominal_heating_power = nominal_cooling_power + nominal_electric_power
+    trading_hours = inputs["trading_time"] / 3600
+
+    if model["heating_use_case"]:
+        cleared_power = max(inputs["cleared_energy_pos"], default=0.0) / trading_hours
+        max_heating_power = float(np.clip(nominal_heating_power - cleared_power, 0, nominal_heating_power))
+        max_electric_power = (
+            max_heating_power / nominal_heating_power * nominal_electric_power if nominal_heating_power > 0 else 0.0
+        )
+        max_cooling_power = max_heating_power - max_electric_power
+        min_operating_point = model["minimal_load"] if model["minimal_load"] * max_heating_power > cleared_power else 0
+    else:
+        cleared_power = max(inputs["cleared_energy_neg"], default=0.0) / trading_hours
+        max_cooling_power = float(np.clip(nominal_cooling_power - cleared_power, 0, nominal_cooling_power))
+        max_electric_power = (
+            max_cooling_power / nominal_cooling_power * nominal_electric_power if nominal_cooling_power > 0 else 0.0
+        )
+        max_heating_power = max_cooling_power + max_electric_power
+        min_operating_point = (
+            model["minimal_load"]
+            if max_cooling_power > 0 and model["minimal_load"] > cleared_power / max_cooling_power
+            else 0
+        )
+
+    count = model["bid_discretization"]
+    operating_points = np.linspace(min_operating_point, 1.0, num=count) if count != 1 else np.array([1.0])
+    product_hours = inputs["product_type"] * inputs["product_allocation"] / 3600
+    return {
+        "thermal_energy_heat": np.asarray(operating_points * max_heating_power * product_hours, dtype=np.float64),
+        "thermal_energy_cool": np.asarray(operating_points * max_cooling_power * product_hours, dtype=np.float64),
+        "electric_energy": np.asarray(operating_points * max_electric_power * product_hours, dtype=np.float64),
+    }

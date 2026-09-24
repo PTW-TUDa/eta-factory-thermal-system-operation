@@ -73,8 +73,8 @@ def test_every_baseline_agent_has_exactly_one_expected_market(mbc_config: dict[s
         "UnderfloorHeatingSystem": ["HNLT"],
         "InnerCapillaryTubeMatsSystem": ["HNLT"],
         "HeatExchanger1System": ["HNHT", "HNLT"],
+        "HeatPump1System": ["HNHT", "HNLT"],
     }
-    assert "HeatPump1System" not in assignments
 
 
 def _demand_order(physical_heat_flow_kw: float) -> dict[str, object]:

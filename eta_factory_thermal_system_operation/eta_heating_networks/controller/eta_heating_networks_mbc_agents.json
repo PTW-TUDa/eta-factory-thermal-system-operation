@@ -96,7 +96,8 @@
                                                                                       "CondensingBoilerSystem",
                                                                                       "CentralMachineHeatingSystem",
                                                                                       "VSIStorageSystem",
-                                                                                      "HeatExchanger1System"
+                                                                                      "HeatExchanger1System",
+                                                                                      "HeatPump1System"
                                                                                   ],
                                                           "env_inputs":  {
                                                                              "fUpperTemperature":  "HNHT_localState_fUpperTemperature",
@@ -163,7 +164,8 @@
                                                                                       "InnerCapillaryTubeMatsSystem",
                                                                                       "HVFAStorageSystem",
                                                                                       "OuterCapillaryTubeMatsSystem",
-                                                                                      "HeatExchanger1System"
+                                                                                      "HeatExchanger1System",
+                                                                                      "HeatPump1System"
                                                                                   ],
                                                           "env_inputs":  {
                                                                              "fUpperTemperature":  "HNLT_localState_fUpperTemperature",
@@ -919,6 +921,156 @@
                                                                                     "max_capacity_flow_cold":  3.8,
                                                                                     "heat_transfer_coefficient":  1.49,
                                                                                     "heat_exchanger_area":  1.12,
+                                                                                    "bid_discretization":  1
+                                                                                }
+                                                       }
+                                  }
+                   },
+                   {
+                       "name":  "HeatPump1System",
+                       "type":  "heat_pump",
+                       "config":  {
+                                      "base_config":  {
+                                                          "connections_markets":  [
+                                                                                      "HNHT",
+                                                                                      "HNLT"
+                                                                                  ],
+                                                          "connections_traders":  [
+
+                                                                                  ],
+                                                          "env_inputs":  {
+                                                                             "fHeatFlowRate":  "HNHT_HNLT_HeatPump1System_WMZ342_sensorState_fHeatFlowRate",
+                                                                             "fElectricPower":  "HNHT_HNLT_HeatPump1System_P_el",
+                                                                             "fReturnTemperature_hot":  "HNHT_localState_fLowerTemperature",
+                                                                             "fReturnTemperature_cold":  "HNLT_localState_fUpperTemperature"
+                                                                         },
+                                                          "env_outputs":  {
+                                                                              "bSetStatusOn":  "HNHT_HNLT_HeatPump1System_control_bSetStatusOnAlgorithm",
+                                                                              "fSetPoint":  "HNHT_HNLT_HeatPump1System_setSetPoint_fSetPointAlgorithm"
+                                                                          }
+                                                      },
+                                      "model_config":  {
+                                                           "pricing_model":  "heat_pump_pricing",
+                                                           "capacity_model":  "heat_pump",
+                                                           "model_parameters":  {
+                                                                                    "additional_producer":  true,
+                                                                                    "heating_use_case":  true,
+                                                                                    "cost_operating_hours":  0.3,
+                                                                                    "cost_ramp_up":  0.07,
+                                                                                    "min_acceptance_ratio":  0.8,
+                                                                                    "product_allocation":  [
+                                                                                                               [
+                                                                                                                   1
+                                                                                                               ],
+                                                                                                               [
+                                                                                                                   1,
+                                                                                                                   1,
+                                                                                                                   1
+                                                                                                               ]
+                                                                                                           ],
+                                                                                    "thermal_efficiencies":  [
+                                                                                                                 [
+                                                                                                                     0,
+                                                                                                                     35,
+                                                                                                                     45,
+                                                                                                                     55,
+                                                                                                                     65,
+                                                                                                                     72
+                                                                                                                 ],
+                                                                                                                 [
+                                                                                                                     -5,
+                                                                                                                     0.52,
+                                                                                                                     0.46,
+                                                                                                                     0.4,
+                                                                                                                     0.34,
+                                                                                                                     0.29
+                                                                                                                 ],
+                                                                                                                 [
+                                                                                                                     0,
+                                                                                                                     0.63,
+                                                                                                                     0.57,
+                                                                                                                     0.57,
+                                                                                                                     0.43,
+                                                                                                                     0.37
+                                                                                                                 ],
+                                                                                                                 [
+                                                                                                                     5,
+                                                                                                                     0.78,
+                                                                                                                     0.71,
+                                                                                                                     0.71,
+                                                                                                                     0.55,
+                                                                                                                     0.49
+                                                                                                                 ],
+                                                                                                                 [
+                                                                                                                     10,
+                                                                                                                     0.92,
+                                                                                                                     0.85,
+                                                                                                                     0.77,
+                                                                                                                     0.67,
+                                                                                                                     0.6
+                                                                                                                 ],
+                                                                                                                 [
+                                                                                                                     15,
+                                                                                                                     0.97,
+                                                                                                                     1,
+                                                                                                                     0.9,
+                                                                                                                     0.8,
+                                                                                                                     0.71
+                                                                                                                 ]
+                                                                                                             ],
+                                                                                    "electric_efficiencies":  [
+                                                                                                                  [
+                                                                                                                      0,
+                                                                                                                      35,
+                                                                                                                      45,
+                                                                                                                      55,
+                                                                                                                      65,
+                                                                                                                      72
+                                                                                                                  ],
+                                                                                                                  [
+                                                                                                                      -5,
+                                                                                                                      0.46,
+                                                                                                                      0.55,
+                                                                                                                      0.65,
+                                                                                                                      0.77,
+                                                                                                                      0.86
+                                                                                                                  ],
+                                                                                                                  [
+                                                                                                                      0,
+                                                                                                                      0.5,
+                                                                                                                      0.57,
+                                                                                                                      0.68,
+                                                                                                                      0.8,
+                                                                                                                      0.9
+                                                                                                                  ],
+                                                                                                                  [
+                                                                                                                      5,
+                                                                                                                      0.48,
+                                                                                                                      0.58,
+                                                                                                                      0.7,
+                                                                                                                      0.83,
+                                                                                                                      0.93
+                                                                                                                  ],
+                                                                                                                  [
+                                                                                                                      10,
+                                                                                                                      0.49,
+                                                                                                                      0.59,
+                                                                                                                      0.71,
+                                                                                                                      0.85,
+                                                                                                                      0.96
+                                                                                                                  ],
+                                                                                                                  [
+                                                                                                                      15,
+                                                                                                                      0.5,
+                                                                                                                      0.61,
+                                                                                                                      0.74,
+                                                                                                                      0.88,
+                                                                                                                      1
+                                                                                                                  ]
+                                                                                                              ],
+                                                                                    "nominal_electric_power":  14.2,
+                                                                                    "nominal_cooling_power":  16,
+                                                                                    "minimal_load":  0.2,
                                                                                     "bid_discretization":  1
                                                                                 }
                                                        }

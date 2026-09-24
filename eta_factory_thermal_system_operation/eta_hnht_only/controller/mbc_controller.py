@@ -15,6 +15,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.comp
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.heat_exchanger import (
     HeatExchangerAgent,
 )
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.heat_pump import HeatPumpAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.market import MarketAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.storage import StorageAgent
 from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.system_operator import (
@@ -35,6 +36,7 @@ AGENT_CLASSES: dict[str, type] = {
     "consumer": ConsumerAgent,
     "system_operator": SystemOperatorAgent,
     "heat_exchanger": HeatExchangerAgent,
+    "heat_pump": HeatPumpAgent,
 }
 logger = logging.getLogger(__name__)
 

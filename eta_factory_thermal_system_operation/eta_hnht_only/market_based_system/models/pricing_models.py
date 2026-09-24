@@ -248,3 +248,68 @@ def heat_exchanger_pricing(parameters: dict[str, Any]) -> list[dict[str, Any]]:
         )
         for market, order_type, price in bids
     ]
+
+
+def heat_pump_pricing(parameters: dict[str, Any]) -> list[dict[str, Any]]:
+    """Create Borst-compatible, paired heat-pump orders for both thermal markets."""
+
+    model = parameters["model_parameters"]
+    inputs = parameters["model_inputs"]
+    quantities = np.asarray(inputs["quantities"]["thermal_energy_heat"], dtype=np.float64)
+    electricity_costs = np.asarray(inputs["quantities"]["electric_energy"]) * inputs["electricity_price"]
+    duration_hours = inputs["product_type"] / 3600
+    operating_costs = model["cost_operating_hours"] * duration_hours
+    ramp_costs = float(not inputs["is_running"]) * model["cost_ramp_up"]
+    total_costs = electricity_costs + operating_costs + ramp_costs
+
+    max_quantity = float(max(quantities, default=0.0))
+    min_acceptance_ratios = []
+    for quantity in quantities:
+        if quantity * model["min_acceptance_ratio"] >= max_quantity * model["minimal_load"]:
+            min_acceptance_ratios.append(model["min_acceptance_ratio"])
+        elif quantity != 0:
+            min_acceptance_ratios.append(min(1.0, model["minimal_load"] * max_quantity / quantity))
+        else:
+            min_acceptance_ratios.append(0.0)
+
+    ids = [uuid.uuid4() for _ in quantities]
+    coupled_orders = []
+    for idx, quantity in enumerate(quantities):
+        alternatives = np.nonzero(quantities + quantity > max_quantity)[0]
+        coupled_orders.append([ids[item] for item in alternatives if item != idx])
+
+    hot_market, cold_market = model["markets"]
+    prices = np.minimum(
+        np.divide(total_costs, quantities, out=np.zeros_like(total_costs), where=quantities != 0),
+        inputs["positive_market_limit"],
+    )
+    prices = np.maximum(prices, inputs["negative_market_limit"])
+    messages: list[dict[str, Any]] = []
+    for idx, identifier in enumerate(ids):
+        if not model["additional_producer"]:
+            market = hot_market if model["heating_use_case"] else cold_market
+            order_type = "sell" if model["heating_use_case"] else "buy"
+            quantity_key = "thermal_energy_heat" if model["heating_use_case"] else "thermal_energy_cool"
+            price = inputs["positive_market_limit"] if model["heating_use_case"] else inputs["negative_market_limit"]
+            market_orders = [(market, order_type, quantity_key, price)]
+        else:
+            market_orders = [
+                (hot_market, "sell", "thermal_energy_heat", prices[idx]),
+                (cold_market, "buy", "thermal_energy_cool", 0.0),
+            ]
+        for market, order_type, quantity_key, price in market_orders:
+            messages.append(
+                order_msg(
+                    sender_id=model["name"],
+                    reciever_id=market,
+                    order_type=order_type,
+                    product_type=inputs["product_type"],
+                    product_lead_time=inputs["product_lead_time"],
+                    quantity=abs(float(inputs["quantities"][quantity_key][idx])),
+                    price=float(price),
+                    min_acceptance_ratio=min_acceptance_ratios[idx],
+                    coupled_order=coupled_orders[idx],
+                    id=identifier,
+                )
+            )
+    return messages
