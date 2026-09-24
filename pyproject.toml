@@ -72,6 +72,9 @@ pre-commit = "^4.0.0"
 ipykernel = "^7.1.0"
 pytest = "^9.0.2"
 
+[tool.poetry.group.docs.dependencies]
+mkdocs = "1.6.1"
+
 [tool.ruff]
 include = ["pyproject.toml", "eta_factory_thermal_system_operation/**/*.py"]
 line-length = 120

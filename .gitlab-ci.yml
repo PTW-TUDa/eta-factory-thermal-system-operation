@@ -83,6 +83,19 @@ poetry:
     - poetry --version
     - poetry check
 
+docs-build:
+  stage: check
+  script:
+    - poetry sync --only docs
+    - poetry run mkdocs build --strict
+  artifacts:
+    paths:
+      - site/
+    expire_in: 1 week
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
 secret_detection:
   before_script: []
 
