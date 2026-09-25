@@ -3990,7 +3990,7 @@ version = "7.1.3"
 description = "Cross-platform lib for process and system monitoring."
 optional = false
 python-versions = ">=3.6"
-groups = ["dev"]
+groups = ["main", "dev"]
 files = [
     {file = "psutil-7.1.3-cp313-cp313t-macosx_10_13_x86_64.whl", hash = "sha256:0005da714eee687b4b8decd3d6cc7c6db36215c9e74e5ad2264b90c3df7d92dc"},
     {file = "psutil-7.1.3-cp313-cp313t-macosx_11_0_arm64.whl", hash = "sha256:19644c85dcb987e35eeeaefdc3915d059dac7bd1167cdcdbf27e0ce2df0c08c0"},
@@ -6574,4 +6574,4 @@ gpu = ["torch"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11.2,<3.13"
-content-hash = "9b4abd9e2c2b2f234fc60f905b37a646347a7727d4b8c8ef2db487d3f0c3bb59"
+content-hash = "f3b6284815cc574f4ba0168b5c978a0409ac8c379d014e3da09d4684e7b7e4f5"
