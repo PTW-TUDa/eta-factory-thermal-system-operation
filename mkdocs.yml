@@ -2,6 +2,9 @@ site_name: ETA Factory Thermal System Operation
 docs_dir: docs
 site_dir: site
 
+theme:
+  name: readthedocs
+
 markdown_extensions:
   - pymdownx.arithmatex:
       generic: true
@@ -17,12 +20,10 @@ nav:
   - Overview: overview.md
   - Environments:
       - Overview: environments/index.md
-      - HNHT Only:
-          - Overview: environments/hnht-only/index.md
-          - Evaluation Metrics: environments/hnht-only/metrics.md
-      - ETA Heating Networks:
-          - Overview: environments/eta-heating-networks/index.md
-          - Evaluation Metrics: environments/eta-heating-networks/metrics.md
+      - HNHT Only: environments/hnht-only/index.md
+      - HNHT Only Metrics: environments/hnht-only/metrics.md
+      - ETA Heating Networks: environments/eta-heating-networks/index.md
+      - ETA Heating Networks Metrics: environments/eta-heating-networks/metrics.md
       - Simulation Model: environments/simulation-model.md
       - Live Environment: environments/live.md
       - Live Monitoring: environments/live-monitoring.md
@@ -30,11 +31,10 @@ nav:
   - Agents:
       - Overview: agents/index.md
       - Automatic: agents/automatic/index.md
-      - Reinforcement Learning:
-          - Overview: agents/rl/index.md
-          - PPO: agents/rl/ppo.md
-          - IQL: agents/rl/iql.md
-          - Weights & Biases: agents/rl/wandb.md
+      - Reinforcement Learning: agents/rl/index.md
+      - PPO: agents/rl/ppo.md
+      - IQL: agents/rl/iql.md
+      - Weights & Biases: agents/rl/wandb.md
       - MPC: agents/mpc/index.md
       - MBC: agents/mbc/index.md
   - Publications: publications.md
