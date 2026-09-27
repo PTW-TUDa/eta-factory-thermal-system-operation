@@ -141,6 +141,11 @@ class IQLWandbCallback(IQLTrainingCallback):
     never be passed accidentally to :class:`~IQLConfig`.
     """
 
+    @property
+    def wandb_run(self) -> Any:
+        """Return the active W&B run for shared evaluation reporting."""
+        return self._run
+
     def __init__(
         self,
         *,

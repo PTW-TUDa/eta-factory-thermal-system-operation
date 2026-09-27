@@ -22,6 +22,7 @@ nav:
       - Overview: environments/index.md
       - HNHT Only: environments/hnht-only/index.md
       - HNHT Only Metrics: environments/hnht-only/metrics.md
+      - HNHT Evaluation Scenarios: environments/hnht-only/evaluation-scenarios.md
       - ETA Heating Networks: environments/eta-heating-networks/index.md
       - ETA Heating Networks Metrics: environments/eta-heating-networks/metrics.md
       - Simulation Model: environments/simulation-model.md

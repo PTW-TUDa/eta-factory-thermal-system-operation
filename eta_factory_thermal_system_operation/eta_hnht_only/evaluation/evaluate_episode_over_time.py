@@ -18,13 +18,13 @@ logger = logging.getLogger(__name__)
 SECONDS_PER_HOUR = 60 * 60
 SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
 
-INITIAL_TEMPERATURE_COLUMNS_TO_CONFIG = {
-    "HNHT_localState_fLowerTemperature": "buffer_storage_lower_init_range",
-    "HNHT_localState_fMidTemperature": "buffer_storage_mid_init_range",
-    "HNHT_localState_fUpperTemperature": "buffer_storage_upper_init_range",
-    "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature": "vsi_storage_lower_init_range",
-    "HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature": "vsi_storage_mid_init_range",
-    "HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature": "vsi_storage_upper_init_range",
+INITIAL_TEMPERATURE_COLUMNS_TO_STORAGE = {
+    "HNHT_localState_fLowerTemperature": "buffer_lower",
+    "HNHT_localState_fMidTemperature": "buffer_mid",
+    "HNHT_localState_fUpperTemperature": "buffer_upper",
+    "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature": "vsi_lower",
+    "HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature": "vsi_mid",
+    "HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature": "vsi_upper",
 }
 
 CONFIG_EXPERIMENT_PLAY = {
@@ -39,12 +39,18 @@ CONFIG_EXPERIMENT_PLAY = {
         "plot_interval": 1,
         "environment": {
             "consider_algorithm_permission": False,
-            "buffer_storage_upper_init_range": [60, 70],
-            "buffer_storage_mid_init_range": [55, 60],
-            "buffer_storage_lower_init_range": [45, 55],
-            "vsi_storage_upper_init_range": [60, 70],
-            "vsi_storage_mid_init_range": [50, 60],
-            "vsi_storage_lower_init_range": [45, 50],
+            "storage_initialization": {
+                "method": "uniform",
+                "temperature_unit": "degC",
+                "ranges": {
+                    "buffer_upper": [60, 70],
+                    "buffer_mid": [55, 60],
+                    "buffer_lower": [45, 55],
+                    "vsi_upper": [60, 70],
+                    "vsi_mid": [50, 60],
+                    "vsi_lower": [45, 50],
+                },
+            },
         },
         "scenario_files": [
             {
@@ -340,11 +346,12 @@ def perform_experiment_with_initial_temperatures_from_csv(
     config_base = deepcopy(CONFIG_EXPERIMENT_PLAY if config_template is None else config_template)
     sampling_time = float(config_base["settings"]["sampling_time"])
     episode_df = pd.read_csv(episode_df_path, sep=";", decimal=",", index_col=0)
-    missing_cols = sorted(set(INITIAL_TEMPERATURE_COLUMNS_TO_CONFIG) - set(episode_df.columns))
+    columns_to_storage = INITIAL_TEMPERATURE_COLUMNS_TO_STORAGE
+    missing_cols = sorted(set(columns_to_storage) - set(episode_df.columns))
     if missing_cols:
         raise ValueError(f"Missing required temperature columns in {episode_df_path}: {missing_cols}.")
 
-    temperature_cols = list(INITIAL_TEMPERATURE_COLUMNS_TO_CONFIG)
+    temperature_cols = list(columns_to_storage)
     interval_initial_states = _initial_state_rows_at_interval(
         episode_df,
         every_n_steps=every_n_steps,
@@ -381,9 +388,11 @@ def perform_experiment_with_initial_temperatures_from_csv(
         config_overwrite["settings"]["n_episodes_play"] = 1
         config_overwrite["settings"]["use_random_time_slice"] = False
 
-        for column, config_key in INITIAL_TEMPERATURE_COLUMNS_TO_CONFIG.items():
-            temperature = float(initial_state[column])
-            config_overwrite["settings"]["environment"][config_key] = [temperature, temperature]
+        config_overwrite["settings"]["environment"]["storage_initialization"] = {
+            "method": "fixed",
+            "temperature_unit": "degC",
+            "values": {name: float(initial_state[column]) for column, name in columns_to_storage.items()},
+        }
 
         experiment = EtaCtrl(
             root_path=root_path,

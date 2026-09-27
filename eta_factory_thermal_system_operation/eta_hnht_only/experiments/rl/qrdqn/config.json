@@ -29,13 +29,22 @@
         "seed": 123,
         "environment": {
             "action_space_map": "DRLAgentDiscreteActionMap",
-            "fmu_parameters_path": "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_identified.json",
-            "buffer_storage_upper_init_range": [60, 70],
-            "buffer_storage_mid_init_range": [55, 60],
-            "buffer_storage_lower_init_range": [45, 55],
-            "vsi_storage_upper_init_range": [60, 70],
-            "vsi_storage_mid_init_range": [55, 60],
-            "vsi_storage_lower_init_range": [45, 55],
+            "fmu_parameters": {
+                "baseline_path": "environment/fmu_parameters/fmu_params_identified.json",
+                "distribution": "fixed"
+            },
+            "storage_initialization": {
+                "method": "uniform",
+                "temperature_unit": "degC",
+                "ranges": {
+                    "buffer_upper": [60, 70],
+                    "buffer_mid": [55, 60],
+                    "buffer_lower": [45, 55],
+                    "vsi_upper": [60, 70],
+                    "vsi_mid": [55, 60],
+                    "vsi_lower": [45, 55]
+                }
+            },
             "consider_algorithm_permission": true,
             "record_trajectory": false,
             "evaluate_rollouts": true,

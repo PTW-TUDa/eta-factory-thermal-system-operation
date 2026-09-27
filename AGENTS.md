@@ -87,6 +87,13 @@ Follow existing project style and Ruff. Use type hints where practical, prefer c
 
 Update documentation when behavior changes. Add comments only when they explain non-obvious intent, formulas, KPI logic, or experiment settings.
 
+Prefer clean classes/dataclasses in `utils/` for logic shared across use cases,
+with short use-case-specific scripts.
+Evaluation runners accept explicitly constructed EtaCtrl experiments and save
+structured local results before invoking callbacks. Keep W&B run creation and
+project selection in experiment scripts or sweep coordinators. Plotting and
+episode CSV export must be independent of metric collection.
+
 ## Controller guidance
 
 Rule-based and automatic-mode scripts are baselines. Do not change baseline behavior unless requested.

@@ -1,0 +1,34 @@
+{
+  "name": "single_14_day",
+  "mode": "simulation",
+  "settings": {
+    "scenario_time_begin": "2025-09-26 00:00",
+    "scenario_time_end": "2025-12-01 00:00",
+    "use_random_time_slice": false,
+    "episode_duration": 1209600,
+    "sampling_time": 180,
+    "n_episodes_play": 1,
+    "n_environments": 1,
+    "plot_interval": 1,
+    "seed": 123,
+    "environment": {
+      "consider_algorithm_permission": false,
+      "storage_initialization": {
+        "method": "fixed",
+        "temperature_unit": "degC",
+        "values": {
+          "buffer_upper": 60,
+          "buffer_mid": 50,
+          "buffer_lower": 45,
+          "vsi_upper": 65,
+          "vsi_mid": 55,
+          "vsi_lower": 53.5
+        }
+      },
+      "fmu_parameters": {
+        "baseline_path": "environment/fmu_parameters/fmu_params_identified.json",
+        "distribution": "fixed"
+      }
+    }
+  }
+}

@@ -9,11 +9,9 @@ import pathlib
 import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping
-from pathlib import Path
 from typing import Any
 
 import torch as th
-import wandb
 import yaml
 from eta_ctrl import EtaCtrl
 from eta_ctrl.common import LinearSchedule
@@ -21,7 +19,10 @@ from eta_ctrl.config import Config
 from pydantic import BaseModel
 from wandb.integration.sb3 import WandbCallback
 
+import wandb
 from eta_factory_thermal_system_operation.paths import WANDB_ROOT
+from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationRunner
+from eta_factory_thermal_system_operation.utils.evaluation_utils.wandb_reporting import WandbEvaluationCallback
 from eta_factory_thermal_system_operation.utils.rl_utils.action_masks import MaskableEtaCtrl
 
 log = logging.getLogger(__name__)
@@ -270,6 +271,7 @@ class WandbSweep:
         series_name: str = "sweep",
         tags: list[str] | None = None,
         hyperparameter_naming: bool = False,
+        evaluation_runner: EvaluationRunner | None = None,
     ) -> None:
         # defie experiment specific attributes
         if tags is None:
@@ -289,6 +291,7 @@ class WandbSweep:
         self.series_name = series_name
         self.tags = tags
         self.hyperparameter_naming = hyperparameter_naming
+        self.evaluation_runner = evaluation_runner or EvaluationRunner()
 
         self.sweep_config = self._load_sweep_config(sweep_config)
 
@@ -354,10 +357,9 @@ class WandbSweep:
             custom_series_name = f"{self.series_name}_{trial_idx:03d}"
             self._trial_counter = trial_idx + 1
             WANDB_ROOT.mkdir(parents=True, exist_ok=True)
-            results_dir = self.root_path / "results" / custom_series_name
 
             run_name = "agent"
-            _ = wandb.init(
+            run = wandb.init(
                 sync_tensorboard=True,
                 name=f"{custom_series_name}/{run_name}",
                 dir=str(WANDB_ROOT),
@@ -388,55 +390,20 @@ class WandbSweep:
 
             experiment_learn.learn(series_name=custom_series_name, run_name=run_name, callbacks=callbacks)
 
-            # overwrite number of envs for evaluation
-            self.ctrl_config_overwrite_play["settings"]["n_environments"] = 1
-
             experiment_play = self.ctrl_class(
                 root_path=self.root_path,
                 config_name=self.ctrl_config_name,
-                config_overwrite=self.ctrl_config_overwrite_play,
+                config_overwrite=self.evaluation_runner.config_overwrite(self.ctrl_config_overwrite_play),
                 config_relpath=self.relpath_config,
             )
-            experiment_play.play(series_name=custom_series_name, run_name=run_name)
-
-            # make sure we only have one eval env for clean logging
-            assert experiment_play.config.settings.n_environments == 1
-
-            wandb_summary = {}
-            wandb_summary_path = results_dir / f"{run_name}_wandb_summary.json"
-            try:
-                with Path.open(wandb_summary_path, "r") as f:  # read json file
-                    wandb_summary = json.load(f)
-            except Exception:
-                log.debug("Could not load wandb summary from path %s", wandb_summary_path, exc_info=True)
-
-            self._log_wandb_summary(wandb_summary)
+            self.evaluation_runner.evaluate(
+                experiment_play,
+                series_name=custom_series_name,
+                run_name=run_name,
+                callbacks=[WandbEvaluationCallback(run)],
+            )
 
         return train_func
-
-    def _log_wandb_summary(self, d: dict) -> dict[str, float]:
-        flat: dict[str, float] = {}
-        stack: list[tuple[str, dict]] = [("eval", d)]
-
-        while stack:
-            prefix, current = stack.pop()
-
-            for k, v in current.items():
-                key = f"{prefix}/{k}"
-
-                # Case 1: {"value": <number>, "unit": "..."}
-                if isinstance(v, dict):
-                    if "value" in v and isinstance(v["value"], (int, float)):
-                        flat[key] = float(v["value"])
-                    else:
-                        stack.append((key, v))
-
-                # Case 2: direct numeric
-                elif isinstance(v, (int, float)):
-                    flat[key] = float(v)
-
-        if flat and wandb.run is not None:
-            wandb.run.summary.update(flat)
 
     def create_sweep(self) -> str:
         """Create the sweep only.

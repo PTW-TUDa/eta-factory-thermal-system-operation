@@ -17,6 +17,7 @@ def main() -> None:
         project="eta_hnht_only",
         entity="ETA-Research-Factory",
         wandb_directory=WANDB_ROOT,
+        evaluation_name="single_14_day",
     )
     sweep.create_and_run_sweep(count=80)
     # sweep.run_sweep(sweep_id="existing-sweep-id", count=80)  # noqa: ERA001
