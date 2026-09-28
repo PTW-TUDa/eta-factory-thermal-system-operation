@@ -8,11 +8,13 @@ The reusable algorithm is implemented in `eta_factory_thermal_system_operation/u
 
 The trainer applies optimizer updates without gradient clipping.
 
-The HNHT-specific experiment lives in `eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/iql/`. Its `train.py` selects the prepared dataset, training settings, and checkpoint location; `sweep.py` runs hyperparameter searches. `evaluate_simulation.py` loads a checkpoint through the shared `utils/rl_utils/iql/eta_ctrl_adapter.py` adapter for deterministic simulation evaluation. These entry points do not deploy the policy to the live system.
+The IQL sweep uses 200,000 optimizer updates per trial and evaluates checkpoints every 50,000 updates with the `randomized_14_day` scenario. Each hyperparameter configuration has one W&B run; `eval/reward_total` and the other mean evaluation metrics are logged against `trainer/step`, while the final evaluation remains the sweep objective. Evaluation files use distinct step names under each trial's results directory. The sweep samples 1–4 hidden layers plus one width, activation, and layer normalization setting, then repeats those settings across all hidden layers of the actor, both Q-networks, and value network.
+
+The HNHT-specific experiment lives in `eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/iql/`. Its `train.py` selects the prepared dataset and training settings, then evaluates the final checkpoint with `single_14_day` before ending its W&B run. `sweep.py` selects `randomized_14_day` and configures the reusable `utils/rl_utils/iql/sweep_runner.py` coordinator. Both use the HNHT-specific `eta_hnht_only/evaluation/iql_checkpoint.py` helper and the shared `utils/rl_utils/iql/eta_ctrl_adapter.py` adapter. These entry points do not deploy the policy to the live system.
 
 Evaluation uses `HNHTEvaluationRunner` with an explicitly constructed `IQLEtaCtrl`
-experiment. The runner returns a saved `EvaluationResult`; an optional
-`WandbEvaluationCallback` uploads it to the caller's existing run. See
+experiment. The runner saves an `EvaluationResult`; the IQL entry points log its
+mean KPIs to their existing training run. See
 [HNHT evaluation scenarios](../../environments/hnht-only/evaluation-scenarios.md)
 for output options, scenario sampling, and standalone or sweep logging.
 
