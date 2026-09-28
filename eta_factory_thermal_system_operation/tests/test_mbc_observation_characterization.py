@@ -22,15 +22,15 @@ import inspect
 
 import pytest
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components import (
-    consumer as consumer_module,
-    converter as converter_module,
-    trader as trader_module,
-)
 from eta_factory_thermal_system_operation.tests.helpers import make_observation
 from eta_factory_thermal_system_operation.tests.test_consumer import _make_consumer
 from eta_factory_thermal_system_operation.tests.test_converter import _make_converter
 from eta_factory_thermal_system_operation.tests.test_market_agent import _make_market
+from eta_factory_thermal_system_operation.utils.mbc_utils.components import (
+    consumer as consumer_module,
+    converter as converter_module,
+    trader as trader_module,
+)
 
 PRODUCT_15_MIN = {"product_type": 900, "lead_time": 0}
 PRODUCT_1_HOUR = {"product_type": 3600, "lead_time": 0}

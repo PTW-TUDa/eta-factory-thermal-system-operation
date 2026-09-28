@@ -22,7 +22,7 @@ Key areas:
 - `eta_hnht_only/environment/`: simulation/live environments, FMU assets, and OPC UA mappings.
 - `eta_hnht_only/controller/`: rule-based, MPC, DRL, and market-based controllers (MBC).
 - `eta_hnht_only/experiments/mpc/model/`: linear HNHT model for MPC.
-- `eta_hnht_only/market_based_system/`: market-based control components.
+- `utils/mbc_utils/`: reusable market-based control components.
 - `utils/fmu_parameter_identification/`: reusable FMU parameter-identification workflow.
 - `simulation_models/`: Modelica package and Dymola setup files.
 - `tests/`: pytest tests, mainly for market-based control and helpers.

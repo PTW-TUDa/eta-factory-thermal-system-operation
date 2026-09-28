@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.converter import ConverterAgent
 from eta_factory_thermal_system_operation.tests.helpers import make_observation
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.converter import ConverterAgent
 
 
 def _make_converter(

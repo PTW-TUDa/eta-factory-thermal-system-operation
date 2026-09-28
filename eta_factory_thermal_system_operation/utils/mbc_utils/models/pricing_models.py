@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.messages import order_msg
+from eta_factory_thermal_system_operation.utils.mbc_utils.base.messages import order_msg
 
 
 def heat_producer_pricing(parameters: dict[str, Any]) -> list[dict[str, Any]]:

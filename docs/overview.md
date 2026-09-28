@@ -21,7 +21,7 @@ The Python package is located in `eta_factory_thermal_system_operation/`. The mo
 - `eta_hnht_only/environment/`: simulation and live environments, the FMU, FMU parameter files, and live OPC UA mappings.
 - `eta_hnht_only/controller/`: controller-side code and configuration for rule-based, MPC, DRL, and market-based control experiments.
 - `eta_hnht_only/experiments/mpc/model/`: the linear HNHT model used by the MPC controller.
-- `eta_hnht_only/market_based_system/`: market-based control components, including traders, market models, pricing models, and message utilities.
+- `utils/mbc_utils/`: reusable market-based control components, including traders, market models, pricing models, and message utilities.
 - `utils/`: use-case independent evaluation, data, live, RL, MPC, and FMU identification utilities.
 - `utils/rl_utils/`: utilities for RL experiments, including action masking, reward helpers, trajectory recording, and Weights and Biases support for callbacks and sweeps.
 - `utils/fmu_parameter_identification/`: reusable FMU parameter-identification workflow and helper functions.
