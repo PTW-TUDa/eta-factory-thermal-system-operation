@@ -32,8 +32,6 @@ parameters:
       - [256, 256]
       - [256, 256, 256]
       - [512, 512]
-  max_grad_norm:
-    value: 10
   target_update_rate:
     values: [0.001, 0.003, 0.005, 0.01]
   n_steps:

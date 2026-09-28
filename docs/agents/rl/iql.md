@@ -6,6 +6,8 @@ EFTSO implements discrete Implicit Q-Learning to learn an HNHT control policy fr
 
 The reusable algorithm is implemented in `eta_factory_thermal_system_operation/utils/rl_utils/iql/`. `trainer.py` builds the actor, Q-networks, and value network and uses TorchRL's `DiscreteIQLLoss` for training. `dataset.py` defines the offline transition format and observation normalization. `policy.py` loads a checkpoint and exposes a `predict()` method compatible with ETA Ctrl's agent interface.
 
+The trainer applies optimizer updates without gradient clipping.
+
 The HNHT-specific experiment lives in `eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/iql/`. Its `train.py` selects the prepared dataset, training settings, and checkpoint location; `sweep.py` runs hyperparameter searches. `evaluate_simulation.py` loads a checkpoint through the shared `utils/rl_utils/iql/eta_ctrl_adapter.py` adapter for deterministic simulation evaluation. These entry points do not deploy the policy to the live system.
 
 Evaluation uses `HNHTEvaluationRunner` with an explicitly constructed `IQLEtaCtrl`

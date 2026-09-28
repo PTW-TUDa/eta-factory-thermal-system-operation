@@ -27,7 +27,6 @@ def main() -> None:
             "target_update_rate": 0.001,
             "expectile": 0.9,
             "temperature": 5.1,
-            "max_grad_norm": 10.0,
             "seed": 123,
             "device": "auto",
         },

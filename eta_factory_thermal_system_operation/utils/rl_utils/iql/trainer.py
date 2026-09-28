@@ -10,7 +10,6 @@ from typing import Any
 import numpy as np
 import torch
 from tensordict import TensorDict
-from torch.nn.utils import clip_grad_norm_
 from torch.optim import Adam
 from torchrl.objectives import DiscreteIQLLoss, SoftUpdate
 
@@ -56,7 +55,6 @@ class IQLConfig:
     target_update_rate: float = 0.005
     expectile: float = 0.7
     temperature: float = 3.0
-    max_grad_norm: float = 10.0
     seed: int = 123
     device: str = "auto"
 
@@ -75,8 +73,8 @@ class IQLConfig:
             raise ValueError("target_update_rate must be in (0, 1].")
         if not 0 < self.expectile < 1:
             raise ValueError("expectile must be in (0, 1).")
-        if self.temperature <= 0 or self.max_grad_norm <= 0:
-            raise ValueError("temperature and max_grad_norm must be positive.")
+        if self.temperature <= 0:
+            raise ValueError("temperature must be positive.")
 
     @classmethod
     def from_mapping(cls, values: Mapping[str, Any], *, observation_dim: int) -> IQLConfig:
@@ -274,8 +272,7 @@ class IQLTrainer:
                 nested next observation, reward, done, and terminated keys.
 
         Returns:
-            Scalar actor, Q, and value losses; policy entropy; and pre-clipping
-            gradient norms for each parameter group.
+            Scalar actor, Q, and value losses and policy entropy.
         """
 
         self.actor_optimizer.zero_grad(set_to_none=True)
@@ -289,18 +286,6 @@ class IQLTrainer:
             raise FloatingPointError(f"Non-finite IQL loss at step {self.step}: {losses}")
         total_loss.backward()
 
-        actor_grad = clip_grad_norm_(
-            tuple(self.loss_module.actor_network_params.parameters()),
-            self.config.max_grad_norm,
-        )
-        q_grad = clip_grad_norm_(
-            tuple(self.loss_module.qvalue_network_params.parameters()),
-            self.config.max_grad_norm,
-        )
-        value_grad = clip_grad_norm_(
-            tuple(self.loss_module.value_network_params.parameters()),
-            self.config.max_grad_norm,
-        )
         self.actor_optimizer.step()
         self.q_optimizer.step()
         self.value_optimizer.step()
@@ -312,9 +297,6 @@ class IQLTrainer:
             "loss_qvalue": float(losses["loss_qvalue"].detach().cpu()),
             "loss_value": float(losses["loss_value"].detach().cpu()),
             "policy_entropy": float(losses["entropy"].detach().cpu()),
-            "grad_norm_actor": float(torch.as_tensor(actor_grad).detach().cpu()),
-            "grad_norm_q": float(torch.as_tensor(q_grad).detach().cpu()),
-            "grad_norm_value": float(torch.as_tensor(value_grad).detach().cpu()),
             **q_diagnostics,
         }
 
