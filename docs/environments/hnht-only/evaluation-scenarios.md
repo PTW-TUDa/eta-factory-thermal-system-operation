@@ -118,33 +118,32 @@ local CSV mapping, and traditional CSV/JSON/plot outputs.
 
 ## Optional W&B callback
 
-Evaluation has no W&B project default and does not start or finish W&B runs.
-The experiment script or sweep coordinator owns the run. Add the following
-around the `evaluation.evaluate()` call inside `main()` to upload results:
+Evaluation has no W&B project default. Pass a project to the callback to create
+and finish a run when the saved evaluation result is uploaded. For example,
+inside `main()`:
 
 ```python
-import wandb
-from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.wandb_reporting import WandbEvaluationCallback
 
-with wandb.init(
-    project="my_comparison_project",
-    entity="ETA-Research-Factory",
-    name="automatic_seed_123",
-    group="randomized_14_day",
-    tags=["automatic"],
-    dir=str(WANDB_ROOT),
-) as run:
-    result = evaluation.evaluate(
-        experiment,
-        series_name="automatic_evaluation",
-        run_name="experiment_1",
-        callbacks=[WandbEvaluationCallback(run)],
-    )
+result = evaluation.evaluate(
+    experiment,
+    series_name="automatic_evaluation",
+    run_name="experiment_1",
+    callbacks=[
+        WandbEvaluationCallback(
+            project="my_comparison_project",
+            entity="ETA-Research-Factory",
+            series_name="automatic_evaluation",
+            run_name="experiment_1",
+            tags=["automatic"],
+        )
+    ],
+)
 ```
 
 Omit `callbacks` for local evaluation. Sweeps pass their existing training run
-to `WandbEvaluationCallback`; each agent/seed remains one W&B run. All uploads
+to `WandbEvaluationCallback(run)`; the callback does not finish that shared run.
+All uploads
 happen after evaluation and local report saving. Callback failures propagate,
 but the complete local report remains available. To retry or upload later:
 
@@ -153,7 +152,11 @@ from pathlib import Path
 from eta_factory_thermal_system_operation.utils.evaluation_utils.results import EvaluationResult
 
 result = EvaluationResult.load(Path("path/to/experiment_1_evaluation.json"))
-WandbEvaluationCallback(run).on_evaluation_end(result)
+WandbEvaluationCallback(
+    project="my_comparison_project",
+    series_name="automatic_evaluation",
+    run_name="experiment_1_retry",
+).on_evaluation_end(result)
 ```
 
 The callback writes episode rewards and KPIs under `eval/episode_metric/...`,

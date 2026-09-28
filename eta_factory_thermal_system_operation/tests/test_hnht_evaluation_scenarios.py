@@ -113,12 +113,62 @@ class FakeWandbRun:
         self.config = FakeConfig()
         self.summary: dict[str, float] = {}
         self.logged: list[dict[str, Any]] = []
+        self.finish_calls = 0
 
     def define_metric(self, *_args: Any, **_kwargs: Any) -> None:
         pass
 
     def log(self, values: dict[str, Any]) -> None:
         self.logged.append(values)
+
+    def finish(self) -> None:
+        self.finish_calls += 1
+
+
+@pytest.mark.parametrize("upload_error", [False, True])
+def test_evaluation_callback_owns_standalone_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, upload_error: bool
+) -> None:
+    wandb_run = FakeWandbRun()
+    init_options: list[dict[str, Any]] = []
+
+    def init(**kwargs: Any) -> FakeWandbRun:
+        init_options.append(kwargs)
+        return wandb_run
+
+    monkeypatch.setattr(wandb_reporting, "WANDB_ROOT", tmp_path / "wandb")
+    monkeypatch.setattr(wandb_reporting, "wandb", SimpleNamespace(init=init, Table=lambda dataframe: dataframe))
+    callback = wandb_reporting.WandbEvaluationCallback(
+        project="evaluation_project", entity="research", series_name="automatic", run_name="seed_123", tags=["test"]
+    )
+    assert not init_options
+    episodes = [EpisodeResult(1, 1, {}, {"reward_total": 10})]
+    result = EvaluationResult(
+        "single_14_day", 123, 1, {}, episodes, aggregate_metrics(episodes, {}), tmp_path / "x.json"
+    )
+    if upload_error:
+
+        def fail(_values: dict[str, Any]) -> None:
+            raise RuntimeError("W&B upload failed")
+
+        wandb_run.log = fail  # type: ignore[method-assign]
+        with pytest.raises(RuntimeError, match="W&B upload failed"):
+            callback.on_evaluation_end(result)
+    else:
+        callback.on_evaluation_end(result)
+        assert wandb_run.summary["eval/reward_total"] == 10
+    assert len(init_options) == 1
+    assert init_options[0]["name"] == "automatic/seed_123"
+    assert init_options[0]["project"] == "evaluation_project"
+    assert init_options[0]["entity"] == "research"
+    assert init_options[0]["tags"] == ["test"]
+    assert wandb_run.finish_calls == 1
+    assert callback.run is None
+
+
+def test_evaluation_callback_requires_a_run_or_project() -> None:
+    with pytest.raises(ValueError, match="Provide a W&B run or a project"):
+        wandb_reporting.WandbEvaluationCallback()
 
 
 @pytest.mark.parametrize("upload", [False, True])
@@ -203,6 +253,7 @@ def test_runner_saves_local_results_before_optional_callback(
         assert list(table["episode"]) == [1, 2]
     else:
         assert not wandb_run.logged
+    assert wandb_run.finish_calls == 0
     with pytest.raises(FileExistsError, match="Results already exist"):
         evaluation.evaluate(experiment, series_name="test_series", run_name="test_run")
 
