@@ -19,7 +19,7 @@ def evaluate_sweep_checkpoint(checkpoint_path: Path, trial_results: Path, step: 
     """Evaluate a sweep checkpoint on the randomized HNHT scenario."""
     return evaluate_iql_checkpoint(
         checkpoint_path,
-        scenario_name="randomized_14_day",
+        scenario_name="randomized_7_day",
         results_relpath=trial_results.relative_to(HNHT_ROOT).as_posix(),
         run_name=f"step_{step:06d}",
         output=EvaluationOutput(plots=False, episode_csv=False),

@@ -7,7 +7,9 @@ state interface, rewards, and solver settings.
 | Scenario | Conditions |
 | --- | --- |
 | `single_14_day` | One 14-day episode starting 26 September 2025; 180-second steps, fixed storage temperatures, identified FMU baseline. |
-| `randomized_14_day` | 64 episodes of 14 days, selected between 10 August 2024 and 30 May 2025; 32 environments, measured storage profiles, independent uniform FMU changes from -10% to +10%. |
+| `randomized_7_day` | 32 episodes of 7 days, selected between 10 August 2024 and 30 May 2025; 16 environments, measured storage profiles, independent uniform FMU changes from -10% to +10%. Used by the IQL sweep. |
+
+The automatic controller evaluation uses `single_14_day`.
 
 ## Run an evaluation
 
@@ -25,7 +27,7 @@ from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import E
 
 def main():
     evaluation = HNHTEvaluationRunner(
-        scenario_name="randomized_14_day",
+        scenario_name="single_14_day",
         output=EvaluationOutput(plots=False, episode_csv=True),
     )
     experiment = EtaCtrl(
@@ -103,8 +105,8 @@ completion step and worker ID. No additional `eta_episode` column is exposed.
 
 `n_episodes_play` is the total completion target across workers. EtaCtrl
 finishes a whole vector step, so up to `n_environments - 1` extra completions
-can occur; all are retained. With equal-length episodes, 64 episodes on
-32 workers take two completion batches.
+can occur; all are retained. With equal-length episodes, 32 episodes on
+16 workers take two completion batches in the randomized scenario.
 
 HNHT declares metric-specific `-1` sentinels alongside `EpisodeEvaluator`:
 CHP mean runtimes, thermal/overall energy efficiency, and CO2 per unit of
@@ -213,8 +215,9 @@ CSV input uses semicolons and decimal commas. `columns_to_storage` maps source
 column names to storage names. Rows with missing or nonfinite temperatures
 are excluded. The optional `time` column is saved with the selected row.
 CSV-row selection is independent of the scenario-data episode start.
-`randomized_14_day.csv` retains the timestamp and six temperatures from the
-measured recording, taking every fifth row without averaging (865 profiles).
+`randomized_7_day` continues to use `randomized_14_day.csv`, which retains the
+timestamp and six temperatures from the measured recording, taking every fifth
+row without averaging (865 profiles).
 Change the path and column mapping to use another recording.
 
 ### FMU parameters

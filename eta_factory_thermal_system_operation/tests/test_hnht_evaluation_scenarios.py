@@ -57,8 +57,12 @@ def test_classic_scenario_preserves_fixed_fourteen_day_evaluation() -> None:
 
 
 def test_randomized_scenario_disables_plots_without_disabling_summaries() -> None:
-    scenario = load_evaluation_scenario("randomized_14_day")
-    environment = runner.EvaluationRunner(scenario).config_overwrite()["settings"]["environment"]
+    scenario = load_evaluation_scenario("randomized_7_day")
+    settings = runner.EvaluationRunner(scenario).config_overwrite()["settings"]
+    assert settings["episode_duration"] == 7 * 24 * 3600
+    assert settings["n_episodes_play"] == 32
+    assert settings["n_environments"] == 16
+    environment = settings["environment"]
     assert environment["render_plots"] is False
     assert environment["save_evaluation_summary"] is True
 

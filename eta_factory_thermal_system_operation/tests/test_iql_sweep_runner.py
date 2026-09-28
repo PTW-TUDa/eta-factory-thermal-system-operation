@@ -77,7 +77,7 @@ def test_hnht_sweep_evaluator_uses_randomized_scenario(monkeypatch, tmp_path: Pa
     metrics = sweep.evaluate_sweep_checkpoint(checkpoint, tmp_path / "results", 50_000)
 
     assert metrics == {"eval/reward_total": 42.0}
-    assert observed["scenario_name"] == "randomized_14_day"
+    assert observed["scenario_name"] == "randomized_7_day"
     assert observed["results_relpath"] == "results"
     assert observed["run_name"] == "step_050000"
     assert observed["output"].plots is False
@@ -105,14 +105,14 @@ def test_hnht_checkpoint_helper_saves_evaluation(monkeypatch, tmp_path: Path) ->
     checkpoint = tmp_path / "results" / "training" / "step_050000.pt"
     metrics = iql_checkpoint.evaluate_iql_checkpoint(
         checkpoint,
-        scenario_name="randomized_14_day",
+        scenario_name="randomized_7_day",
         results_relpath="results",
         run_name="step_050000",
         output=sweep.EvaluationOutput(plots=False, episode_csv=False),
     )
 
     assert metrics == {"eval/reward_total": 42.0}
-    assert observed["scenario"] == "randomized_14_day"
+    assert observed["scenario"] == "randomized_7_day"
     assert observed["output"].plots is False
     assert observed["output"].episode_csv is False
     assert observed["series_name"] == "evaluation"

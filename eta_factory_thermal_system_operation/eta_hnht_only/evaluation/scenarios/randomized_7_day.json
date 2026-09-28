@@ -1,14 +1,14 @@
 {
-  "name": "randomized_14_day",
+  "name": "randomized_7_day",
   "mode": "simulation",
   "settings": {
     "scenario_time_begin": "2024-08-10 00:00",
     "scenario_time_end": "2025-05-30 00:00",
     "use_random_time_slice": true,
-    "episode_duration": 1209600,
+    "episode_duration": 604800,
     "sampling_time": 180,
-    "n_episodes_play": 64,
-    "n_environments": 32,
+    "n_episodes_play": 32,
+    "n_environments": 16,
     "seed": 123,
     "environment": {
       "consider_algorithm_permission": false,
