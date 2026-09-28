@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import pandas as pd
-
 import wandb
+
 from eta_factory_thermal_system_operation.utils.evaluation_utils.results import EvaluationResult
 
 
