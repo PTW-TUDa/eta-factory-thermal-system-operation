@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 import torch as th
+import wandb
 import yaml
 from eta_ctrl import EtaCtrl
 from eta_ctrl.common import LinearSchedule
@@ -19,7 +20,6 @@ from eta_ctrl.config import Config
 from pydantic import BaseModel
 from wandb.integration.sb3 import WandbCallback
 
-import wandb
 from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationRunner
 from eta_factory_thermal_system_operation.utils.evaluation_utils.wandb_reporting import WandbEvaluationCallback
