@@ -6,63 +6,12 @@ from typing import Any
 
 import numpy as np
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.dynamic_object import DynamicObject
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.trader import TraderAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.pricing_models import demand_pricing
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.quantity_models import (
+from ..base.dynamic_object import DynamicObject
+from ..models.pricing_models import demand_pricing
+from ..models.quantity_models import (
     demand_prescribed,
 )
-
-# Agents JSON may use scenario-style cumulative keys; WMZ sensors (plant or FMU) publish under these names.
-HEAT_FLOW_SCENARIO_KEY_TO_WMZ = {
-    "fHeatEnergy_StaticHeating": "HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate",
-    "fHeatEnergy_CentralMachineHeating": "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate",
-    "fHeatEnergy_HeatExchanger1": "HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate",
-}
-
-# Simulation FMU / observation vector may name the same quantity differently than live GLT paths.
-SIM_HEAT_FLOW_ALIASES: dict[str, str] = {}
-
-
-def _mbc_observation_mode(experiment_config: dict[str, Any]) -> str:
-    if "mbc_observation_mode" in experiment_config:
-        mode = str(experiment_config["mbc_observation_mode"]).strip().lower()
-        if mode in ("live", "sim"):
-            return mode
-        raise ValueError(f"mbc_observation_mode must be 'live' or 'sim', not {mode!r}")
-    if os.environ.get("MBC_EXPECT_MODE", "").strip().lower() == "live":
-        return "live"
-    return "sim"
-
-
-def _heat_flow_from_observation(
-    observation: dict[str, float],
-    energy_key: str,
-    experiment_config: dict[str, Any],
-) -> float:
-    mode = _mbc_observation_mode(experiment_config)
-    if energy_key in observation:
-        return observation[energy_key]
-    if mode == "live":
-        if energy_key in HEAT_FLOW_SCENARIO_KEY_TO_WMZ:
-            alt = HEAT_FLOW_SCENARIO_KEY_TO_WMZ[energy_key]
-            if alt in observation:
-                return observation[alt]
-    elif mode == "sim":
-        if energy_key in SIM_HEAT_FLOW_ALIASES:
-            alt = SIM_HEAT_FLOW_ALIASES[energy_key]
-            if alt in observation:
-                return observation[alt]
-        if energy_key in HEAT_FLOW_SCENARIO_KEY_TO_WMZ:
-            alt = HEAT_FLOW_SCENARIO_KEY_TO_WMZ[energy_key]
-            if alt in observation:
-                return observation[alt]
-    detail = ""
-    if energy_key in HEAT_FLOW_SCENARIO_KEY_TO_WMZ:
-        detail = f" (or WMZ alias {HEAT_FLOW_SCENARIO_KEY_TO_WMZ[energy_key]!r})"
-    elif mode == "sim" and energy_key in SIM_HEAT_FLOW_ALIASES:
-        detail = f" (or sim alias {SIM_HEAT_FLOW_ALIASES[energy_key]!r})"
-    raise KeyError(f"Observation missing heat flow for {energy_key!r} in {mode!r} mode{detail}")
+from .trader import TraderAgent
 
 
 class ConsumerAgent(TraderAgent):
@@ -129,11 +78,9 @@ class ConsumerAgent(TraderAgent):
 
     def get_state(self, observation: dict[str, float], control_step: int) -> None:
         super().get_state(observation, control_step)
-        env_inputs = self.agent_config["base_config"]["env_inputs"]
-        energy_key = env_inputs["fHeatEnergy"]
         last_observation = self.observations[-1 - control_step]
-        current_val = _heat_flow_from_observation(observation, energy_key, self.experiment_config)
-        last_val = _heat_flow_from_observation(last_observation, energy_key, self.experiment_config)
+        current_val = self._get_required_observation(observation, "fHeatEnergy")
+        last_val = self._get_required_observation(last_observation, "fHeatEnergy")
         energy_difference = current_val - last_val
         if energy_difference > 0:
             self.trading_table[0]["real_energy_neg"] = abs(energy_difference)

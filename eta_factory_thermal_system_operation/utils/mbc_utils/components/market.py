@@ -4,8 +4,8 @@ from typing import Any
 
 import numpy as np
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.base_agent import BaseAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.market_models import (
+from eta_factory_thermal_system_operation.utils.mbc_utils.base.base_agent import BaseAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.models.market_models import (
     double_auction_uniform_pricing,
 )
 

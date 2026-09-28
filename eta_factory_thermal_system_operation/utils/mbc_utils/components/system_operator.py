@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.messages import balancing_energy_msg
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.trader import TraderAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.pricing_models import (
+from eta_factory_thermal_system_operation.utils.mbc_utils.base.messages import balancing_energy_msg
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.trader import TraderAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.models.pricing_models import (
     thermal_network_pricing,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.quantity_models import (
+from eta_factory_thermal_system_operation.utils.mbc_utils.models.quantity_models import (
     thermal_network,
 )
 

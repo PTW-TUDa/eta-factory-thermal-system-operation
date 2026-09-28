@@ -5,7 +5,7 @@ from typing import Any
 
 import pandas as pd
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.messages import trade_msg
+from eta_factory_thermal_system_operation.utils.mbc_utils.base.messages import trade_msg
 
 
 def _double_auction_clearing(
