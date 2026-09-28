@@ -17,6 +17,8 @@ def _make_consumer(
     short_product_forecast_margin: float | None = None,
     short_product_forecast_std_factor: float | None = None,
     short_product_volatility_threshold: float | None = None,
+    heat_energy_key: str = "fHeatEnergy_StaticHeating",
+    heat_energy_aliases: list[str] | None = None,
 ) -> ConsumerAgent:
     model_parameters: dict[str, object] = {
         "min_acceptance_ratio": 0,
@@ -44,7 +46,7 @@ def _make_consumer(
         "base_config": {
             "connections_markets": ["HNHT"],
             "connections_traders": [],
-            "env_inputs": {"fHeatEnergy": "fHeatEnergy_StaticHeating"},
+            "env_inputs": {"fHeatEnergy": heat_energy_key},
             "env_outputs": {},
         },
         "model_config": {
@@ -53,6 +55,8 @@ def _make_consumer(
             "model_parameters": model_parameters,
         },
     }
+    if heat_energy_aliases is not None:
+        cfg["base_config"]["observation_aliases"] = {"fHeatEnergy": heat_energy_aliases}
     agent = ConsumerAgent("StaticHeatingSystem", "consumer", cfg, experiment_config)
     agent.setup_agent()
     return agent

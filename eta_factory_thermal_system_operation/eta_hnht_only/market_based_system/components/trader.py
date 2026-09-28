@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.base_agent import BaseAgent
+from ..base.base_agent import BaseAgent
 
 
 class TraderAgent(BaseAgent):
@@ -45,6 +45,18 @@ class TraderAgent(BaseAgent):
                 self.products.keys(), self.products.values(), allocs, strict=False
             ):
                 self.product_allocation[product] = dict(zip(lead_times, allocations, strict=False))
+
+    def _get_required_observation(self, observation: dict[str, float], input_name: str) -> float:
+        base_config = self.agent_config["base_config"]
+        primary_key = base_config["env_inputs"][input_name]
+        aliases = base_config.get("observation_aliases", {}).get(input_name, [])
+        observation_keys = (primary_key, *aliases)
+        for observation_key in observation_keys:
+            if observation_key in observation:
+                return observation[observation_key]
+        raise KeyError(
+            f"Observation missing required input {input_name!r}; configured observation keys: {observation_keys!r}"
+        )
 
     def process_msg(self, msg: dict[str, Any]) -> None:
         if msg["type"] == "trade_msg":

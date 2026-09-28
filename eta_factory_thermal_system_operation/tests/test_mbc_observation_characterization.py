@@ -18,11 +18,14 @@ FMU- and installation-specific signal names characterized below.
 
 from __future__ import annotations
 
+import inspect
+
 import pytest
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import (
-    HEAT_FLOW_SCENARIO_KEY_TO_WMZ,
-    _heat_flow_from_observation,
+from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components import (
+    consumer as consumer_module,
+    converter as converter_module,
+    trader as trader_module,
 )
 from eta_factory_thermal_system_operation.tests.helpers import make_observation
 from eta_factory_thermal_system_operation.tests.test_consumer import _make_consumer
@@ -32,8 +35,14 @@ from eta_factory_thermal_system_operation.tests.test_market_agent import _make_m
 PRODUCT_15_MIN = {"product_type": 900, "lead_time": 0}
 PRODUCT_1_HOUR = {"product_type": 3600, "lead_time": 0}
 STATIC_HEATING_KEY = "fHeatEnergy_StaticHeating"
-STATIC_HEATING_WMZ = HEAT_FLOW_SCENARIO_KEY_TO_WMZ[STATIC_HEATING_KEY]
+STATIC_HEATING_WMZ = "HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate"
 CHP_HEAT_KEY = "HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy"
+DEFAULT_ELECTRIC_POWER_KEY = "eta_without_hnht_electric_power"
+HNHT_HEAT_FLOW_ALIASES = {
+    STATIC_HEATING_KEY: STATIC_HEATING_WMZ,
+    "fHeatEnergy_CentralMachineHeating": "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate",
+    "fHeatEnergy_HeatExchanger1": "HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate",
+}
 
 
 def _observe_consumer_delta(agent, delta_kwh: float) -> None:
@@ -42,55 +51,86 @@ def _observe_consumer_delta(agent, delta_kwh: float) -> None:
     agent.get_state(make_observation(time=30, **{STATIC_HEATING_KEY: 100.0 + delta_kwh}), 1)
 
 
-def _observe_converter(agent, *, electricity_demand_kw: float = 0.0) -> None:
+def _observe_converter(
+    agent,
+    *,
+    electricity_demand_kw: float = 0.0,
+    electric_power_key: str = DEFAULT_ELECTRIC_POWER_KEY,
+) -> None:
     agent.get_state(
         make_observation(
             time=0,
             **{
                 CHP_HEAT_KEY: 0.0,
-                "eta_without_hnht_electric_power": electricity_demand_kw,
+                electric_power_key: electricity_demand_kw,
             },
         ),
         0,
     )
 
 
-def test_heat_flow_mapping_prefers_configured_signal_over_wmz_alias(experiment_config):
-    observation = {STATIC_HEATING_KEY: 12.0, STATIC_HEATING_WMZ: 99.0}
+def test_heat_flow_mapping_prefers_configured_signal_over_alias(experiment_config):
+    agent = _make_consumer(
+        experiment_config,
+        heat_energy_aliases=[STATIC_HEATING_WMZ],
+    )
+    agent.get_state(make_observation(time=0, **{STATIC_HEATING_KEY: 100.0, STATIC_HEATING_WMZ: 500.0}), 0)
+    agent.get_state(make_observation(time=30, **{STATIC_HEATING_KEY: 98.0, STATIC_HEATING_WMZ: 700.0}), 1)
 
-    value = _heat_flow_from_observation(observation, STATIC_HEATING_KEY, experiment_config)
+    assert agent.trading_table[0]["real_energy_pos"] == pytest.approx(2.0)
+    assert agent.trading_table[0]["real_energy_neg"] == 0.0
 
-    assert value == 12.0
 
-
-@pytest.mark.parametrize(("energy_key", "wmz_key"), HEAT_FLOW_SCENARIO_KEY_TO_WMZ.items())
+@pytest.mark.parametrize(("energy_key", "alias_key"), HNHT_HEAT_FLOW_ALIASES.items())
 @pytest.mark.parametrize("mode", ["sim", "live"])
-def test_heat_flow_mapping_falls_back_to_wmz_alias(experiment_config, mode, energy_key, wmz_key):
+def test_heat_flow_mapping_uses_configured_alias(experiment_config, mode, energy_key, alias_key):
     experiment_config["mbc_observation_mode"] = mode
+    agent = _make_consumer(
+        experiment_config,
+        heat_energy_key=energy_key,
+        heat_energy_aliases=[alias_key],
+    )
+    agent.get_state(make_observation(time=0, **{alias_key: 20.0}), 0)
+    agent.get_state(make_observation(time=30, **{alias_key: 17.5}), 1)
 
-    value = _heat_flow_from_observation({wmz_key: 17.5}, energy_key, experiment_config)
-
-    assert value == 17.5
+    assert agent.trading_table[0]["real_energy_pos"] == pytest.approx(2.5)
 
 
 def test_unmapped_heat_flow_key_is_accepted_when_direct_signal_exists(experiment_config):
-    assert _heat_flow_from_observation({"custom_heat": -4.0}, "custom_heat", experiment_config) == -4.0
+    agent = _make_consumer(experiment_config, heat_energy_key="custom_heat")
+    agent.get_state(make_observation(time=0, **{"custom_heat": -4.0}), 0)
+
+    assert agent.trading_table[0]["real_energy_pos"] == 0.0
+    assert agent.trading_table[0]["real_energy_neg"] == 0.0
 
 
 def test_missing_unmapped_heat_flow_raises_without_fallback(experiment_config):
-    with pytest.raises(KeyError, match="Observation missing heat flow for 'custom_heat' in 'sim' mode"):
-        _heat_flow_from_observation({}, "custom_heat", experiment_config)
+    agent = _make_consumer(experiment_config, heat_energy_key="custom_heat")
+
+    with pytest.raises(KeyError, match="custom_heat"):
+        agent.get_state(make_observation(time=0), 0)
 
 
 def test_mapped_heat_flow_with_missing_direct_and_alias_signal_raises(experiment_config):
-    with pytest.raises(KeyError, match="or WMZ alias"):
-        _heat_flow_from_observation({}, STATIC_HEATING_KEY, experiment_config)
+    agent = _make_consumer(experiment_config, heat_energy_aliases=[STATIC_HEATING_WMZ])
+
+    with pytest.raises(KeyError, match=STATIC_HEATING_WMZ):
+        agent.get_state(make_observation(time=0), 0)
 
 
 def test_consumer_get_state_fails_when_observation_lacks_heat_flow(experiment_config):
     agent = _make_consumer(experiment_config)
-    with pytest.raises(KeyError, match="Observation missing heat flow"):
+    with pytest.raises(KeyError, match="fHeatEnergy"):
         agent.get_state(make_observation(time=0), 0)
+
+
+@pytest.mark.parametrize("module", [consumer_module, converter_module, trader_module])
+def test_decoupled_agent_modules_contain_no_hnht_observation_or_absolute_use_case_import(module):
+    source = inspect.getsource(module)
+
+    assert "HNHT_" not in source
+    assert "eta_without_hnht_electric_power" not in source
+    assert ".eta_hnht_only." not in source
 
 
 def test_unavailable_optional_demand_source_falls_back_to_meter_delta(experiment_config):
@@ -183,6 +223,31 @@ def test_converter_electricity_signal_to_quantity_price_and_order(
     assert order["price"] == pytest.approx(expected_price)
     assert order["order_type"] == "sell"
     assert order["reciever_id"] == "HNHT"
+
+
+def test_converter_uses_freely_configured_electric_power_key(experiment_config):
+    electric_power_key = "site_electric_power"
+    agent = _make_converter(experiment_config, electric_power_key=electric_power_key)
+    _observe_converter(
+        agent,
+        electricity_demand_kw=10.0,
+        electric_power_key=electric_power_key,
+    )
+
+    order = agent.trade(PRODUCT_1_HOUR)[0]
+
+    assert order["quantity"] == pytest.approx(12.691)
+    assert order["price"] == 0.3
+    assert order["order_type"] == "sell"
+
+
+def test_converter_missing_freely_configured_electric_power_key_raises(experiment_config):
+    electric_power_key = "site_electric_power"
+    agent = _make_converter(experiment_config, electric_power_key=electric_power_key)
+    agent.get_state(make_observation(time=0, **{CHP_HEAT_KEY: 0.0}), 0)
+
+    with pytest.raises(KeyError, match=electric_power_key):
+        agent.trade(PRODUCT_1_HOUR)
 
 
 def test_converter_trade_requires_direct_electricity_demand_observation(experiment_config):

@@ -4,17 +4,14 @@ import os
 from pathlib import Path
 from typing import Any
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.dynamic_object import DynamicObject
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import (
-    _heat_flow_from_observation,
-)
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.trader import TraderAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.pricing_models import (
+from ..base.dynamic_object import DynamicObject
+from ..models.pricing_models import (
     heat_producer_pricing,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.quantity_models import (
+from ..models.quantity_models import (
     heating_utility,
 )
+from .trader import TraderAgent
 
 
 class ConverterAgent(TraderAgent):
@@ -62,13 +59,11 @@ class ConverterAgent(TraderAgent):
 
     def get_state(self, observation: dict[str, float], control_step: int) -> None:
         super().get_state(observation, control_step)
-        env_inputs = self.agent_config["base_config"]["env_inputs"]
         last_observation = self.observations[-1 - control_step]
         current_observation = self.observations[-1]
-        energy_key = env_inputs["fHeatEnergy"]
-        energy_difference = _heat_flow_from_observation(
-            current_observation, energy_key, self.experiment_config
-        ) - _heat_flow_from_observation(last_observation, energy_key, self.experiment_config)
+        energy_difference = self._get_required_observation(
+            current_observation, "fHeatEnergy"
+        ) - self._get_required_observation(last_observation, "fHeatEnergy")
         if energy_difference < 0:
             self.trading_table[0]["real_energy_neg"] = abs(energy_difference)
         else:
@@ -102,7 +97,7 @@ class ConverterAgent(TraderAgent):
             pricing["model_inputs"]["fuel_price"] = float(df["value"].mean())
         else:
             pricing["model_inputs"]["fuel_price"] = obs["price_gas_00h"]
-        pricing["model_inputs"]["electricity_demand"] = obs["eta_without_hnht_electric_power"]
+        pricing["model_inputs"]["electricity_demand"] = self._get_required_observation(obs, "fElectricPower")
         if getattr(self, "_feed_in_tariff_forecast", None) is not None:
             df = self._feed_in_tariff_forecast.get_values(start_time=start_time, end_time=end_time)
             if df.empty or "value" not in df.columns:

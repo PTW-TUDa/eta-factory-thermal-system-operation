@@ -4,7 +4,9 @@ from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.comp
 from eta_factory_thermal_system_operation.tests.helpers import make_observation
 
 
-def _make_converter(experiment_config: dict) -> ConverterAgent:
+def _make_converter(
+    experiment_config: dict, electric_power_key: str = "eta_without_hnht_electric_power"
+) -> ConverterAgent:
     cfg = {
         "base_config": {
             "connections_markets": ["HNHT"],
@@ -12,6 +14,7 @@ def _make_converter(experiment_config: dict) -> ConverterAgent:
             "env_inputs": {
                 "fHeatEnergy": "HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy",
                 "fReturnTemperature": "HNHT_localState_fLowerTemperature",
+                "fElectricPower": electric_power_key,
             },
             "env_outputs": {
                 "bSetStatusOn": "HNHT_CHP1System_control_bSetStatusOnAlgorithm",
