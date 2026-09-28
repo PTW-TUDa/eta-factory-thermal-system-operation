@@ -9,17 +9,16 @@ import yaml
 # before ETA Ctrl imports plotting modules so Tkinter is never initialized.
 matplotlib.use("Agg")
 
-from eta_factory_thermal_system_operation.drl_utils.iql.callbacks import (
+from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
+from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import IQL_ROOT
+from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.utils.evaluation_utils.wandb_reporting import WandbEvaluationCallback
+from eta_factory_thermal_system_operation.utils.rl_utils.iql.callbacks import (
     IQLWandbCallback,
     IQLWandbSweep,
 )
-from eta_factory_thermal_system_operation.drl_utils.iql.training import load_config, train_iql
-from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import IQL_ROOT
-from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.simulation_evaluation import (
-    evaluate_iql,
-    evaluation_config,
-)
-from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.utils.rl_utils.iql.eta_ctrl_adapter import IQLEtaCtrl
+from eta_factory_thermal_system_operation.utils.rl_utils.iql.training import load_config, train_iql
 
 
 class IQLSimulationSweep:
@@ -34,6 +33,7 @@ class IQLSimulationSweep:
         project: str,
         entity: str | None,
         wandb_directory: Path,
+        evaluation_name: str = "single_14_day",
     ) -> None:
         """Store the inputs that define one concrete IQL simulation sweep."""
 
@@ -43,6 +43,7 @@ class IQLSimulationSweep:
         self.project = project
         self.entity = entity
         self.wandb_directory = wandb_directory
+        self.evaluation_name = evaluation_name
         self.sweep_results = HNHT_ROOT / "results" / "iql_sweeps" / sweep_name
 
     def _run_trial(self, callback: IQLWandbCallback) -> None:
@@ -56,7 +57,8 @@ class IQLSimulationSweep:
         trial_name = callback.run_name.rsplit("/", maxsplit=1)[-1]
         trial_results = self.sweep_results / trial_name
         checkpoint = trial_results / "training" / "model.pt"
-        evaluation_series = (trial_results / "evaluation").relative_to(HNHT_ROOT / "results").as_posix()
+        evaluation_series = "evaluation"
+        evaluation_results_relpath = trial_results.relative_to(HNHT_ROOT).as_posix()
 
         error: BaseException | None = None
         try:
@@ -68,12 +70,21 @@ class IQLSimulationSweep:
                 log_interval=log_interval,
                 callback=callback,
             )
-            evaluate_iql(
+            evaluation = HNHTEvaluationRunner(self.evaluation_name)
+            experiment = IQLEtaCtrl(
+                root_path=HNHT_ROOT,
+                config_name="config",
+                config_relpath="experiments/rl/iql",
                 checkpoint_path=checkpoint,
-                config_overwrite=evaluation_config(),
+                config_overwrite=evaluation.config_overwrite(
+                    {"paths": {"results_relpath": evaluation_results_relpath}}
+                ),
+            )
+            evaluation.evaluate(
+                experiment,
                 series_name=evaluation_series,
                 run_name="evaluation",
-                callback=callback,
+                callbacks=[WandbEvaluationCallback(callback.wandb_run)],
             )
         except BaseException as caught_error:
             error = caught_error

@@ -2,134 +2,30 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17399210.svg)](https://doi.org/10.5281/zenodo.17399210)
 
-The energy- and cost-efficient operation of industrial energy systems is challenging for conventional control strategies. Advanced control strategies, such as deep reinforcement learning or model predictive control, can optimize operation, but are often benchmarked only in simulation. The **ETA Factory Thermal System Operation** framework supports the development, benchmarking, and simulation-to-real transfer of optimized control strategies. It implements the Heating Network High Temperature (HNHT) of the ETA Research Factory as a real-world industrial use case.
+**ETA Factory Thermal System Operation (EFTSO)** supports the development, simulation, benchmarking, and simulation-to-real transfer of control strategies for industrial thermal energy systems. It includes two use cases from the ETA Research Factory.
 
-## Use Cases
+The paper introducing EFTSO is [*Real-world benchmarking of control strategies in an industrial energy system*](https://doi.org/10.1016/j.adapen.2026.100300) (Lademann et al., 2026).
 
-This framework includes two use cases. The `eta_hnht_only` covers the Heating Network High Temperature (HNHT) of the ETA Research Factory. The `eta_heating_networks` extends it by the Heating Network Low Temperature (HNLT).
+## Documentation
 
-| Name | Number of thermal networks | Number of controllable systems | Number of non-controllable systems | Number of active storages |
-| --- | ---: | ---: | ---: | ---: |
-| `eta_hnht_only` | 1 | 4 | 3 | 1 |
-| `eta_heating_networks` | 2 | 8 | 6 | 2 |
+The documentation sources are in [docs/](docs/index.md). A link to the published documentation site will be added after GitLab Pages access is configured.
 
-## Framework Structure
+## Start an experiment
 
-The Python package is located in `eta_factory_thermal_system_operation/`. The most relevant parts are:
-
-- `eta_hnht_only/`: the HNHT use case. It contains controller implementations, environment definitions, scenario data utilities, evaluation code, and result folders.
-- `eta_hnht_only/experiments/`: self-contained experiment families for automatic control, rule-based debugging, the multi-agent market-based controller (MBC), MPC, RL, and FMU parameter identification, together with their experiment-specific configs and state-variable CSVs.
-- `eta_hnht_only/evaluation/`: shared episode evaluation and plotting scripts.
-- `eta_hnht_only/environment/`: simulation and live environments, the FMU, FMU parameter files, and live OPC UA mappings.
-- `eta_hnht_only/controller/`: controller-side code and configuration for rule-based, MPC, DRL, and market-based control experiments.
-- `eta_hnht_only/linear_model/`: the linear HNHT model used by the MPC controller.
-- `eta_hnht_only/market_based_system/`: market-based control components, including traders, market models, pricing models, and message utilities.
-- `common/`: use-case independent helpers, metrics, and state-variable processing.
-- `drl_utils/`: utilities for RL experiments, including action masking, reward helpers, trajectory recording, and Weights and Biases support for callbacks and sweeps.
-- `parameter_identification/`: reusable FMU parameter-identification workflow and helper functions.
-- `simulation/`: Modelica package for the ETA Factory thermal supply system and the HNHT FMU export model.
-- `tests/`: pytest tests for the market-based control components and related helpers.
-
-## Development
-
-If you want to perform experiments or development work, install Poetry first. See the [ETA Ctrl docs](https://eta-ctrl.readthedocs.io/en/latest/guide/development.html) for more information.
-
-### Install required packages
-
-To install the project with CPU-only PyTorch and its development dependencies,
-navigate to the project folder and execute:
-
-```bash
-poetry sync
-```
-
-For PyTorch-based training, such as IQL and the Stable-Baselines3 algorithms,
-install the CUDA 12.8 PyTorch build to use a supported NVIDIA GPU:
-
-```bash
-poetry sync --extras gpu
-```
-
-This option only enables GPU execution for code implemented with PyTorch. It
-does not accelerate the FMU simulation, environment stepping, data preparation,
-or code using other computational backends. The installation requires a working
-NVIDIA driver, but not a separately installed CUDA Toolkit. Verify that PyTorch
-detects the GPU with:
-
-```bash
-poetry run python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
-```
-
-### Install Git hooks
-
-For development, install the pre-commit hooks after either of the dependency
-installation commands above:
-
-```bash
-poetry run pre-commit install
-```
-
-Pre-commit runs the configured checks before commits, fixes some code style issues automatically, and reports problems that need manual attention.
-
-### Gurobi
-
-The `gurobipy` Python package is included in the project dependencies and is
-installed by `poetry sync`. Running the MPC experiments additionally requires a
-working Gurobi installation and license.
-
-### Recommended Extensions
-
-We recommend using VS Code for development. The repository already contains `.vscode/extensions.json`, which recommends the Ruff extension for code style and the Edit CSV extension for state-variable configuration files.
-
-## Getting Started
-
-This section briefly describes how to run a first experiment.
-
-### Get Historical Scenario Data
-
-Historical scenario data is used for simulation inputs such as thermal loads, electrical demand outside the HNHT, energy prices, emissions, ambient temperature, and production mode. The dataset used in this repository covers 10 August 2024 to 8 December 2025 in a 60-second resolution and is available from [TUDataLib](https://doi.org/10.48328/tudatalib-2210).
-
-Place `ETAFactory_HNHT_ScenarioData.csv` in `eta_factory_thermal_system_operation/eta_hnht_only/data`.
-
-### Include Your Own Control Algorithm
-
-The first experiment can be performed once the required packages have been installed and the scenario data is available. To simulate the model with historic scenario data, run:
+After [installation](docs/installation.md) and [scenario-data setup](docs/getting-started.md), open the desktop launcher from the repository root:
 
 ```shell
-poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.automatic.evaluate
+poetry run python main.py
 ```
 
-In this configuration, no actions are overwritten and the HNHT runs in automatic mode.
+1. Select the use case, algorithm, RL variant (if applicable), operating mode, and task. Only available combinations are offered.
+2. Review **Parameter overview** for the experiment's time period, duration, sampling time, and other settings. Values from the script override the JSON defaults shown. Settings are read-only; the UI starts the existing experiment unchanged.
+3. Click **Start experiment**. Logs and errors appear under **Output** and in the terminal. Answer prompts using the input field and **Send input to experiment (e.g. LIVE)**.
+4. To interrupt a run, click **Stop run**. This acts like Ctrl+C and waits for the experiment's cleanup. If the run continues (for example during a Gurobi solve), click **Send Ctrl+C again** to repeat the interruption. Repeated interruption can also interrupt cleanup. The UI stays active while tracked experiment subprocesses are still running, even if the main process has exited. Wait for completion before starting another run or closing the window. Stopping does not guarantee that results or models are saved. On Windows, if the experiment is waiting for input, send an empty input after clicking stop.
 
-Create or adapt a state-variable CSV to define the action and observation interface. State-variable interfaces are stored with their experiment family under `eta_hnht_only/experiments`.
+For live operation, enter `LIVE` when prompted only if real-system access and safety conditions are available. **Stop run** interrupts the experiment; it is not an emergency stop for the physical plant.
 
-
-### Perform Live Experiment
-
-Live experiments require access to the ETA Factory building automation system. To run a live experiment in automatic mode without setting actions in the real system, use:
-
-```shell
-poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.automatic.live
-```
-
-Before a live experiment is initialized, the command displays a warning and
-requires the case-sensitive confirmation phrase `LIVE`. Any other input, or a
-non-interactive launch without console input, aborts before a live environment
-can be initialized. This confirmation is an accident safeguard, not an
-authentication mechanism. It must only be given when real-system access and
-all operational safety conditions are available.
-
-New live experiment entry points must use the scoped
-`common.live_safety.live_system_confirmation` helper around both experiment
-construction and execution. The live environment independently verifies this
-confirmation before initializing its parent environment.
-
-## Simulation Model
-
-The Modelica package is available in `eta_factory_thermal_system_operation/simulation/ETAFactoryThemalSupplySystems`. To open the model in Dymola, clone the [ThermalSystemsControlLib](https://doi.org/10.5281/zenodo.19823023) and adjust `eta_factory_thermal_system_operation/simulation/Dymola_setup.mos` according to your local system paths.
-
-The model to export as an FMU is `ETAFactoryThemalSupplySystems.ETA_HNHT_Producers_Only`. The exported FMU used by the simulation environment is stored as `eta_factory_thermal_system_operation/eta_hnht_only/environment/eta_hnht_only.fmu`. Additional information can be found in the Modelica model documentation.
-
+The selected experiment still requires its data, trained models, and any algorithm-specific software or licenses. RL evaluation uses the model specified by the experiment, not automatically the latest training result. IQL training uses stored measurements and is labelled **Offline**.
 
 ## Citing This Work
 

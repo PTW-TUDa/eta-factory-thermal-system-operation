@@ -7,8 +7,8 @@ import sys
 
 from eta_ctrl.core import EtaCtrl
 
-from eta_factory_thermal_system_operation.common.live_safety import live_system_confirmation
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.utils.live_utils.live_safety import live_system_confirmation
 
 logger = logging.getLogger(__name__)
 

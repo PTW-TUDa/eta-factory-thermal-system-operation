@@ -247,13 +247,13 @@ class Plotter:
         # --- Volume Flows Consumers ---
         ax = axes[4]
         ax.plot(x, y["HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fVolumeFlowRate"], color="gray", label="CMH")
-        ax.plot(x, y["MassFlow_CentralMachineHeating"], color="gray", linestyle="--", label="CMH - target")
+        ax.plot(x, y["VolumeFlow_CentralMachineHeating"], color="gray", linestyle="--", label="CMH - target")
 
         ax.plot(x, y["HNHT_StaticHeatingSystem_WMZ350_sensorState_fVolumeFlowRate"], color="darkgray", label="SH")
-        ax.plot(x, y["MassFlow_StaticHeating"], color="darkgray", linestyle="--", label="SH - target")
+        ax.plot(x, y["VolumeFlow_StaticHeating"], color="darkgray", linestyle="--", label="SH - target")
 
         ax.plot(x, y["HNHT_HeatExchanger1System_WMZxxx_sensorState_fVolumeFlowRate"], color="black", label="HEX1")
-        ax.plot(x, y["MassFlow_HeatExchanger1"], color="black", linestyle="--", label="HEX1 - target")
+        ax.plot(x, y["VolumeFlow_HeatExchanger1"], color="black", linestyle="--", label="HEX1 - target")
 
         ax.set_ylabel("Volume Flow in m^3/h")
         ax.set_xticks(tick_positions)

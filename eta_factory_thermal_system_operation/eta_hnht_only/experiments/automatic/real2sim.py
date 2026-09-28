@@ -16,9 +16,10 @@ def main() -> None:
         root_path=HNHT_ROOT, result_folder="automatic_mode_live_20260320"
     )
 
-    config_overwrite["settings"]["environment"]["fmu_parameters_path"] = (
-        "eta_factory_thermal_system_operation/eta_hnht_only/results/parameter_identification_20250916/results_experiment_1.json"
-    )
+    config_overwrite["settings"]["environment"]["fmu_parameters"] = {
+        "baseline_path": "results/parameter_identification_20250916/results_experiment_1.json",
+        "distribution": "fixed",
+    }
 
     experiment_1 = EtaCtrl(
         root_path=HNHT_ROOT,

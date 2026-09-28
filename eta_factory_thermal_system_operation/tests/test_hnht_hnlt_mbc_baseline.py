@@ -6,18 +6,18 @@ from pathlib import Path
 
 import pytest
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import (
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.consumer import (
     ConsumerAgent,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.market import MarketAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.storage import StorageAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting import DemandSignConvention
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.pricing_models import (
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.market import MarketAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.storage import StorageAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.forecasting import DemandSignConvention
+from eta_factory_thermal_system_operation.utils.mbc_utils.models.pricing_models import (
     cool_producer_pricing,
     demand_pricing,
     thermal_network_pricing,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.quantity_models import (
+from eta_factory_thermal_system_operation.utils.mbc_utils.models.quantity_models import (
     cooling_utility,
     demand_prescribed,
     thermal_network,

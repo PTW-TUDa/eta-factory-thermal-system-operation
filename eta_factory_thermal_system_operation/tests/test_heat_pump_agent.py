@@ -11,11 +11,11 @@ from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_u
     MBCComponentActionAdapter,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.controller.mbc_controller import AGENT_CLASSES
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.heat_pump import HeatPumpAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.pricing_models import (
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.heat_pump import HeatPumpAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.models.pricing_models import (
     heat_pump_pricing,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.models.quantity_models import heat_pump
+from eta_factory_thermal_system_operation.utils.mbc_utils.models.quantity_models import heat_pump
 
 CONFIG_PATH = (
     Path(__file__).resolve().parents[1] / "eta_heating_networks" / "controller" / "eta_heating_networks_mbc_agents.json"

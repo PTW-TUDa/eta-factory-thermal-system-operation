@@ -23,11 +23,13 @@ class RuleBasedController(RuleBased):
     """
 
     def __init__(self, policy: type[BasePolicy], env: VecEnv, verbose: int = 1, **kwargs: Any):
+        kwargs.setdefault("support_multi_env", True)
         super().__init__(policy=policy, env=env, verbose=verbose, **kwargs)
 
         # extract action and observation names from the environments state_config
-        self.action_names = self.env.envs[0].state_config.actions
-        self.observation_names = self.env.envs[0].state_config.observations
+        state_config = env.get_attr("state_config", indices=0)[0]
+        self.action_names = state_config.actions
+        self.observation_names = state_config.observations
 
         # set initial state
         self.initial_state = np.zeros(self.action_space.shape)

@@ -16,35 +16,47 @@
         "verbose": 1,
         "seed": 123,
         "n_episodes_play": 1,
+        "n_environments": 1,
+        "episode_duration": 259200,
         "plot_interval": 1,
         "prediction_horizon": 86400,
         "scenario_time_begin": "2026-01-01 00:00",
-        "scenario_time_end": "2026-01-05 00:00",
+        "scenario_time_end": "2026-01-06 23:55",
         "use_random_time_slice": false,
         "agent": {
-            "model_import": "eta_factory_thermal_system_operation.eta_hnht_only.linear_model.eta_hnht_only_model.HNHTonlyModel",
+            "model_import": "eta_factory_thermal_system_operation.eta_hnht_only.experiments.mpc.model.eta_hnht_only_model.HNHTonlyModel",
             "solver_name": "gurobi_direct",
             "solver_options":{
-                "MIPGap": 0.01,
-                "TimeLimit": 600,
+                "MIPGap": 0.0001,
+                "TimeLimit": 290,
                 "MIPGapAbs": 0.01,
                 "MIPFocus": 2
             },
             "action_index": 1,
             "model_parameters": {
-                "number_timesteps_per_timedelta": [20, 20, 20]
+                "number_timesteps_per_timedelta": [20, 20, 20],
+                "time_delta_minutes": [5, 15, 50]
             }
         },
         "environment": {
             "action_space_map":"MPCActionMap",
             "statevar_scenario":["eta_factory_thermal_system_operation/eta_hnht_only/experiments/mpc/state_variables.csv"],
-            "fmu_parameters_path" : "eta_factory_thermal_system_operation/eta_hnht_only/environment/fmu_parameters/fmu_params_identified.json",
-            "buffer_storage_upper_init_range": [60,70],
-            "buffer_storage_mid_init_range": [55,60],
-            "buffer_storage_lower_init_range": [45,55],
-            "vsi_storage_upper_init_range": [60,70],
-            "vsi_storage_mid_init_range": [55,60],
-            "vsi_storage_lower_init_range": [45,55],
+            "fmu_parameters": {
+                "baseline_path": "environment/fmu_parameters/fmu_params_identified.json",
+                "distribution": "fixed"
+            },
+            "storage_initialization": {
+                "method": "fixed",
+                "temperature_unit": "degC",
+                "values": {
+                    "buffer_upper": 60,
+                    "buffer_mid": 50,
+                    "buffer_lower": 45,
+                    "vsi_upper": 65,
+                    "vsi_mid": 55,
+                    "vsi_lower": 53.5
+                }
+            },
             "consider_algorithm_permission":false,
             "calculate_reward": false,
             "reward_settings":{
@@ -61,7 +73,7 @@
             "nonindex_update_append_string": "[0]"
         },
         "scenario_files":[{
-            "path": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
+            "path": "ETAFactory_HNHT_ScenarioData_LiveScenario_ICAE.csv",
             "interpolation_method": "ffill",
             "time_conversion_str": "%Y-%m-%d %H:%M",
             "scale_factors": {}

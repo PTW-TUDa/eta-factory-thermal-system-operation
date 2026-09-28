@@ -110,7 +110,8 @@
                     "connections_traders": [],
                     "env_inputs": {
                         "fHeatEnergy": "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate",
-                        "fReturnTemperature": "HNHT_localState_fLowerTemperature"
+                        "fReturnTemperature": "HNHT_localState_fLowerTemperature",
+                        "fElectricPower": "eta_without_hnht_electric_power"
                     },
                     "env_outputs": {
                         "bSetStatusOn": "HNHT_CHP1System_control_bSetStatusOnAlgorithm",
@@ -143,7 +144,8 @@
                     "connections_traders": [],
                     "env_inputs": {
                         "fHeatEnergy": "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate",
-                        "fReturnTemperature": "HNHT_localState_fLowerTemperature"
+                        "fReturnTemperature": "HNHT_localState_fLowerTemperature",
+                        "fElectricPower": "eta_without_hnht_electric_power"
                     },
                     "env_outputs": {
                         "bSetStatusOn": "HNHT_CHP2System_control_bSetStatusOnAlgorithm",
@@ -176,7 +178,8 @@
                     "connections_traders": [],
                     "env_inputs": {
                         "fHeatEnergy": "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate",
-                        "fReturnTemperature": "HNHT_localState_fLowerTemperature"
+                        "fReturnTemperature": "HNHT_localState_fLowerTemperature",
+                        "fElectricPower": "eta_without_hnht_electric_power"
                     },
                     "env_outputs": {
                         "bSetStatusOn": "HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm",
@@ -210,6 +213,9 @@
                     "env_inputs": {
                         "fHeatEnergy": "fHeatEnergy_StaticHeating"
                     },
+                    "observation_aliases": {
+                        "fHeatEnergy": ["HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate"]
+                    },
                     "env_outputs": {}
                 },
                 "model_config": {
@@ -224,7 +230,7 @@
                         "forecast_sign_convention": "negative_for_consumption",
                         "forecast_source_cadence_s": 60,
                         "forecast_ambient_signal": "t_amb",
-                        "forecast_model_artifact": "market_based_system/forecasting/models/hnht-static-heating-di3-ridge-v1.json",
+                        "forecast_model_artifact": "forecasting/models/hnht-static-heating-di3-ridge-v1.json",
                         "short_product_forecast_mode": "max_mean_p95",
                         "short_product_forecast_margin": 0.05,
                         "short_product_forecast_std_factor": 1.0,
@@ -242,6 +248,9 @@
                     "connections_traders": [],
                     "env_inputs": {
                         "fHeatEnergy": "fHeatEnergy_CentralMachineHeating"
+                    },
+                    "observation_aliases": {
+                        "fHeatEnergy": ["HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate"]
                     },
                     "env_outputs": {}
                 },
@@ -272,6 +281,9 @@
                     "connections_traders": [],
                     "env_inputs": {
                         "fHeatEnergy": "fHeatEnergy_HeatExchanger1"
+                    },
+                    "observation_aliases": {
+                        "fHeatEnergy": ["HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate"]
                     },
                     "env_outputs": {}
                 },

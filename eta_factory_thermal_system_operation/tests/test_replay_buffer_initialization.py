@@ -6,10 +6,10 @@ import numpy as np
 from gymnasium import spaces
 from stable_baselines3.common.buffers import DictReplayBuffer
 
-from eta_factory_thermal_system_operation.drl_utils.replay_buffer_initialization import (
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.replay_buffer_initialization import (
     load_npz_trajectories_into_replay_buffer,
 )
-from eta_factory_thermal_system_operation.drl_utils.trajectory_recorder import TrajectoryRecorder
+from eta_factory_thermal_system_operation.utils.rl_utils.trajectory_recorder import TrajectoryRecorder
 
 
 def _automatic_state(

@@ -3,13 +3,13 @@ from __future__ import annotations
 import pytest
 from eta_ctrl.envs import LiveEnv
 
-from eta_factory_thermal_system_operation.common.live_safety import (
+from eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_live import (
+    HeatingNetworkHighTemperatureLive,
+)
+from eta_factory_thermal_system_operation.utils.live_utils.live_safety import (
     LiveSystemNotAuthorizedError,
     live_system_confirmation,
     verify_live_system_confirmation,
-)
-from eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_live import (
-    HeatingNetworkHighTemperatureLive,
 )
 
 
@@ -56,7 +56,7 @@ def test_live_environment_checks_confirmation_before_parent_initialization(monke
     with pytest.raises(LiveSystemNotAuthorizedError, match="not authorized"):
         HeatingNetworkHighTemperatureLive(
             env_id=1,
-            config_run=None,  # type: ignore[arg-type]
+            run_info=None,  # type: ignore[arg-type]
             episode_duration=60,
             sampling_time=60,
             action_space_map="AutomaticActionMap",

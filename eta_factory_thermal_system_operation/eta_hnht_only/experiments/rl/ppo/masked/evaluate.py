@@ -1,46 +1,20 @@
-from __future__ import annotations
+"""Evaluate the existing controller/checkpoint on the shared 14-day scenario."""
 
-from eta_factory_thermal_system_operation.drl_utils.action_masks import MaskableEtaCtrl
+from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
-
-SECONDS_PER_HOUR = 60 * 60
-SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
+from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationOutput
+from eta_factory_thermal_system_operation.utils.rl_utils.action_masks import MaskableEtaCtrl
 
 
 def main() -> None:
-
-    config = {
-        "settings": {
-            "scenario_time_begin": "2025-09-26 00:00",
-            "scenario_time_end": "2025-12-01 00:00",
-            "n_environments": 1,
-            "n_episodes_play": 1,
-            "episode_duration": SECONDS_PER_DAY * 14,  # 14 days
-            "plot_interval": 1,
-            "use_random_time_slice": False,
-            "environment": {
-                "consider_algorithm_permission": False,
-                "buffer_storage_upper_init_range": [60, 60],
-                "buffer_storage_mid_init_range": [50, 50],
-                "buffer_storage_lower_init_range": [45, 45],
-                "vsi_storage_upper_init_range": [65, 65],
-                "vsi_storage_mid_init_range": [55, 55],
-                "vsi_storage_lower_init_range": [53.5, 53.5],
-            },
-        },
-    }
-
-    experiment_1 = MaskableEtaCtrl(
+    evaluation = HNHTEvaluationRunner("single_14_day", output=EvaluationOutput(plots=False, episode_csv=True))
+    experiment = MaskableEtaCtrl(
         root_path=HNHT_ROOT,
         config_name="config",
-        config_overwrite=config,
         config_relpath="experiments/rl/ppo/masked",
+        config_overwrite=evaluation.config_overwrite(),
     )
-
-    series_name = "ppo_mask"
-    run_name = "experiment_1"
-
-    experiment_1.play(series_name=series_name, run_name=run_name)
+    evaluation.evaluate(experiment, series_name="ppo_mask", run_name="experiment_1")
 
 
 if __name__ == "__main__":

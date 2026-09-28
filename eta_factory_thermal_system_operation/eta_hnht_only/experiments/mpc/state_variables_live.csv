@@ -14,7 +14,7 @@ HNHT_CHP1System_RV32x_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CHP1S
 HNHT_CHP1System_RV32x_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CHP1System.RV32x.control.bSetStatusOnAlgorithm;;;;;;;;;;;
 HNHT_CHP1System_RV32x_setSetPoint_fSetPointAlgorithm;;;glt_hnht_only.HNHT.CHP1System.RV32x.setSetPoint.fSetPointAlgorithm;;;;;;;;;;;
 HNHT_CHP1System_PU32x_P_el;;;glt_hnht_only.HNHT.CHP1System.PU32x.localState.fPowerElectric;;True;;;;1e-3;;;;;
-HNHT_CHP1System_P_el;;True;glt_hnht_only.HNHT.CHP1System.P_el;;True;;;;;;;;;
+HNHT_CHP1System_P_el;;True;glt_hnht_only.HNHT.CHP1System.P_el;;True;;;;-1;;;;;
 HNHT_CHP1System_P_gas;;;glt_hnht_only.HNHT.CHP1System.P_gas;;True;;;;;;;;;
 HNHT_CHP2System_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CHP2System.control.bAlgorithmModeActivated;;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CHP2System_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CHP2System.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
@@ -31,7 +31,7 @@ HNHT_CHP2System_RV32x_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CHP2S
 HNHT_CHP2System_RV32x_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CHP2System.RV32x.control.bSetStatusOnAlgorithm;;;;;;;;;;;
 HNHT_CHP2System_RV32x_setSetPoint_fSetPointAlgorithm;;;glt_hnht_only.HNHT.CHP2System.RV32x.setSetPoint.fSetPointAlgorithm;;;;;;;;;;;
 HNHT_CHP2System_PU32x_P_el;;;glt_hnht_only.HNHT.CHP2System.PU32x.localState.fPowerElectric;;True;;;;1e-3;;;;;
-HNHT_CHP2System_P_el;;True;glt_hnht_only.HNHT.CHP2System.P_el;;True;;;;;;;;;
+HNHT_CHP2System_P_el;;True;glt_hnht_only.HNHT.CHP2System.P_el;;True;;;;-1;;;;;
 HNHT_CHP2System_P_gas;;;glt_hnht_only.HNHT.CHP2System.P_gas;;True;;;;;;;;;
 HNHT_CondensingBoilerSystem_control_bAlgorithmModeActivated;;;glt_hnht_only.HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated;;;True;bsetstatusonalgorithm;;;;;;;
 HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.CondensingBoilerSystem.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
@@ -39,7 +39,7 @@ HNHT_CondensingBoilerSystem_setPointState_fOperatingPoint;;;glt_hnht_only.HNHT.C
 HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm;;;glt_hnht_only.HNHT.CondensingBoilerSystem.setSetPoint.fSetPointAlgorithm;True;;;;;;;;;;
 HNHT_CondensingBoilerSystem_fOperatingPoint;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.setPointState.fOperatingPoint;;True;;;;;;;;;
 HNHT_CondensingBoilerSystem_controlState_bStatusOn;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.controlState.bStatusOn;;True;;;;;;;;;
-HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate;;;glt_hnht_only.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate;;True;;;;;;;;;
+HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fHeatFlowRate;;True;;;;;;;;;
 HNHT_CondensingBoilerSystem_WMZ331_sensorState_sensorState_fFeedTemperature;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fFeedTemperature;;True;;;;;;;;;
 HNHT_CondensingBoilerSystem_WMZ331_sensorState_sensorState_fReturnTemperature;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fReturnTemperature;;True;;;;;;;;;
 HNHT_CondensingBoilerSystem_WMZ331_sensorState_fVolumeFlowRate;;True;glt_hnht_only.HNHT.CondensingBoilerSystem.WMZ331.sensorState.fVolumeFlowRate;;True;;;;;;;;;
@@ -60,6 +60,8 @@ HNHT_VSIStorageSystem_PU306_P_el;;;glt_hnht_only.HNHT.VSIStorageSystem.PU306.loc
 HNHT_VSIStorageSystem_localState_fHeatFlowRate;;;glt_hnht_only.HNHT.VSIStorageSystem.localState.fHeatFlowRate;;True;;;;;;;;;
 HNHT_VSIStorageSystem_PU306_localState_fVolumeFlowRate;;;glt_hnht_only.HNHT.VSIStorageSystem.PU306.localState.fVolumeFlowRate;;True;;;;;;;;;
 HNHT_VSIStorageSystem_PU305_localState_fVolumeFlowRate;;;glt_hnht_only.HNHT.VSIStorageSystem.PU305.localState.fVolumeFlowRate;;True;;;;;;;;;
+HNHT_VSIStorageSystem_SV307_control_bSetStatusOnAlgorithm;;;glt_hnht_only.HNHT.VSIStorageSystem.SV307.control.bSetStatusOnAlgorithm;True;;;;;;;;;;
+HNHT_VSIStorageSystem_SV307_setSetPoint_fSetPointAlgorithm;;;glt_hnht_only.HNHT.VSIStorageSystem.SV307.setSetPoint.fSetPointAlgorithm;True;;;;;;0;100;;;
 HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate;;;glt_hnht_only.HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fHeatFlowRate;;True;;;;;;;;;
 HNHT_HNLT_HeatExchanger1System_PU315_localState_fTemperatureExternal;;;glt_hnht_only.HNHT_HNLT.HeatExchanger1System.PU315.localState.fTemperatureExternal;;True;;;;;;;;;
 HNHT_HNLT_HeatExchanger1System_PU315_localState_fVolumeFlowRate;;;glt_hnht_only.HNHT_HNLT.HeatExchanger1System.PU315.localState.fVolumeFlowRate;;True;;;;;;;;;
@@ -81,9 +83,9 @@ T_ambient;;True;T_ambient;;;True;t_amb;;;-273.15;273.15;;;
 fHeatFlowRate_HeatExchanger1;;True;fHeatFlowRate_HeatExchanger1;;;True;hex1_thermal_load;;;;;;;
 fHeatFlowRate_StaticHeating;;True;fHeatFlowRate_StaticHeating;;;True;static_heating_thermal_load;;;;;;;
 fHeatFlowRate_CentralMachineHeating;;True;fHeatFlowRate_CentralMachineHeating;;;True;central_machine_heating_thermal_load;;;;;;;
-MassFlow_CentralMachineHeating;;;glt_hnht_only.HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate;;;True;central_machine_heating_volume_flow;;;;;;;
-MassFlow_HeatExchanger1;;;glt_hnht_only.HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fVolumeFlowRate;;;True;hex1_volume_flow_hnht;;;;;;;
-MassFlow_StaticHeating;;;glt_hnht_only.HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate;;;True;static_heating_volume_flow;;;;;;;
+VolumeFlow_CentralMachineHeating;;;glt_hnht_only.HNHT.CentralMachineHeatingSystem.WMZ300.sensorState.fVolumeFlowRate;;;True;central_machine_heating_volume_flow;;;;;;;
+VolumeFlow_HeatExchanger1;;;glt_hnht_only.HNHT_HNLT.HeatExchanger1System.WMZ215.sensorState.fVolumeFlowRate;;;True;hex1_volume_flow_hnht;;;;;;;
+VolumeFlow_StaticHeating;;;glt_hnht_only.HNHT.StaticHeatingSystem.WMZ350.sensorState.fVolumeFlowRate;;;True;static_heating_volume_flow;;;;;;;
 eta_without_hnht_electric_power;;;eta_without_hnht_electric_power;;;True;eta_without_hnht_electric_power;;;;;;;
 eta_total_electric_power;;;eta_total_electric_power;;;True;eta_total_electric_power;;;;;;;
 hnht_electricity_consumption;;;;;;;;;;;;;;

@@ -4,12 +4,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from eta_factory_thermal_system_operation.parameter_identification.common.utils import (
+from eta_factory_thermal_system_operation.utils.fmu_parameter_identification.fmu_parameter_identification import (
+    FMUParameterIdentification,
+)
+from eta_factory_thermal_system_operation.utils.fmu_parameter_identification.helpers import (
     find_mean_init_values,
     get_scenario_id_to_ext_id_mappings,
-)
-from eta_factory_thermal_system_operation.parameter_identification.fmu_parameter_identification import (
-    FMUParameterIdentification,
 )
 
 logging.basicConfig(format="%(message)s", level=logging.INFO)

@@ -4,7 +4,7 @@
   "validated_base_commit": "6917690c22625791f4939b617e9a6ce2cd763641",
   "scenario": "data/ETAFactory_HNHT_ScenarioData.csv",
   "scenario_sha256": "3b493e771ae89615a859899e71d0963be8feca62390459256e8a6ea498a4f55f",
-  "model_artifact": "market_based_system/forecasting/models/hnht-static-heating-di3-ridge-v1.json",
+  "model_artifact": "../utils/mbc_utils/forecasting/models/hnht-static-heating-di3-ridge-v1.json",
   "model_artifact_sha256": "767ccd084bbe4f2c62a40e710981a5a91bba8488a30bac4ff2f630578a175148",
   "fmu_artifact": "environment/eta_hnht_only.fmu",
   "fmu_artifact_sha256": "a08cc604a95984f7af0b7241a9a4a1a92bc8b98595ac4018ac5daf8f24478c01",

@@ -9,6 +9,7 @@ import sys
 
 from eta_ctrl.core import EtaCtrl
 
+from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
 logger = logging.getLogger(__name__)
@@ -222,15 +223,16 @@ def main() -> None:
         },
     }
     if args.price_regime == "constant":
-        config_overwrite["environment_specific"]["constant_energy_prices"] = constant_prices
+        config_overwrite["environment_specific"] = {"constant_energy_prices": constant_prices}
 
+    evaluation = HNHTEvaluationRunner()
     experiment = EtaCtrl(
         root_path=ROOT_PATH,
         config_name=CONFIG_NAME,
-        config_overwrite=config_overwrite,
+        config_overwrite=evaluation.config_overwrite(config_overwrite),
         config_relpath=CONFIG_RELPATH,
     )
-    experiment.play(series_name=args.series_name, run_name=args.run_name)
+    evaluation.evaluate(experiment, series_name=args.series_name, run_name=args.run_name)
 
 
 if __name__ == "__main__":

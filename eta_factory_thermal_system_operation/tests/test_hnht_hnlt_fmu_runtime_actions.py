@@ -6,7 +6,8 @@ from datetime import datetime
 
 import numpy as np
 import pytest
-from eta_ctrl.config import ConfigRun
+from eta_ctrl.config import ConfigPaths
+from eta_ctrl.core import RunInfo
 from eta_ctrl.envs import StateConfig, StateVar
 from eta_ctrl.timeseries.scenario_manager import ConfigCsvScenario, CsvScenarioManager
 
@@ -121,14 +122,17 @@ def runtime_environment(tmp_path_factory: pytest.TempPathFactory) -> Iterator[He
         use_random_time_slice=False,
     )
     results_path = tmp_path_factory.mktemp("hnht_hnlt_runtime_fmu")
-    config_run = ConfigRun(
+    run_info = RunInfo(
         series="runtime_fmu_actions",
         name="smoke",
         description="Local live=False HNHT/HNLT FMU integration test",
-        root_path=HEATING_NETWORKS_ROOT,
-        results_path=results_path,
-        scenarios_path=SCENARIO_DATA_PATH.parent,
+        root_path=results_path.parent,
+        paths=ConfigPaths(
+            results_relpath=results_path.name,
+            scenarios_relpath=SCENARIO_DATA_PATH.parent,
+        ),
     )
+    run_info.create_results_folders()
     environment_settings = dict(settings["environment"])
     environment_settings["fmu_parameters_path"] = str(
         HEATING_NETWORKS_ROOT.parent.parent / environment_settings["fmu_parameters_path"]
@@ -136,7 +140,7 @@ def runtime_environment(tmp_path_factory: pytest.TempPathFactory) -> Iterator[He
     environment_settings["state_config"] = _runtime_state_config()
     environment = HeatingNetworks(
         env_id=1,
-        config_run=config_run,
+        run_info=run_info,
         verbose=0,
         callback=None,
         seed=123,

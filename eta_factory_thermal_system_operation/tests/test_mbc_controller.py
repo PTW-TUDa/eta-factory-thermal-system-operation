@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pandas as pd
 
 from eta_factory_thermal_system_operation.eta_hnht_only.controller.mbc_controller import MBCController
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import (
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.consumer import (
     ConsumerAgent,
 )
 

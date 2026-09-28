@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from eta_factory_thermal_system_operation.drl_utils.wandb_functions import WandbSweep
+from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.utils.rl_utils.wandb_functions import WandbSweep
 
 SECONDS_PER_DAY = 24 * 60 * 60
 N_SWEEP_RUNS = 10
@@ -31,14 +32,19 @@ def main() -> None:
             "plot_interval": 1,
             "use_random_time_slice": False,
             "environment": {
-                "save_wandb_summary_on_render": True,
                 "consider_algorithm_permission": False,
-                "buffer_storage_upper_init_range": [60, 60],
-                "buffer_storage_mid_init_range": [50, 50],
-                "buffer_storage_lower_init_range": [45, 45],
-                "vsi_storage_upper_init_range": [65, 65],
-                "vsi_storage_mid_init_range": [55, 55],
-                "vsi_storage_lower_init_range": [53.5, 53.5],
+                "storage_initialization": {
+                    "method": "fixed",
+                    "temperature_unit": "degC",
+                    "values": {
+                        "buffer_upper": 60,
+                        "buffer_mid": 50,
+                        "buffer_lower": 45,
+                        "vsi_upper": 65,
+                        "vsi_mid": 55,
+                        "vsi_lower": 53.5,
+                    },
+                },
             },
             "agent": {
                 "device": "cuda",
@@ -49,6 +55,7 @@ def main() -> None:
     sweeper = WandbSweep(
         root_path=HNHT_ROOT,
         ctrl_config_name="config",
+        evaluation_runner=HNHTEvaluationRunner(),
         ctrl_config_overwrite_learn=config_learn,
         ctrl_config_overwrite_play=config_evaluate,
         sweep_config=sweep_yaml,

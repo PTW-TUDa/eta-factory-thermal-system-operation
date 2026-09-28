@@ -10,18 +10,16 @@ from typing import TYPE_CHECKING
 import numpy as np
 from eta_ctrl.agents.rule_based import RuleBased
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import ConsumerAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.converter import ConverterAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.heat_exchanger import (
-    HeatExchangerAgent,
-)
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.heat_pump import HeatPumpAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.market import MarketAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.storage import StorageAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.system_operator import (
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.consumer import ConsumerAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.converter import ConverterAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.heat_exchanger import HeatExchangerAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.heat_pump import HeatPumpAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.market import MarketAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.storage import StorageAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.system_operator import (
     SystemOperatorAgent,
 )
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.trader import TraderAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.trader import TraderAgent
 
 if TYPE_CHECKING:
     from typing import Any

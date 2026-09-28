@@ -10,16 +10,13 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-from eta_ctrl.config import ConfigRun
+from eta_ctrl.config import RunInfo
 from eta_ctrl.envs import LiveEnv, StateConfig
 from eta_ctrl.util.type_annotations import TimeStep
 
 if TYPE_CHECKING:
     from eta_ctrl.util.type_annotations import StepResult
 
-from eta_factory_thermal_system_operation.common import metrics
-from eta_factory_thermal_system_operation.common.data_processing import apply_threshold_to_column, replace_nan
-from eta_factory_thermal_system_operation.common.live_safety import verify_live_system_confirmation
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.plot_bidding_log import (
     maybe_render_mbc_bidding_plots_after_episode,
 )
@@ -33,6 +30,9 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.evaluation import EpisodeEvaluator
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.render import MetricRender, Plotter
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.reward_calculation import RewardCalculator
+from eta_factory_thermal_system_operation.utils.data_utils.data_processing import apply_threshold_to_column, replace_nan
+from eta_factory_thermal_system_operation.utils.evaluation_utils import metrics
+from eta_factory_thermal_system_operation.utils.live_utils.live_safety import verify_live_system_confirmation
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
@@ -54,7 +54,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
     def __init__(  # noqa: PLR0913
         self,
         env_id: int,
-        config_run: ConfigRun,
+        run_info: RunInfo,
         seed: int | None = None,
         verbose: int = 2,
         callback: Callable | None = None,
@@ -74,7 +74,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         self._config_name = config_name  # live config name
         super().__init__(
             env_id=env_id,
-            config_run=config_run,
+            run_info=run_info,
             sampling_time=sampling_time,
             episode_duration=episode_duration,
             state_config=state_config,
@@ -91,7 +91,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         self.reward_settings = reward_settings
         self.consider_algorithm_permission = consider_algorithm_permission
 
-        self.config_path = Path(self.series_results_path) / f"{self.config_run.name}_info.json"
+        self.config_path = Path(self.series_results_path) / f"{self.run_info.name}_info.json"
 
         self.state_config = state_config
 
@@ -316,7 +316,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         self.episode_df = self.episode_df.bfill().infer_objects(copy=False)
         self.episode_df["time"] = self.episode_df["time"].dt.strftime("%Y-%m-%d %H:%M:%S")  # render expects strings
 
-        file_name_prefix = f"{self.config_run.name}_{self.n_episodes:03d}-{self.env_id:02d}"
+        file_name_prefix = f"{self.run_info.name}_{self.n_episodes:03d}-{self.env_id:02d}"
 
         # define file names
         self.file_name_episode_df = Path(f"{file_name_prefix}_episode.csv")
@@ -346,7 +346,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
         plotter.render_hnht_only_live_episode(save_name=self.plot_file_name)
         maybe_render_mbc_bidding_plots_after_episode(
             series_results_path=self.series_results_path,
-            config_run=self.config_run,
+            run_info=self.run_info,
             file_name_prefix=file_name_prefix,
         )
 

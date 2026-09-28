@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting import (
+from eta_factory_thermal_system_operation.utils.mbc_utils.forecasting import (
     HistoricalObservationRequest,
     KnownFutureExogenousRequest,
     OracleTargetRequest,

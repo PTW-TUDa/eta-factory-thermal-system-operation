@@ -1,14 +1,14 @@
 import pandas as pd
 import pytest
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.components.consumer import ConsumerAgent
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.forecasting import (
+from eta_factory_thermal_system_operation.tests.helpers import make_observation
+from eta_factory_thermal_system_operation.utils.mbc_utils.components.consumer import ConsumerAgent
+from eta_factory_thermal_system_operation.utils.mbc_utils.forecasting import (
     data_sources as data_sources_module,
 )
-from eta_factory_thermal_system_operation.tests.helpers import make_observation
 
 
-def _make_consumer(
+def _make_consumer(  # noqa: PLR0913
     experiment_config: dict,
     *,
     demand: str | None = None,
@@ -20,6 +20,8 @@ def _make_consumer(
     short_product_forecast_margin: float | None = None,
     short_product_forecast_std_factor: float | None = None,
     short_product_volatility_threshold: float | None = None,
+    heat_energy_key: str = "fHeatEnergy_StaticHeating",
+    heat_energy_aliases: list[str] | None = None,
 ) -> ConsumerAgent:
     model_parameters: dict[str, object] = {
         "min_acceptance_ratio": 0,
@@ -53,7 +55,7 @@ def _make_consumer(
         "base_config": {
             "connections_markets": ["HNHT"],
             "connections_traders": [],
-            "env_inputs": {"fHeatEnergy": "fHeatEnergy_StaticHeating"},
+            "env_inputs": {"fHeatEnergy": heat_energy_key},
             "env_outputs": {},
         },
         "model_config": {
@@ -62,6 +64,8 @@ def _make_consumer(
             "model_parameters": model_parameters,
         },
     }
+    if heat_energy_aliases is not None:
+        cfg["base_config"]["observation_aliases"] = {"fHeatEnergy": heat_energy_aliases}
     agent = ConsumerAgent("StaticHeatingSystem", "consumer", cfg, experiment_config)
     agent.setup_agent()
     return agent
