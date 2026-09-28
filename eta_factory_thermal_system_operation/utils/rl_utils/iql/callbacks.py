@@ -112,14 +112,15 @@ class IQLTrainingCallback:
 
         del checkpoint_path, history_path
 
-    def on_evaluation_end(self, metrics: Mapping[str, float]) -> None:
+    def on_evaluation_end(self, metrics: Mapping[str, float], *, step: int | None = None) -> None:
         """Receive aggregated simulation-validation or benchmark metrics.
 
         Args:
             metrics: Numeric KPI mapping, normally using ``eval/`` prefixes.
+            step: Training update count for a periodic evaluation.
         """
 
-        del metrics
+        del metrics, step
 
     def finish(self, error: BaseException | None = None) -> None:
         """Release callback resources after recording success or failure.
@@ -232,6 +233,13 @@ class IQLWandbCallback(IQLTrainingCallback):
 
         external_config = dict(self._run.config)
         resolved_config = {name: external_config.get(name, value) for name, value in algorithm_config.items()}
+        if "hidden_layer_count" in external_config:
+            layer_count = int(external_config["hidden_layer_count"])
+            if layer_count not in (1, 2, 3, 4):
+                raise ValueError("hidden_layer_count must be between 1 and 4.")
+            resolved_config["hidden_dims"] = [int(external_config["hidden_dim"])] * layer_count
+            resolved_config["hidden_activations"] = [external_config["hidden_activation"]] * layer_count
+            resolved_config["hidden_layer_norms"] = [external_config["hidden_layer_norm"]] * layer_count
         self._resolved_config = resolved_config
         self._started = True
         self._run.config.update(
@@ -240,6 +248,7 @@ class IQLWandbCallback(IQLTrainingCallback):
         )
         self._run.define_metric("trainer/step")
         self._run.define_metric("train/*", step_metric="trainer/step")
+        self._run.define_metric("eval/*", step_metric="trainer/step")
         return dict(resolved_config)
 
     def on_train_metrics(self, step: int, metrics: Mapping[str, float]) -> None:
@@ -288,7 +297,7 @@ class IQLWandbCallback(IQLTrainingCallback):
         artifact.add_file(str(history_path))
         self._run.log_artifact(artifact)
 
-    def on_evaluation_end(self, metrics: Mapping[str, float]) -> None:
+    def on_evaluation_end(self, metrics: Mapping[str, float], *, step: int | None = None) -> None:
         """Log evaluation KPIs and copy them into the persistent run summary.
 
         Copying to the summary makes final KPIs directly available to W&B sweep
@@ -298,6 +307,8 @@ class IQLWandbCallback(IQLTrainingCallback):
         if self._run is None:
             return
         numeric_metrics = {name: float(value) for name, value in metrics.items()}
+        if step is not None:
+            numeric_metrics["trainer/step"] = step
         self._run.log(numeric_metrics)
         self._run.summary.update(numeric_metrics)
 

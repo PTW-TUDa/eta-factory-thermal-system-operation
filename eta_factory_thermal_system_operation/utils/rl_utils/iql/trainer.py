@@ -10,7 +10,6 @@ from typing import Any
 import numpy as np
 import torch
 from tensordict import TensorDict
-from torch.nn.utils import clip_grad_norm_
 from torch.optim import Adam
 from torchrl.objectives import DiscreteIQLLoss, SoftUpdate
 
@@ -48,6 +47,8 @@ class IQLConfig:
     observation_dim: int
     action_count: int = 81
     hidden_dims: tuple[int, ...] = (256, 256)
+    hidden_activations: tuple[str, ...] = ()
+    hidden_layer_norms: tuple[bool, ...] = ()
     actor_learning_rate: float = 3e-4
     critic_learning_rate: float = 3e-4
     value_learning_rate: float = 3e-4
@@ -56,7 +57,6 @@ class IQLConfig:
     target_update_rate: float = 0.005
     expectile: float = 0.7
     temperature: float = 3.0
-    max_grad_norm: float = 10.0
     seed: int = 123
     device: str = "auto"
 
@@ -67,6 +67,18 @@ class IQLConfig:
             raise ValueError("Observation and action dimensions must be positive.")
         if not self.hidden_dims or any(width <= 0 for width in self.hidden_dims):
             raise ValueError("hidden_dims must contain positive layer widths.")
+        if not self.hidden_activations:
+            object.__setattr__(self, "hidden_activations", ("relu",) * len(self.hidden_dims))
+        if not self.hidden_layer_norms:
+            object.__setattr__(self, "hidden_layer_norms", (False,) * len(self.hidden_dims))
+        if len(self.hidden_activations) != len(self.hidden_dims) or len(self.hidden_layer_norms) != len(
+            self.hidden_dims
+        ):
+            raise ValueError("Each hidden layer needs one activation and layer-norm setting.")
+        if any(activation not in {"relu", "silu", "tanh"} for activation in self.hidden_activations):
+            raise ValueError("Hidden activations must be relu, silu, or tanh.")
+        if any(not isinstance(enabled, bool) for enabled in self.hidden_layer_norms):
+            raise ValueError("hidden_layer_norms must contain booleans.")
         if self.batch_size <= 0:
             raise ValueError("batch_size must be positive.")
         if not 0 <= self.gamma <= 1:
@@ -75,8 +87,8 @@ class IQLConfig:
             raise ValueError("target_update_rate must be in (0, 1].")
         if not 0 < self.expectile < 1:
             raise ValueError("expectile must be in (0, 1).")
-        if self.temperature <= 0 or self.max_grad_norm <= 0:
-            raise ValueError("temperature and max_grad_norm must be positive.")
+        if self.temperature <= 0:
+            raise ValueError("temperature must be positive.")
 
     @classmethod
     def from_mapping(cls, values: Mapping[str, Any], *, observation_dim: int) -> IQLConfig:
@@ -96,6 +108,9 @@ class IQLConfig:
         config_values["observation_dim"] = observation_dim
         if "hidden_dims" in config_values:
             config_values["hidden_dims"] = tuple(int(width) for width in config_values["hidden_dims"])
+        for name in ("hidden_activations", "hidden_layer_norms"):
+            if name in config_values:
+                config_values[name] = tuple(config_values[name])
         return cls(**config_values)
 
 
@@ -136,9 +151,10 @@ class IQLTrainer:
         self.device = _resolve_device(config.device)
         _seed_everything(config.seed)
 
-        actor = make_actor(config.observation_dim, config.action_count, config.hidden_dims)
-        q_network = make_q_network(config.observation_dim, config.action_count, config.hidden_dims)
-        value_network = make_value_network(config.observation_dim, config.hidden_dims)
+        architecture = (config.hidden_dims, config.hidden_activations, config.hidden_layer_norms)
+        actor = make_actor(config.observation_dim, config.action_count, *architecture)
+        q_network = make_q_network(config.observation_dim, config.action_count, *architecture)
+        value_network = make_value_network(config.observation_dim, *architecture)
         self.loss_module = DiscreteIQLLoss(
             actor,
             q_network,
@@ -207,6 +223,8 @@ class IQLTrainer:
         n_steps: int,
         callback: MetricCallback | None = None,
         log_interval: int = 100,
+        evaluation_interval: int | None = None,
+        on_evaluation: Callable[[IQLTrainer, int], None] | None = None,
     ) -> list[dict[str, float]]:
         """Run a fixed number of uniformly sampled offline gradient updates.
 
@@ -221,6 +239,9 @@ class IQLTrainer:
             callback: Optional function receiving the global trainer step and
                 interval-averaged metric mapping.
             log_interval: Number of updates accumulated into each history row.
+            evaluation_interval: Number of updates between evaluation hooks.
+            on_evaluation: Optional hook called after the optimizer step at each
+                evaluation interval and once at the final step.
 
         Returns:
             Metric history with one dictionary per completed log interval.
@@ -229,6 +250,10 @@ class IQLTrainer:
 
         if n_steps <= 0 or log_interval <= 0:
             raise ValueError("n_steps and log_interval must be positive.")
+        if (evaluation_interval is None) != (on_evaluation is None):
+            raise ValueError("evaluation_interval and on_evaluation must be supplied together.")
+        if evaluation_interval is not None and evaluation_interval <= 0:
+            raise ValueError("evaluation_interval must be positive.")
         torch_dataset = TorchTransitionDataset(dataset, self.normalization)
         if len(torch_dataset) < self.config.batch_size:
             raise ValueError(
@@ -259,6 +284,8 @@ class IQLTrainer:
                     averaged["loss_value"],
                 )
                 accumulator.clear()
+            if on_evaluation is not None and (self.step % evaluation_interval == 0 or local_step == n_steps):
+                on_evaluation(self, self.step)
         return history
 
     def update(self, batch: TensorDict) -> dict[str, float]:
@@ -274,8 +301,7 @@ class IQLTrainer:
                 nested next observation, reward, done, and terminated keys.
 
         Returns:
-            Scalar actor, Q, and value losses; policy entropy; and pre-clipping
-            gradient norms for each parameter group.
+            Scalar actor, Q, and value losses and policy entropy.
         """
 
         self.actor_optimizer.zero_grad(set_to_none=True)
@@ -289,18 +315,6 @@ class IQLTrainer:
             raise FloatingPointError(f"Non-finite IQL loss at step {self.step}: {losses}")
         total_loss.backward()
 
-        actor_grad = clip_grad_norm_(
-            tuple(self.loss_module.actor_network_params.parameters()),
-            self.config.max_grad_norm,
-        )
-        q_grad = clip_grad_norm_(
-            tuple(self.loss_module.qvalue_network_params.parameters()),
-            self.config.max_grad_norm,
-        )
-        value_grad = clip_grad_norm_(
-            tuple(self.loss_module.value_network_params.parameters()),
-            self.config.max_grad_norm,
-        )
         self.actor_optimizer.step()
         self.q_optimizer.step()
         self.value_optimizer.step()
@@ -312,9 +326,6 @@ class IQLTrainer:
             "loss_qvalue": float(losses["loss_qvalue"].detach().cpu()),
             "loss_value": float(losses["loss_value"].detach().cpu()),
             "policy_entropy": float(losses["entropy"].detach().cpu()),
-            "grad_norm_actor": float(torch.as_tensor(actor_grad).detach().cpu()),
-            "grad_norm_q": float(torch.as_tensor(q_grad).detach().cpu()),
-            "grad_norm_value": float(torch.as_tensor(value_grad).detach().cpu()),
             **q_diagnostics,
         }
 
@@ -438,6 +449,8 @@ class IQLTrainer:
         if device is not None:
             config_values["device"] = device
         config_values["hidden_dims"] = tuple(config_values["hidden_dims"])
+        config_values["hidden_activations"] = tuple(config_values["hidden_activations"])
+        config_values["hidden_layer_norms"] = tuple(config_values["hidden_layer_norms"])
         trainer = cls(
             IQLConfig(**config_values),
             normalization=NormalizationStats.from_dict(payload["normalization"]),

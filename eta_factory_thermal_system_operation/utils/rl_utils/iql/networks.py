@@ -10,9 +10,17 @@ from torch import nn
 from torchrl.data import Categorical
 from torchrl.modules import ProbabilisticActor
 
+ACTIVATIONS = {"relu": nn.ReLU, "silu": nn.SiLU, "tanh": nn.Tanh}
 
-def make_mlp(input_dim: int, hidden_dims: Sequence[int], output_dim: int) -> nn.Sequential:
-    """Build a ReLU multilayer perceptron with an unrestricted linear output.
+
+def make_mlp(
+    input_dim: int,
+    hidden_dims: Sequence[int],
+    output_dim: int,
+    hidden_activations: Sequence[str] | None = None,
+    hidden_layer_norms: Sequence[bool] | None = None,
+) -> nn.Sequential:
+    """Build a multilayer perceptron with an unrestricted linear output.
 
     Actor outputs are interpreted as categorical logits, Q outputs as one value
     per discrete action, and the value-network output as a scalar. None of these
@@ -30,16 +38,31 @@ def make_mlp(input_dim: int, hidden_dims: Sequence[int], output_dim: int) -> nn.
 
     if input_dim <= 0 or output_dim <= 0 or any(width <= 0 for width in hidden_dims):
         raise ValueError("Network dimensions must be positive.")
+    activations = hidden_activations if hidden_activations is not None else ["relu"] * len(hidden_dims)
+    layer_norms = hidden_layer_norms if hidden_layer_norms is not None else [False] * len(hidden_dims)
+    if len(activations) != len(hidden_dims) or len(layer_norms) != len(hidden_dims):
+        raise ValueError("Each hidden layer needs one activation and layer-norm setting.")
     layers: list[nn.Module] = []
     previous = input_dim
-    for width in hidden_dims:
-        layers.extend((nn.Linear(previous, width), nn.ReLU()))
+    for width, activation, layer_norm in zip(hidden_dims, activations, layer_norms, strict=True):
+        if activation not in ACTIVATIONS:
+            raise ValueError(f"Unsupported activation: {activation}")
+        layers.append(nn.Linear(previous, width))
+        if layer_norm:
+            layers.append(nn.LayerNorm(width))
+        layers.append(ACTIVATIONS[activation]())
         previous = width
     layers.append(nn.Linear(previous, output_dim))
     return nn.Sequential(*layers)
 
 
-def make_actor(observation_dim: int, action_count: int, hidden_dims: Sequence[int]) -> ProbabilisticActor:
+def make_actor(
+    observation_dim: int,
+    action_count: int,
+    hidden_dims: Sequence[int],
+    hidden_activations: Sequence[str] | None = None,
+    hidden_layer_norms: Sequence[bool] | None = None,
+) -> ProbabilisticActor:
     """Create the categorical actor used for advantage-weighted cloning.
 
     The returned TorchRL actor maps the normalized ``observation`` tensor to
@@ -57,7 +80,7 @@ def make_actor(observation_dim: int, action_count: int, hidden_dims: Sequence[in
     """
 
     logits_module = TensorDictModule(
-        make_mlp(observation_dim, hidden_dims, action_count),
+        make_mlp(observation_dim, hidden_dims, action_count, hidden_activations, hidden_layer_norms),
         in_keys=["observation"],
         out_keys=["logits"],
     )
@@ -71,7 +94,13 @@ def make_actor(observation_dim: int, action_count: int, hidden_dims: Sequence[in
     )
 
 
-def make_q_network(observation_dim: int, action_count: int, hidden_dims: Sequence[int]) -> TensorDictModule:
+def make_q_network(
+    observation_dim: int,
+    action_count: int,
+    hidden_dims: Sequence[int],
+    hidden_activations: Sequence[str] | None = None,
+    hidden_layer_norms: Sequence[bool] | None = None,
+) -> TensorDictModule:
     """Create one discrete Q-network producing values for every action ID.
 
     TorchRL clones this template to obtain the configured twin critics. During
@@ -84,13 +113,18 @@ def make_q_network(observation_dim: int, action_count: int, hidden_dims: Sequenc
     """
 
     return TensorDictModule(
-        make_mlp(observation_dim, hidden_dims, action_count),
+        make_mlp(observation_dim, hidden_dims, action_count, hidden_activations, hidden_layer_norms),
         in_keys=["observation"],
         out_keys=["state_action_value"],
     )
 
 
-def make_value_network(observation_dim: int, hidden_dims: Sequence[int]) -> TensorDictModule:
+def make_value_network(
+    observation_dim: int,
+    hidden_dims: Sequence[int],
+    hidden_activations: Sequence[str] | None = None,
+    hidden_layer_norms: Sequence[bool] | None = None,
+) -> TensorDictModule:
     """Create the scalar state-value network optimized by expectile regression.
 
     Returns:
@@ -98,7 +132,7 @@ def make_value_network(observation_dim: int, hidden_dims: Sequence[int]) -> Tens
     """
 
     return TensorDictModule(
-        make_mlp(observation_dim, hidden_dims, 1),
+        make_mlp(observation_dim, hidden_dims, 1, hidden_activations, hidden_layer_norms),
         in_keys=["observation"],
         out_keys=["state_value"],
     )

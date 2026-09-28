@@ -114,17 +114,49 @@ def test_wandb_callback_owns_run_lifecycle(monkeypatch, tmp_path: Path) -> None:
     checkpoint.write_bytes(b"checkpoint")
     history.write_text("[]", encoding="utf-8")
     callback.on_checkpoint_saved(checkpoint, history)
-    callback.on_evaluation_end({"eval/reward_total": 42.0})
+    callback.on_evaluation_end({"eval/reward_total": 42.0}, step=50_000)
+    callback.on_evaluation_end({"eval/reward_total": 40.0}, step=100_000)
     callback.finish()
 
     run = fake_wandb.run
     assert run is not None
     assert run.logged[0] == {"trainer/step": 10, "train/loss_actor": 1.5}
-    assert run.summary["eval/reward_total"] == 42.0
+    assert run.logged[-2:] == [
+        {"eval/reward_total": 42.0, "trainer/step": 50_000},
+        {"eval/reward_total": 40.0, "trainer/step": 100_000},
+    ]
+    assert run.summary["eval/reward_total"] == 40.0
     assert run.summary["run/status"] == "completed"
     assert run.exit_code == 0
     assert len(run.artifacts) == 1
     assert set(run.artifacts[0].files) == {str(checkpoint), str(history)}
+
+
+def test_wandb_callback_resolves_sampled_architecture(monkeypatch, tmp_path: Path) -> None:
+    class _ArchitectureWandb(_FakeWandb):
+        def init(self, **kwargs) -> _FakeRun:
+            run = super().init(**kwargs)
+            run.config.update(
+                {
+                    "hidden_layer_count": 2,
+                    "hidden_dim": 50,
+                    "hidden_activation": "silu",
+                    "hidden_layer_norm": True,
+                }
+            )
+            return run
+
+    fake_wandb = _ArchitectureWandb()
+    monkeypatch.setattr(callbacks.importlib, "import_module", lambda name: fake_wandb)
+    callback = IQLWandbCallback(project="test-project", directory=tmp_path)
+    resolved = callback.start({"hidden_dims": [256, 256]}, _metadata(tmp_path))
+
+    assert resolved == {
+        "hidden_dims": [50, 50],
+        "hidden_activations": ["silu", "silu"],
+        "hidden_layer_norms": [True, True],
+    }
+    assert fake_wandb.run.config["resolved_iql_config"] == resolved
 
 
 def test_wandb_sweep_coordinator_owns_sweep_api(monkeypatch, tmp_path: Path) -> None:

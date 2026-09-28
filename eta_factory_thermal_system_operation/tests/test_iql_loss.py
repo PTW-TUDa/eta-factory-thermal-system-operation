@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from torch import nn
 
 from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import (
     DATASET_SCHEMA_VERSION,
@@ -12,6 +13,7 @@ from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import (
     TorchTransitionDataset,
     fit_normalization,
 )
+from eta_factory_thermal_system_operation.utils.rl_utils.iql.networks import make_mlp
 from eta_factory_thermal_system_operation.utils.rl_utils.iql.trainer import (
     IQLConfig,
     IQLTrainer,
@@ -66,6 +68,55 @@ def test_expectile_loss_matches_small_example() -> None:
     difference = torch.tensor([-2.0, 1.0])
     loss = trainer.loss_module.loss_value_diff(difference, expectile=0.7)
     np.testing.assert_allclose(loss.detach().numpy(), np.array([1.2, 0.7]), atol=1e-6)
+
+
+def test_sampled_hidden_layers_build_expected_modules() -> None:
+    config = IQLConfig.from_mapping(
+        {
+            "hidden_dims": [50, 200],
+            "hidden_activations": ["silu", "tanh"],
+            "hidden_layer_norms": [True, False],
+        },
+        observation_dim=2,
+    )
+    network = make_mlp(2, config.hidden_dims, 3, config.hidden_activations, config.hidden_layer_norms)
+
+    assert [type(module) for module in network] == [
+        nn.Linear,
+        nn.LayerNorm,
+        nn.SiLU,
+        nn.Linear,
+        nn.Tanh,
+        nn.Linear,
+    ]
+    assert network(torch.zeros(4, 2)).shape == (4, 3)
+
+
+def test_sampled_architecture_trains_and_reloads(tmp_path: Path) -> None:
+    dataset = _synthetic_dataset()
+    config = IQLConfig.from_mapping(
+        {
+            "action_count": 2,
+            "hidden_dims": [50, 100],
+            "hidden_activations": ["silu", "tanh"],
+            "hidden_layer_norms": [True, False],
+            "batch_size": 16,
+            "device": "cpu",
+        },
+        observation_dim=2,
+    )
+    trainer = IQLTrainer(
+        config,
+        normalization=fit_normalization(dataset.observations),
+        observation_names=dataset.observation_names,
+    )
+    trainer.train(dataset, n_steps=1, log_interval=1)
+    checkpoint = trainer.save(tmp_path / "sampled_model.pt")
+
+    loaded = IQLTrainer.load(checkpoint, device="cpu")
+    assert loaded.config.hidden_activations == ("silu", "tanh")
+    assert loaded.config.hidden_layer_norms == (True, False)
+    np.testing.assert_array_equal(loaded.predict(dataset.observations[:4]), trainer.predict(dataset.observations[:4]))
 
 
 def test_discrete_iql_configuration_and_parameter_groups() -> None:
@@ -177,8 +228,16 @@ def test_q_diagnostics_match_recorded_action_predictions_and_targets() -> None:
 def test_update_is_finite_and_checkpoint_reloads_predictions(tmp_path: Path) -> None:
     dataset = _synthetic_dataset()
     trainer = _trainer(dataset)
-    history = trainer.train(dataset, n_steps=3, log_interval=1)
+    evaluated_steps: list[int] = []
+    history = trainer.train(
+        dataset,
+        n_steps=3,
+        log_interval=1,
+        evaluation_interval=2,
+        on_evaluation=lambda trainer, step: evaluated_steps.append(step),
+    )
     assert trainer.step == 3
+    assert evaluated_steps == [2, 3]
     assert all(np.isfinite(value) for row in history for value in row.values())
 
     observations = {

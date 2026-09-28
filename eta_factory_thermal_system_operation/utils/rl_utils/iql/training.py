@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import platform
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -39,8 +39,12 @@ def train_iql(
     n_steps: int,
     log_interval: int,
     callback: IQLTrainingCallback | None = None,
+    evaluation_interval: int | None = None,
+    on_evaluation: Callable[[IQLTrainer, int], None] | None = None,
 ) -> tuple[IQLTrainer, list[dict[str, float]]]:
     """Train one IQL checkpoint from a canonical offline dataset."""
+    if n_steps <= 0:
+        raise ValueError("n_steps must be positive.")
     dataset = OfflineDataset.load(dataset_path)
     callback = callback or IQLTrainingCallback()
     metadata = IQLRunMetadata(
@@ -58,9 +62,7 @@ def train_iql(
         torchrl_version=version("torchrl"),
         tensordict_version=version("tensordict"),
     )
-    training_config = {**dict(config_values), "n_steps": n_steps}
-    resolved_config = callback.start(training_config, metadata)
-    resolved_n_steps = int(resolved_config.pop("n_steps"))
+    resolved_config = callback.start(config_values, metadata)
     normalization = fit_normalization(dataset.observations)
     trainer = IQLTrainer.for_dataset(
         dataset,
@@ -72,11 +74,17 @@ def train_iql(
     def log_metrics(step: int, metrics: dict[str, float]) -> None:
         callback.on_train_metrics(step, metrics)
 
+    if (evaluation_interval is None) != (on_evaluation is None):
+        raise ValueError("evaluation_interval and on_evaluation must be supplied together.")
+    if evaluation_interval is not None and evaluation_interval <= 0:
+        raise ValueError("evaluation_interval must be positive.")
     history = trainer.train(
         dataset,
-        n_steps=resolved_n_steps,
+        n_steps=n_steps,
         callback=log_metrics,
         log_interval=log_interval,
+        evaluation_interval=evaluation_interval,
+        on_evaluation=on_evaluation,
     )
     trainer.save(checkpoint_path)
     history_path = checkpoint_path.with_suffix(".history.json")
@@ -98,11 +106,12 @@ def run_training(
     n_steps: int,
     log_interval: int,
     callback: IQLTrainingCallback,
+    on_training_end: Callable[[IQLTrainer], None] | None = None,
 ) -> tuple[IQLTrainer, list[dict[str, float]]]:
-    """Run standalone training and guarantee callback finalization."""
+    """Run standalone training, optional evaluation, and callback finalization."""
     error: BaseException | None = None
     try:
-        return train_iql(
+        trainer, history = train_iql(
             dataset_path=dataset_path,
             checkpoint_path=checkpoint_path,
             config_values=dict(config_values),
@@ -110,6 +119,9 @@ def run_training(
             log_interval=log_interval,
             callback=callback,
         )
+        if on_training_end is not None:
+            on_training_end(trainer)
+        return trainer, history
     except BaseException as caught_error:
         error = caught_error
         raise
