@@ -11,6 +11,15 @@
     "n_environments": 1,
     "plot_interval": 1,
     "seed": 123,
+    "scenario_files": [
+      {
+        "path": "ETAFactory_HNHT_ScenarioData.csv",
+        "interpolation_method": "ffill",
+        "infer_datetime_cols": "string",
+        "time_conversion_str": "%d.%m.%Y %H:%M",
+        "scale_factors": {}
+      }
+    ],
     "environment": {
       "consider_algorithm_permission": false,
       "storage_initialization": {

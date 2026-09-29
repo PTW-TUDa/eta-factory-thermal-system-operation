@@ -180,7 +180,11 @@ Scenario files remain under `eta_hnht_only/evaluation/scenarios/`. Their
 `scenario_time_end`, `episode_duration`, `sampling_time`, `n_episodes_play`,
 `n_environments`, `seed`, and `use_random_time_slice`. Durations are in seconds.
 `use_random_time_slice: false` starts at the beginning; `true` selects random
-windows. Main-menu selection and real-world evaluation are not implemented.
+windows. Each scenario also declares `settings.scenario_files`, so selecting it
+from the desktop launcher fixes the time-series data as well as the evaluation
+and initialization settings. The launcher offers this override only for HNHT
+simulation evaluations; "Experiment defaults" retains the entry point's existing
+configuration. Real-world evaluation is not implemented.
 
 Initialization uses the same two blocks in scenarios and experiment configs:
 `settings.environment.storage_initialization` and

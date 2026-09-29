@@ -12,8 +12,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
+from eta_ctrl.core import EtaCtrl
 
+import main as launcher
 from eta_factory_thermal_system_operation.eta_hnht_only.environment import eta_hnht_only_sim
+from eta_factory_thermal_system_operation.eta_hnht_only.evaluation import scenario_evaluation
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import (
     load_evaluation_scenario,
 )
@@ -52,6 +55,7 @@ def test_classic_scenario_preserves_fixed_fourteen_day_evaluation() -> None:
     assert settings["use_random_time_slice"] is False
     assert settings["episode_duration"] == 14 * 24 * 3600
     assert settings["sampling_time"] == 180
+    assert settings["scenario_files"][0]["path"] == "ETAFactory_HNHT_ScenarioData.csv"
     assert settings["environment"]["storage_initialization"]["values"]["buffer_upper"] == 60
     assert "render_plots" not in settings["environment"]
 
@@ -62,9 +66,37 @@ def test_randomized_scenario_disables_plots_without_disabling_summaries() -> Non
     assert settings["episode_duration"] == 7 * 24 * 3600
     assert settings["n_episodes_play"] == 32
     assert settings["n_environments"] == 16
+    assert settings["scenario_files"][0]["path"] == "ETAFactory_HNHT_ScenarioData.csv"
     environment = settings["environment"]
     assert environment["render_plots"] is False
     assert environment["save_evaluation_summary"] is True
+
+
+def test_launcher_applies_selected_scenario_after_script_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, Any] = {}
+
+    def fake_init(
+        _instance: Any,
+        config_name: str,
+        root_path: Path | None = None,
+        config_overwrite: dict[str, Any] | None = None,
+        config_relpath: Path | None = None,
+    ) -> None:
+        captured.update(config_name=config_name, overwrite=config_overwrite)
+
+    monkeypatch.setattr(EtaCtrl, "__init__", fake_init)
+    monkeypatch.setattr(scenario_evaluation, "load_evaluation_scenario", scenario_evaluation.load_evaluation_scenario)
+    launcher.install_scenario_override("randomized_7_day")
+    EtaCtrl("config", config_overwrite={"settings": {"n_environments": 1, "agent": {"keep": True}}})
+
+    settings = captured["overwrite"]["settings"]
+    assert settings["n_environments"] == 16
+    assert settings["agent"]["keep"] is True
+    assert settings["scenario_files"][0]["path"] == "ETAFactory_HNHT_ScenarioData.csv"
+    assert scenario_evaluation.HNHTEvaluationRunner("single_14_day").scenario.name == "randomized_7_day"
+
+    EtaCtrl("config")
+    assert captured["overwrite"]["settings"]["n_environments"] == 16
 
 
 def test_csv_sampler_keeps_six_temperatures_from_one_row(tmp_path: Path) -> None:
