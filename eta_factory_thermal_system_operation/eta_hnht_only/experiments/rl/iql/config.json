@@ -61,7 +61,7 @@
             }
         },
         "agent": {
-            "n_steps": 200000,
+            "n_steps": 400000,
             "log_interval": 100,
             "hidden_dims": [
                 256,

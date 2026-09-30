@@ -41,7 +41,7 @@ def main() -> None:
         evaluate_checkpoint=evaluate_sweep_checkpoint,
         evaluation_interval=50_000,
     )
-    sweep.create_and_run_sweep(count=80)
+    sweep.create_and_run_sweep(count=20)
     # sweep.run_sweep(sweep_id="existing-sweep-id", count=80)  # noqa: ERA001
 
 
