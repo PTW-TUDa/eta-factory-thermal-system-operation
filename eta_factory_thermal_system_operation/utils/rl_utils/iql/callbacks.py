@@ -250,7 +250,8 @@ class IQLWandbCallback(IQLTrainingCallback):
         )
         self._run.define_metric("trainer/step")
         self._run.define_metric("train/*", step_metric="trainer/step")
-        self._run.define_metric("eval/*", step_metric="trainer/step")
+        for prefix in ("eval_primary", "eval_reward", "eval_secondary"):
+            self._run.define_metric(f"{prefix}/*", step_metric="trainer/step")
         return dict(resolved_config)
 
     def on_train_metrics(self, step: int, metrics: Mapping[str, float]) -> None:
@@ -313,16 +314,16 @@ class IQLWandbCallback(IQLTrainingCallback):
             numeric_metrics["trainer/step"] = step
         self._run.log(numeric_metrics)
         self._run.summary.update(numeric_metrics)
-        reward_total = numeric_metrics.get("eval/reward_total")
+        reward_total = numeric_metrics.get("eval_primary/reward_total")
         if (
             reward_total is not None
             and math.isfinite(reward_total)
             and (self._best_reward_total is None or reward_total < self._best_reward_total)
         ):
             self._best_reward_total = reward_total
-            best_summary = {"eval/best_reward_total": reward_total}
+            best_summary = {"eval_primary/best_reward_total": reward_total}
             if step is not None:
-                best_summary["eval/best_step"] = step
+                best_summary["eval_primary/best_step"] = step
             self._run.summary.update(best_summary)
 
     def finish(self, error: BaseException | None = None) -> None:

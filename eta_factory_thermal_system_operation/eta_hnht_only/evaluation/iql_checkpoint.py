@@ -2,12 +2,40 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationOutput
 from eta_factory_thermal_system_operation.utils.rl_utils.iql.eta_ctrl_adapter import IQLEtaCtrl
+
+PRIMARY_METRICS = {
+    "wear_and_tear/chp_mean_runtime": "chp_mean_runtime",
+    "security_of_supply/rmse": "rmse",
+    "security_of_supply/exceeded_temperature_limits_abs": "exceeded_temperature_limits_abs",
+    "energy_efficiency/overall_energy_efficiency": "overall_energy_efficiency",
+    "costs/costs_of_thermal_energy": "costs_of_thermal_energy",
+    "CO2_emissions/CO2_of_thermal_energy": "CO2_of_thermal_energy",
+}
+
+
+def categorize_iql_metrics(means: Mapping[str, float | None]) -> dict[str, float]:
+    """Group checkpoint means for the IQL W&B dashboard and sweep."""
+    categorized = {}
+    for name, value in means.items():
+        if value is None:
+            continue
+        if name == "reward_total":
+            categorized["eval_primary/reward_total"] = value
+            categorized["eval_reward/reward_total"] = value
+        elif name.startswith("reward_"):
+            categorized[f"eval_reward/{name}"] = value
+        elif name in PRIMARY_METRICS:
+            categorized[f"eval_primary/{PRIMARY_METRICS[name]}"] = value
+        else:
+            categorized[f"eval_secondary/{name}"] = value
+    return categorized
 
 
 def evaluate_iql_checkpoint(
@@ -28,4 +56,4 @@ def evaluate_iql_checkpoint(
         config_overwrite=evaluation.config_overwrite({"paths": {"results_relpath": results_relpath}}),
     )
     result = evaluation.evaluate(experiment, series_name="evaluation", run_name=run_name)
-    return {f"eval/{name}": summary.mean for name, summary in result.summary.items() if summary.mean is not None}
+    return categorize_iql_metrics({name: summary.mean for name, summary in result.summary.items()})

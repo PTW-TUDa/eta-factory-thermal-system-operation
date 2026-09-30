@@ -1,7 +1,7 @@
 program: eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/iql/sweep.py
 method: random
 metric:
-  name: eval/best_reward_total
+  name: eval_primary/best_reward_total
   goal: minimize
 parameters:
   expectile:

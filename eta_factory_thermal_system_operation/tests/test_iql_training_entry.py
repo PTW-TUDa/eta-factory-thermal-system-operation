@@ -136,7 +136,7 @@ def test_train_entry_evaluates_final_checkpoint(monkeypatch, tmp_path: Path) -> 
 
     def fake_evaluate(checkpoint: Path, **kwargs) -> dict[str, float]:
         observed.update(checkpoint=checkpoint, **kwargs)
-        return {"eval/reward_total": 42.0}
+        return {"eval_primary/reward_total": 42.0}
 
     monkeypatch.setattr(train, "evaluate_iql_checkpoint", fake_evaluate)
     logged: list[tuple[dict, int]] = []
@@ -152,7 +152,7 @@ def test_train_entry_evaluates_final_checkpoint(monkeypatch, tmp_path: Path) -> 
     assert observed["scenario_name"] == "single_14_day"
     assert observed["results_relpath"] == "results/iql_training"
     assert observed["run_name"] == "model_real_world_run123"
-    assert logged == [({"eval/reward_total": 42.0}, 50_000)]
+    assert logged == [({"eval_primary/reward_total": 42.0}, 50_000)]
 
 
 def test_run_training_finishes_after_final_evaluation(monkeypatch, tmp_path: Path) -> None:

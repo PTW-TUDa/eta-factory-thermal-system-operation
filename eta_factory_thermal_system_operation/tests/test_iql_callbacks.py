@@ -114,22 +114,22 @@ def test_wandb_callback_owns_run_lifecycle(monkeypatch, tmp_path: Path) -> None:
     checkpoint.write_bytes(b"checkpoint")
     history.write_text("[]", encoding="utf-8")
     callback.on_checkpoint_saved(checkpoint, history)
-    callback.on_evaluation_end({"eval/reward_total": 42.0}, step=50_000)
-    callback.on_evaluation_end({"eval/reward_total": 40.0}, step=100_000)
-    callback.on_evaluation_end({"eval/reward_total": 45.0}, step=150_000)
+    callback.on_evaluation_end({"eval_primary/reward_total": 42.0}, step=50_000)
+    callback.on_evaluation_end({"eval_primary/reward_total": 40.0}, step=100_000)
+    callback.on_evaluation_end({"eval_primary/reward_total": 45.0}, step=150_000)
     callback.finish()
 
     run = fake_wandb.run
     assert run is not None
     assert run.logged[0] == {"trainer/step": 10, "train/loss_actor": 1.5}
     assert run.logged[-3:] == [
-        {"eval/reward_total": 42.0, "trainer/step": 50_000},
-        {"eval/reward_total": 40.0, "trainer/step": 100_000},
-        {"eval/reward_total": 45.0, "trainer/step": 150_000},
+        {"eval_primary/reward_total": 42.0, "trainer/step": 50_000},
+        {"eval_primary/reward_total": 40.0, "trainer/step": 100_000},
+        {"eval_primary/reward_total": 45.0, "trainer/step": 150_000},
     ]
-    assert run.summary["eval/reward_total"] == 45.0
-    assert run.summary["eval/best_reward_total"] == 40.0
-    assert run.summary["eval/best_step"] == 100_000
+    assert run.summary["eval_primary/reward_total"] == 45.0
+    assert run.summary["eval_primary/best_reward_total"] == 40.0
+    assert run.summary["eval_primary/best_step"] == 100_000
     assert run.summary["run/status"] == "completed"
     assert run.exit_code == 0
     assert len(run.artifacts) == 1
