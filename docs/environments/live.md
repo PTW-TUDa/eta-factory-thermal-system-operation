@@ -1,8 +1,6 @@
-# Real-World experiments
+# Real-World Experiments
 
-
-
-Real-World (Live) experiments require access to the ETA Factory building automation system. To run a live experiment in automatic mode without setting actions in the real system, use:
+Real-world experiments require access to the ETA Factory building automation system. For example, the HNHT automatic mode can be run without setting actions in the real system:
 
 ```shell
 poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.automatic.live
@@ -19,3 +17,6 @@ New live experiment entry points must use the scoped
 `utils.live_utils.live_safety.live_system_confirmation` helper around both experiment
 construction and execution. The live environment independently verifies this
 confirmation before initializing its parent environment.
+
+The optional [permission watchdog](live-monitoring.md) monitors automation permissions
+and sends an alert if they are lost during a real-world experiment.

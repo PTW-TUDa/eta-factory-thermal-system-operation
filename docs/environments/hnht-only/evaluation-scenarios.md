@@ -6,8 +6,8 @@ state interface, rewards, and solver settings.
 
 | Scenario | Conditions |
 | --- | --- |
-| `single_14_day` | One 14-day episode starting 26 September 2025; 180-second steps, fixed storage temperatures, identified FMU baseline. |
-| `randomized_7_day` | 32 episodes of 7 days, selected between 10 August 2024 and 30 May 2025; 16 environments, measured storage profiles, independent uniform FMU changes from -10% to +10%. Used by the IQL sweep. |
+| `single_14_day` | **Period:** 14 days from 26 September 2025<br>**Sampling:** 180 seconds<br>**Initialization:** fixed storage temperatures; identified FMU baseline |
+| `randomized_7_day` | **Period:** 32 seven-day episodes sampled between 10 August 2024 and 30 May 2025<br>**Execution:** 16 environments<br>**Initialization:** measured storage profiles; independent FMU parameter changes of −10% to +10%<br>Used by the IQL sweep. |
 
 The automatic controller evaluation uses `single_14_day`.
 
@@ -93,8 +93,7 @@ experiment_1_000-01_episode_evaluation.pdf
 Per-episode filenames retain EtaCtrl's worker-local episode number and worker
 ID. Each episode JSON contains KPIs (with their units), all reward terms, the
 actual start time, initial temperatures in `degC`, selected CSV row/time, and
-actual FMU parameters. Earlier episode files are never replaced. There is no
-extra file containing only the latest episode and no separate context JSON.
+actual FMU parameters. Each completed episode has its own result file.
 
 The final report contains every episode, effective settings, and a
 `MetricSummary` for each metric: `mean`, population `std`, `count`, and
@@ -242,19 +241,13 @@ configuration for comparisons. Early termination can change which workers
 complete episodes before the overall target, so saved actual episode starts
 and parameters are the record of what was evaluated.
 
-Fixed scalars do not consume the draws previously used for equal-bound ranges.
-Uniform ranges retain their existing draw order. Physical fixed values are
-unchanged, but later draws from the environment RNG can differ after migration.
-No SHA fingerprints are generated.
+Fixed scalars consume no random draws. Uniform ranges use the environment RNG
+in configuration order. Use the saved episode starts, temperatures, and FMU
+parameters to check the conditions of a completed evaluation.
 
-## Code responsibilities
+## Where evaluation behavior is defined
 
-- `scenarios.py`: named `EvaluationScenario` loading and validation.
-- `sampling.py`: storage/FMU configuration dataclasses and their samplers, both with `sample(rng)`.
-- `results.py`: episode/result dataclasses, aggregation, and JSON persistence.
-- `runner.py`: overrides, evaluation, collection, and the `EvaluationCallback` interface.
-- `wandb_reporting.py`: the optional W&B callback.
-- HNHT `scenario_evaluation.py`: the small `HNHTEvaluationRunner` specialization.
-
-The HNHT environment owns physical FMU mappings, and the existing HNHT
-`EpisodeEvaluator` owns KPI definitions. Shared utilities do not import HNHT.
+Shared evaluation utilities load scenarios, sample initial conditions, collect
+episodes, and write results. HNHT supplies the physical FMU mappings and KPI
+definitions. Controller entry points select a scenario and optional reporting
+callbacks.

@@ -1,0 +1,26 @@
+.rst-content table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.rst-content table th,
+.rst-content table td {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.rst-content table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rst-content table:has(.doi-badge) th:first-child,
+.rst-content table:has(.doi-badge) td:first-child {
+  width: 32%;
+}
+
+.doi-badge {
+  height: 28px;
+  max-width: 100%;
+}

@@ -1,41 +1,6 @@
 # HNHT only
 
-The HNHT use case develops and benchmarks operational control strategies for the High Temperature Heating Network (HNHT) of the ETA Research Factory. We provide both, simulation and real-world environment.
-
-## Experiment Layout
-
-Scenario-data tools in `data/` are named `aggregate_scenario_data.py`,
-`plot_scenario_data.py`, and `update_scenario_data.py`.
-Consumer volume-flow state names use `VolumeFlow_CentralMachineHeating`,
-`VolumeFlow_HeatExchanger1`, and `VolumeFlow_StaticHeating`. These replace the
-former `MassFlow_` names without changing units, external signal mappings, or values.
-Historical episode logs retain their old column names; rename those columns before
-using the current plotting code. Source scenario-data columns are unchanged.
-
-Executable experiment definitions are grouped by controller family. Each family owns the entry points, ETA Ctrl JSON configurations, and state-variable interfaces required to run it:
-
-```text
-eta_hnht_only/
-├── experiments/
-│   ├── automatic/
-│   │   ├── evaluate.py
-│   │   ├── live.py
-│   │   ├── real2sim.py
-│   │   ├── config.json
-│   │   ├── config_live.json
-│   │   ├── state_variables.csv
-│   │   └── state_variables_live.csv
-│   ├── ...
-│   └── fmu_parameter_identification/
-│       ├── identify.py
-│       └── state_variables.csv
-└── evaluation/
-    ├── evaluate_episode.py
-    ├── evaluate_episode_over_time.py
-    └── plot_bidding_log.py
-```
-
-Scripts named `live.py` can connect to the real ETA Factory automation system. They must only be run when real-system access and the required safety conditions are confirmed.
+The HNHT use case benchmarks control strategies for the ETA Research Factory's high-temperature heating network in simulation and real-world operation.
 
 ## System Overview
 
@@ -77,20 +42,26 @@ The real-world environment uses the same internal HNHT state representation and 
 
 State-variable configurations are stored beside their experiment entry points under `experiments/`.
 
-### Data Conventions
+## Experiment layout
+
+Controller experiments are grouped by family under `eta_hnht_only/experiments/`.
+Each family keeps its run settings and state-variable interface together, so a
+simulation or real-world experiment uses the configuration for that controller.
+
+For comparisons in simulation, select a shared
+[evaluation scenario](evaluation-scenarios.md): `single_14_day` provides one
+fixed 14-day run, while `randomized_7_day` samples 32 seven-day episodes with
+measured storage temperatures and varied FMU parameters. The
+[HNHT metrics](metrics.md) page defines the reported performance measures.
+Results are collected and plotted by the shared evaluation workflow.
+
+Real-world experiments use separate live configurations and require confirmed
+system access and safety conditions. See
+[Real-World Experiments](../live.md) before starting one.
+
+### Data conventions
 
 - Electrical and thermal powers are in kW.
 - Energies are evaluated in kWh using the experiment sampling time \(\Delta t\).
 - Electrical consumption is positive; electrical generation is negative for net power signals.
 - Costs are positive for expenses and negative for remuneration.
-
-## Code Structure
-
-- `experiments/`: controller experiments, their configs, and their state-variable interfaces.
-- `evaluation/`: shared episode evaluation and plotting tools.
-- `environment/`: simulation and live HNHT environments and FMU parameters.
-- `hnht_utils/evaluation.py`: KPI calculation for completed episodes.
-- `controller/`: rule-based, MPC, MBC, and supporting controllers.
-- `experiments/mpc/model/`: linear HNHT model used by MPC.
-- `market_based_system/`: market-based control components.
-- `data/`: system metadata and scenario data utilities.

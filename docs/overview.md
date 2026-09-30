@@ -2,7 +2,7 @@
 
 ETA Factory Thermal System Operation (EFTSO) is designed to enable the benchmarking of advanced control strategies in industrial energy systems through the comparison of control strategies under reproducible experimental conditions using standardized evaluation metrics. To achieve this, EFTSO covers the lifecycle of a control experiment, including (i) system representation and controller development, (ii) deployment and execution, and (iii) data analysis and performance evaluation.
 
-EFTSO extends and implements the abstract classes of our control framework ETA Ctrl [1](#ref-1). ETA Ctrl implements a modular agent–environment abstraction based on Gymnasium [2](#ref-2) and is compatible with the interface of Stable-Baselines3 [3](#ref-3). Within this abstraction, a control strategy is represented as an Agent that computes actions based on Environment observations.
+EFTSO extends and implements the abstract classes of our control framework ETA Ctrl <a href="#ref-1">[1]</a>. ETA Ctrl implements a modular agent–environment abstraction based on Gymnasium <a href="#ref-2">[2]</a> and is compatible with the interface of Stable-Baselines3 <a href="#ref-3">[3]</a>. Within this abstraction, a control strategy is represented as an Agent that computes actions based on Environment observations.
 
 The deployment and execution phase is orchestrated by an instance of the `EtaCtrl` class. The following figure illustrates the simplified control sequence.
 
@@ -11,22 +11,15 @@ The deployment and execution phase is orchestrated by an instance of the `EtaCtr
 
 ![Sequence diagram of agent and environment interaction](assets/eftso_sequence_diagram.svg)
 
-## Repository layout
+## Package layout
 
-The Python package is located in `eta_factory_thermal_system_operation/`. The most relevant parts are:
+The Python package is in `eta_factory_thermal_system_operation/`:
 
-- `eta_hnht_only/`: the HNHT use case. It contains controller implementations, environment definitions, scenario data utilities, evaluation code, and result folders.
-- `eta_hnht_only/experiments/`: self-contained experiment families for automatic control, rule-based debugging, the multi-agent market-based controller (MBC), MPC, RL, and FMU parameter identification, together with their experiment-specific configs and state-variable CSVs.
-- `eta_hnht_only/evaluation/`: shared episode evaluation and plotting scripts.
-- `eta_hnht_only/environment/`: simulation and live environments, the FMU, FMU parameter files, and live OPC UA mappings.
-- `eta_hnht_only/controller/`: controller-side code and configuration for rule-based, MPC, DRL, and market-based control experiments.
-- `eta_hnht_only/experiments/mpc/model/`: the linear HNHT model used by the MPC controller.
-- `utils/mbc_utils/`: reusable market-based control components, including traders, market models, pricing models, and message utilities.
-- `utils/`: use-case independent evaluation, data, live, RL, MPC, and FMU identification utilities.
-- `utils/rl_utils/`: utilities for RL experiments, including action masking, reward helpers, trajectory recording, and Weights and Biases support for callbacks and sweeps.
-- `utils/fmu_parameter_identification/`: reusable FMU parameter-identification workflow and helper functions.
-- `simulation_models/`: Modelica package for the ETA Factory thermal supply system and the HNHT FMU export model.
-- `tests/`: pytest tests for the market-based control components and related helpers.
+- `eta_hnht_only/` contains the HNHT controllers, simulation and real-world environments, and performance evaluation. Its `experiments/` directory groups run settings and state-variable interfaces by controller family.
+- `eta_heating_networks/` extends the simulated HNHT use case with the low-temperature heating network (HNLT). It contains the combined-network environment, scenario-data tools, and an automatic-controller evaluation.
+- `utils/` holds evaluation, data, live-operation, RL, MPC, market-based control, and FMU identification components shared across use cases.
+- `simulation_models/` contains the Modelica system models used for simulation and FMU export.
+- `tests/` contains automated checks for both use cases and reusable components.
 
 ## References
 
