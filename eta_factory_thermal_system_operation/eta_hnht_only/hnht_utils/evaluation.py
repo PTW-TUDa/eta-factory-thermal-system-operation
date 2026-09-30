@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from eta_factory_thermal_system_operation.common import metrics
+from eta_factory_thermal_system_operation.utils.evaluation_utils import metrics
 
 
 def np_encoder(obj):
@@ -18,6 +18,17 @@ def np_encoder(obj):
 SECONDS_PER_HOUR = 3600
 
 
+# EpisodeEvaluator uses -1 when these quantities cannot be calculated.
+INVALID_METRIC_VALUES = {
+    "wear_and_tear/chp1_mean_runtime": (-1.0,),
+    "wear_and_tear/chp2_mean_runtime": (-1.0,),
+    "wear_and_tear/chp_mean_runtime": (-1.0,),
+    "energy_efficiency/thermal_energy_efficiency": (-1.0,),
+    "energy_efficiency/overall_energy_efficiency": (-1.0,),
+    "CO2_emissions/CO2_of_thermal_energy": (-1.0,),
+}
+
+
 class EpisodeEvaluator:
     def __init__(
         self,
@@ -25,11 +36,13 @@ class EpisodeEvaluator:
         episode_df: pd.DataFrame,
         sampling_time: float,
         episode_duration: float,
+        episode_steps: int | None = None,
     ) -> None:
         self.path_results = path_results
         self.episode_df = episode_df
         self.sampling_time = sampling_time
         self.episode_duration = episode_duration
+        self.episode_steps = episode_steps
 
         self.evaluation_dict = None
         self.sim2real_gap_dict = None
@@ -192,7 +205,9 @@ class EpisodeEvaluator:
         )
 
         expected_steps = self.episode_duration / self.sampling_time
-        actual_steps = len(self.episode_df) - 2  # remove first and last reset call
+        # Online evaluation has the authoritative step count. Preserve the
+        # historical CSV convention for callers evaluating existing recordings.
+        actual_steps = self.episode_steps if self.episode_steps is not None else len(self.episode_df) - 2
         completed_fraction = actual_steps / expected_steps * 100
 
         return {"terminated": terminated, "completed_fraction": completed_fraction}

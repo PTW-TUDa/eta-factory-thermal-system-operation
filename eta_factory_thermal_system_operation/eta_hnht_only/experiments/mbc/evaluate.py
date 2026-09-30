@@ -8,12 +8,11 @@ import sys
 
 from eta_ctrl.core import EtaCtrl
 
+from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
 logger = logging.getLogger(__name__)
 
-SECONDS_PER_HOUR = 60 * 60
-SECONDS_PER_DAY = SECONDS_PER_HOUR * 24
 ROOT_PATH = HNHT_ROOT
 CONFIG_RELPATH = "experiments/mbc"
 CONFIG_NAME = "config"
@@ -70,35 +69,15 @@ def main() -> None:
     _ensure_default_bidding_log_path(ROOT_PATH)
     _assert_scenario_csv_present(ROOT_PATH, CONFIG_NAME)
 
-    config_overwrite = {
-        "settings": {
-            "scenario_time_begin": "2025-09-26 00:00",
-            "scenario_time_end": "2025-12-01 00:00",
-            "use_random_time_slice": False,
-            "n_environments": 1,
-            "n_episodes_play": 1,
-            "episode_duration": SECONDS_PER_DAY * 14,  # 14 days
-            "sampling_time": 60 * 3,  # 3 min
-            "plot_interval": 1,
-            "environment": {
-                "consider_algorithm_permission": False,
-                "buffer_storage_upper_init_range": [60, 60],
-                "buffer_storage_mid_init_range": [50, 50],
-                "buffer_storage_lower_init_range": [45, 45],
-                "vsi_storage_upper_init_range": [65, 65],
-                "vsi_storage_mid_init_range": [55, 55],
-                "vsi_storage_lower_init_range": [53.5, 53.5],
-            },
-        },
-    }
+    evaluation = HNHTEvaluationRunner("single_14_day")
 
     experiment = EtaCtrl(
         root_path=ROOT_PATH,
         config_name=CONFIG_NAME,
-        config_overwrite=config_overwrite,
+        config_overwrite=evaluation.config_overwrite(),
         config_relpath=CONFIG_RELPATH,
     )
-    experiment.play(series_name=SERIES_NAME, run_name=RUN_NAME)
+    evaluation.evaluate(experiment, series_name=SERIES_NAME, run_name=RUN_NAME)
 
 
 if __name__ == "__main__":

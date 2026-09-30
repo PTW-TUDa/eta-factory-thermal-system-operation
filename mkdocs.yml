@@ -1,0 +1,46 @@
+site_name: ETA Factory Thermal System Operation
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: readthedocs
+
+markdown_extensions:
+  - pymdownx.arithmatex:
+      generic: true
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js
+
+extra_css:
+  - stylesheets/tables.css
+
+nav:
+  - Home: index.md
+  - Installation: installation.md
+  - Getting Started: getting-started.md
+  - Overview: overview.md
+  - Environments:
+      - Overview: environments/index.md
+      - HNHT Only:
+          - Overview: environments/hnht-only/index.md
+          - Metrics: environments/hnht-only/metrics.md
+          - Evaluation Scenarios: environments/hnht-only/evaluation-scenarios.md
+      - ETA Heating Networks: environments/eta-heating-networks/index.md
+      - ETA Heating Networks Metrics: environments/eta-heating-networks/metrics.md
+      - Simulation Model: environments/simulation-model.md
+      - Real-World Experiments:
+          - Overview: environments/live.md
+          - Permission Watchdog: environments/live-monitoring.md
+      - FMU Parameter Identification: environments/fmu-parameter-identification.md
+  - Agents:
+      - Overview: agents/index.md
+      - Automatic: agents/automatic/index.md
+      - Reinforcement Learning: agents/rl/index.md
+      - PPO: agents/rl/ppo.md
+      - IQL: agents/rl/iql.md
+      - Weights & Biases: agents/rl/wandb.md
+      - MPC: agents/mpc/index.md
+      - MBC: agents/mbc/index.md
+  - Publications: publications.md

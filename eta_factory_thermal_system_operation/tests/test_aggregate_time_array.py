@@ -1,6 +1,6 @@
 import pandas as pd
 
-from eta_factory_thermal_system_operation.eta_hnht_only.linear_model.utils.utils import (
+from eta_factory_thermal_system_operation.utils.mpc_utils.time_grid import (
     aggregate_to_variable_time_grid,
 )
 

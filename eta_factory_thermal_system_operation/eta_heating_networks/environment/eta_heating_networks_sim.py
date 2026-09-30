@@ -16,7 +16,6 @@ from eta_ctrl.util.type_annotations import TimeStep
 if TYPE_CHECKING:
     from eta_ctrl.util.type_annotations import StepResult
 
-from eta_factory_thermal_system_operation.common import metrics
 from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.action_maps import (
     AutomaticActionMap,
     BaseActionMap,
@@ -26,6 +25,7 @@ from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_u
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.plot_bidding_log import (
     maybe_render_mbc_bidding_plots_after_episode,
 )
+from eta_factory_thermal_system_operation.utils.evaluation_utils import metrics
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)

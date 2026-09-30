@@ -5,7 +5,7 @@ from pathlib import Path
 import matplotlib.dates as mdates
 import pandas as pd
 
-from eta_factory_thermal_system_operation.eta_hnht_only.data.plot_training_data import plot_dataframe
+from eta_factory_thermal_system_operation.eta_hnht_only.data.plot_scenario_data import plot_dataframe
 
 TZ = "Europe/Berlin"
 

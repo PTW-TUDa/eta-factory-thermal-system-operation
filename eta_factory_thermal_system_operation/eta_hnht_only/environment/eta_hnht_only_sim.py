@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import copy
-import json
 import logging
 from collections import deque
 from collections.abc import Callable
@@ -18,8 +17,6 @@ from eta_ctrl.util.type_annotations import TimeStep
 if TYPE_CHECKING:
     from eta_ctrl.util.type_annotations import StepResult
 
-from eta_factory_thermal_system_operation.common import metrics
-from eta_factory_thermal_system_operation.drl_utils.trajectory_recorder import TrajectoryRecorder
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.plot_bidding_log import (
     maybe_render_mbc_bidding_plots_after_episode,
 )
@@ -35,6 +32,16 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.evaluation import EpisodeEvaluator
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.render import MetricRender, Plotter
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.reward_calculation import RewardCalculator
+from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.utils.evaluation_utils import metrics
+from eta_factory_thermal_system_operation.utils.evaluation_utils.results import EpisodeResult
+from eta_factory_thermal_system_operation.utils.evaluation_utils.sampling import (
+    FmuParameters,
+    FmuParameterSampler,
+    StorageInitialization,
+    StorageTemperatureSampler,
+)
+from eta_factory_thermal_system_operation.utils.rl_utils.trajectory_recorder import TrajectoryRecorder
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
@@ -43,6 +50,16 @@ pd.set_option("future.no_silent_downcasting", True)
 
 SECONDS_PER_HOUR = 3600
 FROM_W_TO_KW = 1e-3
+
+
+STORAGE_TO_FMU = {
+    "buffer_upper": "BufferStorage_T_start_upper",
+    "buffer_mid": "BufferStorage_T_start_mid",
+    "buffer_lower": "BufferStorage_T_start_lower",
+    "vsi_upper": "VSIStorageSystem_T_start_upper",
+    "vsi_mid": "VSIStorageSystem_T_start_mid",
+    "vsi_lower": "VSIStorageSystem_T_start_lower",
+}
 
 
 class HeatingNetworkHighTemperature(SimEnv):
@@ -67,19 +84,16 @@ class HeatingNetworkHighTemperature(SimEnv):
         episode_duration: TimeStep | str,
         action_space_map: str,
         state_config: StateConfig,
-        fmu_parameters_path: str,
+        fmu_parameters: dict[str, Any],
+        storage_initialization: dict[str, Any],
         real_scenario_path: Path | None = None,
-        buffer_storage_upper_init_range,
-        buffer_storage_mid_init_range,
-        buffer_storage_lower_init_range,
-        vsi_storage_upper_init_range,
-        vsi_storage_mid_init_range,
-        vsi_storage_lower_init_range,
         consider_algorithm_permission: bool = False,
         reward_settings,
         record_trajectory: bool = False,
         evaluate_rollouts: bool = False,
-        save_wandb_summary_on_render: bool = False,
+        save_evaluation_summary: bool = False,
+        render_plots: bool = True,
+        save_episode_csv: bool = True,
         **kwargs: Any,
     ):
         super().__init__(
@@ -96,20 +110,16 @@ class HeatingNetworkHighTemperature(SimEnv):
         # make variables readable class-wide
         self.real_scenario_path = real_scenario_path
 
-        self.buffer_storage_upper_init_range = buffer_storage_upper_init_range
-        self.buffer_storage_mid_init_range = buffer_storage_mid_init_range
-        self.buffer_storage_lower_init_range = buffer_storage_lower_init_range
-        self.vsi_storage_upper_init_range = vsi_storage_upper_init_range
-        self.vsi_storage_mid_init_range = vsi_storage_mid_init_range
-        self.vsi_storage_lower_init_range = vsi_storage_lower_init_range
-
         self.consider_algorithm_permission = consider_algorithm_permission
         self.reward_settings = reward_settings
         self.record_trajectory = record_trajectory
         self.evaluate_rollouts = evaluate_rollouts
 
-        with Path.open(fmu_parameters_path, "r") as f:  # read json file for fmu params
-            self.fmu_parameters = json.load(f)["fmu_parameters"]  # only access fmu_parameters
+        self.storage_sampler = StorageTemperatureSampler(
+            StorageInitialization.from_dict(storage_initialization), HNHT_ROOT, set(STORAGE_TO_FMU)
+        )
+        self.fmu_sampler = FmuParameterSampler(FmuParameters(**fmu_parameters), HNHT_ROOT)
+        self.evaluation_episode_context: dict[str, Any] = {}
 
         # init episode statistics
         self.episode_df = pd.DataFrame()
@@ -123,7 +133,10 @@ class HeatingNetworkHighTemperature(SimEnv):
         # init wandb summaries
         # use a maximum len as it might be not cleared without a callback
         self.wandb_episode_summaries = deque(maxlen=100)
-        self.save_wandb_summary_on_render = save_wandb_summary_on_render
+        self.save_evaluation_summary = save_evaluation_summary
+        self.render_plots = render_plots
+        self.save_episode_csv = save_episode_csv
+        self._completed_episode_metrics: tuple[int, dict[str, Any]] | None = None
 
         available_action_maps: dict[str, type[BaseActionMap]] = {
             "AutomaticActionMap": AutomaticActionMap,
@@ -176,6 +189,9 @@ class HeatingNetworkHighTemperature(SimEnv):
                 terminated=terminated,
                 truncated=truncated,
             )
+
+        if (terminated or truncated) and self.save_evaluation_summary:
+            self._save_completed_episode_evaluation()
 
         return observation, reward, terminated, truncated, info
 
@@ -340,39 +356,19 @@ class HeatingNetworkHighTemperature(SimEnv):
         self.state["hnht_gas_consumption"] = np.array([0.0])
 
     def _set_fmu_params(self):
-        """
-        This function set the init params for the fmu simulation model.
-        The model_parameters consists of:
-            - initial temperatures
-            - identified model parameters (fmu_parameters)
-        """
-        self.model_parameters = {}
-
-        self.model_parameters["T_start"] = 45 + 273.15  # starting temperature of all volumes except buffer and VSI
-        self.model_parameters["BufferStorage_T_start_upper"] = (
-            self.np_random.uniform(self.buffer_storage_upper_init_range[0], self.buffer_storage_upper_init_range[1])
-            + 273.15
-        )
-        self.model_parameters["BufferStorage_T_start_mid"] = (
-            self.np_random.uniform(self.buffer_storage_mid_init_range[0], self.buffer_storage_mid_init_range[1])
-            + 273.15
-        )
-        self.model_parameters["BufferStorage_T_start_lower"] = (
-            self.np_random.uniform(self.buffer_storage_lower_init_range[0], self.buffer_storage_lower_init_range[1])
-            + 273.15
-        )
-        self.model_parameters["VSIStorageSystem_T_start_upper"] = (
-            self.np_random.uniform(self.vsi_storage_upper_init_range[0], self.vsi_storage_upper_init_range[1]) + 273.15
-        )
-        self.model_parameters["VSIStorageSystem_T_start_mid"] = (
-            self.np_random.uniform(self.vsi_storage_mid_init_range[0], self.vsi_storage_mid_init_range[1]) + 273.15
-        )
-        self.model_parameters["VSIStorageSystem_T_start_lower"] = (
-            self.np_random.uniform(self.vsi_storage_lower_init_range[0], self.vsi_storage_lower_init_range[1]) + 273.15
-        )
-
-        for name in self.fmu_parameters:
-            self.model_parameters[name] = self.fmu_parameters[name]
+        """Sample episode initialization and map storage temperatures to FMU Kelvin inputs."""
+        storage = self.storage_sampler.sample(self.np_random)
+        parameters = self.fmu_sampler.sample(self.np_random)
+        self.model_parameters = {
+            "T_start": 318.15,  # 45 degC in Kelvin for volumes other than the storages
+            **{STORAGE_TO_FMU[name]: value for name, value in storage.to_kelvin().items()},
+            **parameters,
+        }
+        self.evaluation_episode_context = {
+            "storage_source": storage.source,
+            "initial_temperatures_degC": storage.temperatures,
+            "fmu_parameters": parameters,
+        }
 
     def _get_latest_state_log_longtime(self) -> pd.DataFrame | None:
         """Build a cleaned DataFrame from the latest stored episode log in state_log_longtime.
@@ -417,8 +413,65 @@ class HeatingNetworkHighTemperature(SimEnv):
         self.wandb_episode_summaries.clear()
         return items
 
+    def _episode_context(self) -> dict[str, Any]:
+        """Capture initialization and timing before auto-reset replaces episode state."""
+        episode_start = self.scenario_manager.start_time + timedelta(seconds=self._scenario_offset * self.sampling_time)
+        return {
+            **self.evaluation_episode_context,
+            "episode_start_time": episode_start.isoformat(),
+            "completion_step": self.n_steps_longtime + self.n_steps,
+            "episode_steps": self.n_steps,
+        }
+
+    def _evaluation_summary(self, episode_df: pd.DataFrame, metrics: dict[str, Any]) -> dict[str, Any]:
+        """Combine unchanged episode KPIs with sums of every reward term."""
+        evaluation_summary = copy.deepcopy(metrics)
+        # Map episode_df column names to summary key names
+        reward_key_mapping = {
+            "electricity_costs": "reward_electricity_costs",
+            "remuneration_feed_in": "reward_remuneration_feed_in",
+            "remuneration_self_consumption": "reward_remuneration_self_consumption",
+            "gas_costs": "reward_gas_costs",
+            "maintenance_costs": "reward_maintenance_costs",
+            "temperature_costs": "reward_temperature_costs",
+            "switching_costs": "reward_switching_costs",
+            "runtime_violation_costs": "reward_runtime_violation_costs",
+            "termination_costs": "reward_termination_costs",
+            "reward_total": "reward_total",
+        }
+
+        # Add aggregated reward metrics (sum over episode)
+        for source_key, target_key in reward_key_mapping.items():
+            if source_key in episode_df.columns:
+                evaluation_summary[target_key] = float(episode_df[source_key].sum())
+            else:
+                logger.warning("'%s' not found in episode_df.", source_key)
+        return evaluation_summary
+
+    def _save_completed_episode_evaluation(self) -> None:
+        """Save one permanent result per completion, independently of rendering."""
+        self.file_name_prefix = f"{self.run_info.name}_{self.n_episodes:03d}-{self.env_id:02d}"
+        episode_df = self._get_and_save_state_log()
+        evaluator = EpisodeEvaluator(
+            path_results=self.series_results_path,
+            episode_df=episode_df,
+            sampling_time=self.sampling_time,
+            episode_duration=self.episode_duration,
+            episode_steps=self.n_steps,
+        )
+        metrics = evaluator.evaluate_hnht_only_episode()
+        self._completed_episode_metrics = (self.n_episodes, metrics)
+        EpisodeResult(
+            episode=self.n_episodes,
+            environment=self.env_id,
+            context=self._episode_context(),
+            metrics=self._evaluation_summary(episode_df, metrics),
+        ).save(Path(self.series_results_path) / f"{self.file_name_prefix}_episode_result.json")
+
     def render(self):
         """Function to render episode results after evaluation."""
+        if not self.render_plots:
+            return
 
         # overwrite file name prefix
         self.file_name_prefix = f"{self.run_info.name}_{self.n_episodes:03d}-{self.env_id:02d}"
@@ -431,48 +484,26 @@ class HeatingNetworkHighTemperature(SimEnv):
         self.plot_name_sim2real = Path(f"{self.file_name_prefix}_episode_real2sim.png")
         self.plot_name_sim2real_min = Path(f"{self.file_name_prefix}_episode_real2sim_min.svg")
 
-        self.episode_df = self._get_and_save_state_log()  # get episode df from state_log
+        self.episode_df = self._get_and_save_state_log(save_csv=not self.save_evaluation_summary)
 
         episode_evaluator = EpisodeEvaluator(
             path_results=self.series_results_path,
             episode_df=self.episode_df,
             sampling_time=self.sampling_time,
             episode_duration=self.episode_duration,
+            episode_steps=self.n_steps,
         )
         metric_render = MetricRender(path_results=self.series_results_path)
 
-        episode_evaluation_dict = episode_evaluator.evaluate_hnht_only_episode(save_name=self.file_name_ep_metrics)
+        if self._completed_episode_metrics is not None and self._completed_episode_metrics[0] == self.n_episodes:
+            episode_evaluation_dict = self._completed_episode_metrics[1]
+        else:
+            episode_evaluation_dict = episode_evaluator.evaluate_hnht_only_episode(
+                save_name=None if self.save_evaluation_summary else self.file_name_ep_metrics
+            )
         metric_render.render_hnht_only_evaluation_metrics(
             save_name=self.render_name_ep_metrics, episode_evaluation_dict=episode_evaluation_dict
         )
-
-        if self.save_wandb_summary_on_render:
-            # Create a copy so original evaluation dict is not modified
-            wandb_summary = copy.deepcopy(episode_evaluation_dict)
-
-            # Map episode_df column names to summary key names
-            reward_key_mapping = {
-                "electricity_costs": "reward_electricity_costs",
-                "remuneration_feed_in": "reward_remuneration_feed_in",
-                "remuneration_self_consumption": "reward_remuneration_self_consumption",
-                "gas_costs": "reward_gas_costs",
-                "maintenance_costs": "reward_maintenance_costs",
-                "temperature_costs": "reward_temperature_costs",
-                "switching_costs": "reward_switching_costs",
-                "runtime_violation_costs": "reward_runtime_violation_costs",
-                "termination_costs": "reward_termination_costs",
-                "reward_total": "reward_total",
-            }
-
-            # Add aggregated reward metrics (sum over episode)
-            for source_key, target_key in reward_key_mapping.items():
-                if source_key in self.episode_df.columns:
-                    wandb_summary[target_key] = float(self.episode_df[source_key].sum())
-                else:
-                    logger.warning("'%s' not found in episode_df.", source_key)
-
-            # Save summary
-            self._save_wandb_summary(wandb_summary=wandb_summary)
 
         if self.real_scenario_path is not None:
             episode_sim2real_gap_dict = episode_evaluator.evaluate_hnht_only_sim2real_gap(
@@ -510,7 +541,7 @@ class HeatingNetworkHighTemperature(SimEnv):
                 episode_evaluation_dict=episode_sim2real_gap_dict,
             )
 
-    def _get_and_save_state_log(self) -> pd.DataFrame:
+    def _get_and_save_state_log(self, *, save_csv: bool = True) -> pd.DataFrame:
         """
         Build a DataFrame from the current state_log, clean it, save it to disk,
         and return it. Does not modify self.episode_df.
@@ -525,25 +556,10 @@ class HeatingNetworkHighTemperature(SimEnv):
 
         file_path = Path(self.series_results_path) / episode_df_file_name
 
-        episode_df.to_csv(
-            path_or_buf=file_path,
-            sep=";",
-            decimal=",",
-        )
+        if save_csv and self.save_episode_csv:
+            episode_df.to_csv(path_or_buf=file_path, sep=";", decimal=",")
 
         return episode_df
-
-    def _save_wandb_summary(self, wandb_summary: dict[str, Any]) -> None:
-        """
-        Write current logs to results path.
-        This function does not use the prefix, so it overwrites the wandb summary.
-        """
-        save_path = Path(self.series_results_path) / f"{self.run_info.name}_wandb_summary.json"
-        try:
-            with Path.open(save_path, "w") as f:
-                json.dump(wandb_summary, f, indent=4, sort_keys=True)
-        except Exception:
-            logger.exception("Failed to save wandb summary.")
 
     def action_masks(self) -> np.ndarray:
         """

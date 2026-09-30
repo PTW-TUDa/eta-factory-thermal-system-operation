@@ -14,17 +14,17 @@ eta_factory_thermal_system_operation/
 
 Key areas:
 
-- `common/`: shared helpers, metrics, and state-variable processing.
-- `drl_utils/`: reinforcement-learning helpers, action masks, rewards, trajectories, and W&B helpers.
+- `utils/`: use-case independent evaluation, data, live, RL, MPC, and FMU identification utilities.
+- `utils/rl_utils/`: reinforcement-learning helpers, action masks, rewards, trajectories, and W&B helpers.
 - `eta_hnht_only/`: HNHT experiments, controllers, environments, data utilities, and evaluation tools.
 - `eta_hnht_only/experiments/`: experiment families with entry points, ETA Ctrl configs, and experiment-specific state-variable CSVs; RL algorithms are nested under `experiments/rl/`.
 - `eta_hnht_only/evaluation/`: shared episode evaluation and result-plotting scripts.
 - `eta_hnht_only/environment/`: simulation/live environments, FMU assets, and OPC UA mappings.
 - `eta_hnht_only/controller/`: rule-based, MPC, DRL, and market-based controllers (MBC).
-- `eta_hnht_only/linear_model/`: linear HNHT model for MPC.
-- `eta_hnht_only/market_based_system/`: market-based control components.
-- `parameter_identification/`: reusable FMU parameter-identification workflow.
-- `simulation/`: Modelica package and Dymola setup files.
+- `eta_hnht_only/experiments/mpc/model/`: linear HNHT model for MPC.
+- `utils/mbc_utils/`: reusable market-based control components.
+- `utils/fmu_parameter_identification/`: reusable FMU parameter-identification workflow.
+- `simulation_models/`: Modelica package and Dymola setup files.
 - `tests/`: pytest tests, mainly for market-based control and helpers.
 
 ## Project planning
@@ -86,6 +86,13 @@ MPC execution requires Gurobi; `gurobipy` is not installed by default. It is fin
 Follow existing project style and Ruff. Use type hints where practical, prefer clear names, keep changes focused, avoid broad refactors, preserve APIs unless a change is requested, and keep experiment entry points readable and explicit.
 
 Update documentation when behavior changes. Add comments only when they explain non-obvious intent, formulas, KPI logic, or experiment settings.
+
+Prefer clean classes/dataclasses in `utils/` for logic shared across use cases,
+with short use-case-specific scripts.
+Evaluation runners accept explicitly constructed EtaCtrl experiments and save
+structured local results before invoking callbacks. Keep W&B run creation and
+project selection in experiment scripts or sweep coordinators. Plotting and
+episode CSV export must be independent of metric collection.
 
 ## Controller guidance
 

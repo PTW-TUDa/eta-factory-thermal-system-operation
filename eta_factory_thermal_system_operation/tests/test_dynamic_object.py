@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from eta_factory_thermal_system_operation.eta_hnht_only.market_based_system.base.dynamic_object import DynamicObject
+from eta_factory_thermal_system_operation.utils.mbc_utils.base.dynamic_object import DynamicObject
 
 
 def test_dynamic_object_reads_csv_signal_with_seconds_index(tmp_path):

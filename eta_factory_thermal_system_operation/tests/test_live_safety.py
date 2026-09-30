@@ -3,13 +3,13 @@ from __future__ import annotations
 import pytest
 from eta_ctrl.envs import LiveEnv
 
-from eta_factory_thermal_system_operation.common.live_safety import (
+from eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_live import (
+    HeatingNetworkHighTemperatureLive,
+)
+from eta_factory_thermal_system_operation.utils.live_utils.live_safety import (
     LiveSystemNotAuthorizedError,
     live_system_confirmation,
     verify_live_system_confirmation,
-)
-from eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_live import (
-    HeatingNetworkHighTemperatureLive,
 )
 
 

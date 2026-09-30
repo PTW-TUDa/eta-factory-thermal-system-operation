@@ -7,8 +7,8 @@ from datetime import datetime
 
 from eta_ctrl import EtaCtrl, log_add_filehandler
 
-from eta_factory_thermal_system_operation.common.live_safety import live_system_confirmation
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
+from eta_factory_thermal_system_operation.utils.live_utils.live_safety import live_system_confirmation
 
 logging.getLogger("gurobipy").propagate = False
 
