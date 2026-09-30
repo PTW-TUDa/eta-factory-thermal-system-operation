@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import math
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
@@ -183,6 +184,7 @@ class IQLWandbCallback(IQLTrainingCallback):
         self._wandb: Any | None = None
         self._run: Any | None = None
         self._metadata: IQLRunMetadata | None = None
+        self._best_reward_total: float | None = None
 
     def start(
         self,
@@ -298,10 +300,10 @@ class IQLWandbCallback(IQLTrainingCallback):
         self._run.log_artifact(artifact)
 
     def on_evaluation_end(self, metrics: Mapping[str, float], *, step: int | None = None) -> None:
-        """Log evaluation KPIs and copy them into the persistent run summary.
+        """Log evaluation KPIs and retain the lowest total cost for sweeps.
 
-        Copying to the summary makes final KPIs directly available to W&B sweep
-        selection after the time-series run has finished.
+        The ordinary evaluation summary retains the latest KPIs. The separate
+        best-reward summary is the sweep objective across evaluated checkpoints.
         """
 
         if self._run is None:
@@ -311,6 +313,17 @@ class IQLWandbCallback(IQLTrainingCallback):
             numeric_metrics["trainer/step"] = step
         self._run.log(numeric_metrics)
         self._run.summary.update(numeric_metrics)
+        reward_total = numeric_metrics.get("eval/reward_total")
+        if (
+            reward_total is not None
+            and math.isfinite(reward_total)
+            and (self._best_reward_total is None or reward_total < self._best_reward_total)
+        ):
+            self._best_reward_total = reward_total
+            best_summary = {"eval/best_reward_total": reward_total}
+            if step is not None:
+                best_summary["eval/best_step"] = step
+            self._run.summary.update(best_summary)
 
     def finish(self, error: BaseException | None = None) -> None:
         """Finish the W&B run exactly once and preserve the final run status."""
