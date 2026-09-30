@@ -17,7 +17,7 @@
 
 .rst-content table:has(.doi-badge) th:first-child,
 .rst-content table:has(.doi-badge) td:first-child {
-  width: 32%;
+  width: 78%;
 }
 
 .doi-badge {

@@ -8,7 +8,7 @@ The HNHT use case benchmarks control strategies for the ETA Research Factory's h
 
 The main components of the system include: two combined heat and power units (CHP1, CHP2), one condensing boiler (CB), a passive buffer storage (BS), and an active vacuum super insulated storage (VSI).
 
-The HNHT supplies the central machine supply (CMS), static heating (SH), and the HNLT heat exchanger (HEX1). CHP and CB systems are treated as producer systems \(p \in \mathcal{P} = \{\mathrm{CHP1}, \mathrm{CHP2}, \mathrm{CB}\}\).
+The HNHT supplies the central machine supply (CMS), static heating (SH), and the HNLT heat exchanger (HEX1).
 
 ## Operational Control Requirements
 

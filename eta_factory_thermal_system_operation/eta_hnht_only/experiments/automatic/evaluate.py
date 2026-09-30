@@ -18,7 +18,7 @@ def main() -> None:
         config_relpath="experiments/automatic",
         config_overwrite=evaluation.config_overwrite(),
     )
-    evaluation.evaluate(experiment, series_name="automatic_evaluation", run_name="experiment_2")
+    evaluation.evaluate(experiment, series_name="automatic_evaluation", run_name="experiment_1")
 
 
 if __name__ == "__main__":
