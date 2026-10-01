@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -116,10 +117,14 @@ def test_heat_pump_independent_market_settlement_characterization(case: str) -> 
     assert hot_order["order_type"] == "sell"
     assert cold_order["order_type"] == "buy"
     assert hot_order["id"] == cold_order["id"]
+    trade_messages = []
     if hot_cleared:
-        agent.process_msg(_trade("HNHT", "sell", hot_cleared, HOT_TRADE_PRICE))
+        trade_messages.append(_trade("HNHT", "sell", hot_cleared, HOT_TRADE_PRICE))
     if cold_cleared:
-        agent.process_msg(_trade("HNLT", "buy", cold_cleared, COLD_TRADE_PRICE))
+        trade_messages.append(_trade("HNLT", "buy", cold_cleared, COLD_TRADE_PRICE))
+    original_trade_messages = deepcopy(trade_messages)
+    for trade_message in trade_messages:
+        agent.process_msg(trade_message)
 
     action = agent.set_actions()
     physical_sink = min(hot_cleared, cold_cleared * source_to_sink)
@@ -147,16 +152,23 @@ def test_heat_pump_independent_market_settlement_characterization(case: str) -> 
     agent.process_msg(balancing_energy_msg("HNHTOperator", agent.name, "HNHT", 0.5, 0.1))
     agent.process_msg(balancing_energy_msg("HNLTOperator", agent.name, "HNLT", 0.7, 0.2))
 
-    aggregate_imbalance = (hot_cleared - cold_cleared) - (physical_sink - physical_source)
+    hot_imbalance = hot_cleared - physical_sink
+    cold_imbalance = physical_source - cold_cleared
+    hot_imbalance = 0.0 if abs(hot_imbalance) < 1e-12 else hot_imbalance
+    cold_imbalance = 0.0 if abs(cold_imbalance) < 1e-12 else cold_imbalance
     settled = agent.trading_table_longtime[-1]
-    assert settled["balancing_energy_HNHT"] == pytest.approx(aggregate_imbalance)
-    assert settled["balancing_energy_HNLT"] == pytest.approx(aggregate_imbalance)
+    assert settled["balancing_energy_HNHT"] == pytest.approx(hot_imbalance)
+    assert settled["balancing_energy_HNLT"] == pytest.approx(cold_imbalance)
     assert settled["cost_balancing_energy_HNHT"] == pytest.approx(
-        0.5 if aggregate_imbalance > 0 else 0.1 if aggregate_imbalance < 0 else 0.0
+        0.5 if hot_imbalance > 0 else 0.1 if hot_imbalance < 0 else 0.0
     )
     assert settled["cost_balancing_energy_HNLT"] == pytest.approx(
-        0.7 if aggregate_imbalance > 0 else 0.2 if aggregate_imbalance < 0 else 0.0
+        0.7 if cold_imbalance > 0 else 0.2 if cold_imbalance < 0 else 0.0
     )
+    assert trade_messages == original_trade_messages
+    assert agent.cleared_energy_for_market("HNHT") == pytest.approx(hot_cleared)
+    assert agent.cleared_energy_for_market("HNLT") == pytest.approx(cold_cleared)
+    assert agent.set_actions() == action
 
 
 def test_shared_order_id_does_not_coordinate_independent_market_clearing() -> None:
@@ -205,3 +217,39 @@ def test_full_bid_pair_is_physically_limited_by_a_different_cop_relation() -> No
     assert physical_sink < hot_order["quantity"]
     assert agent.cleared_energy_for_market("HNHT") == pytest.approx(hot_order["quantity"])
     assert agent.cleared_energy_for_market("HNLT") == pytest.approx(cold_order["quantity"])
+
+
+def test_hnht_limited_execution_assigns_hnlt_shortfall_to_cold_market() -> None:
+    agent = _agent()
+    _, cold_order = _submitted_orders(agent)
+    hot_cleared = 1.0
+    cold_cleared = float(cold_order["quantity"])
+    hot_trade = _trade("HNHT", "sell", hot_cleared, HOT_TRADE_PRICE)
+    cold_trade = _trade("HNLT", "buy", cold_cleared, COLD_TRADE_PRICE)
+    original_trades = deepcopy([hot_trade, cold_trade])
+    agent.process_msg(hot_trade)
+    agent.process_msg(cold_trade)
+
+    action = agent.set_actions()
+    physical_sink = action["HNHT_HNLT_HeatPump1System_setSetPoint_fSetPointAlgorithm"] * agent.trading_time / 3600
+    ideal_cop = (HOT_TEMPERATURE_C + 273.15) / (HOT_TEMPERATURE_C - COLD_TEMPERATURE_C)
+    physical_source = physical_sink * (1.0 - 1.0 / ideal_cop)
+    log = agent.trading_table[0].copy()
+    log["real_energy_pos"] = physical_sink
+    log["real_energy_neg"] = physical_source
+    agent.trading_table_longtime.append(log)
+
+    agent.process_msg(balancing_energy_msg("HNHTOperator", agent.name, "HNHT", 0.5, 0.1))
+    agent.process_msg(balancing_energy_msg("HNLTOperator", agent.name, "HNLT", 0.7, 0.2))
+
+    settled = agent.trading_table_longtime[-1]
+    assert physical_sink == pytest.approx(hot_cleared)
+    assert physical_source < cold_cleared
+    assert settled["balancing_energy_HNHT"] == pytest.approx(0.0)
+    assert settled["balancing_energy_HNLT"] == pytest.approx(physical_source - cold_cleared)
+    assert settled["cost_balancing_energy_HNHT"] == 0.0
+    assert settled["cost_balancing_energy_HNLT"] == 0.2
+    assert [hot_trade, cold_trade] == original_trades
+    assert agent.cleared_energy_for_market("HNHT") == pytest.approx(hot_cleared)
+    assert agent.cleared_energy_for_market("HNLT") == pytest.approx(cold_cleared)
+    assert agent.set_actions() == action

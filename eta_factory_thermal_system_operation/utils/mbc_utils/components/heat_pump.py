@@ -74,6 +74,30 @@ class HeatPumpAgent(TraderAgent):
         pricing["model_inputs"]["electricity_price"] = self._electricity_price(product)
         return heat_pump_pricing(pricing)
 
+    def _billing(self, msg: dict[str, Any]) -> None:
+        """Evaluate balancing per thermal market from cleared and physical energy."""
+
+        if not self.trading_table_longtime:
+            return
+        hot_market, cold_market = self.agent_config["base_config"]["connections_markets"]
+        market = msg["system_id"]
+        if market not in {hot_market, cold_market}:
+            raise ValueError(f"Heat pump received balancing for unconnected market {market!r}.")
+
+        log = self.trading_table_longtime[-1]
+        cleared_energy = float(sum(log[f"{product}_{market}"] for product in self.products))
+        if market == hot_market:
+            energy_difference = cleared_energy - log["real_energy_pos"]
+        else:
+            energy_difference = log["real_energy_neg"] - cleared_energy
+        if np.isclose(energy_difference, 0.0, atol=1e-12):
+            energy_difference = 0.0
+
+        balancing_price = msg["price_pos"] if energy_difference >= 0 else msg["price_neg"]
+        suffix = "_" + market
+        log["cost_balancing_energy" + suffix] = balancing_price if energy_difference != 0 else 0.0
+        log["balancing_energy" + suffix] = energy_difference
+
     def set_actions(self) -> dict[str, float]:
         hot_market, cold_market = self.agent_config["base_config"]["connections_markets"]
         heating_energy = self.cleared_energy_for_market(hot_market)
