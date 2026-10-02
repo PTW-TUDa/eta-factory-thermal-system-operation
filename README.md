@@ -8,7 +8,7 @@ The paper introducing EFTSO is [*Real-world benchmarking of control strategies i
 
 ## Documentation
 
-The documentation sources are in [docs/](docs/index.md). The default branch (`development`) pipeline publishes the site to GitLab Pages. Project members can find its private URL under **Deploy > Pages** in GitLab. For merge request changes, open the `docs-build` job's **Docs preview** artifact in the merge request pipeline.
+The [online documentation](https://git-pages.ptw.maschinenbau.tu-darmstadt.de/eta-factory-thermal-system-operation-b41ca7) is available to users with access to the GitLab development repository. The documentation sources are in [docs/](docs/index.md). For merge request changes, open the `docs-build` job's **Docs preview** artifact in the merge request pipeline.
 
 ## Installation
 
