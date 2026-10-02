@@ -29,6 +29,9 @@ $$
 
 Gas costs use the gas tariff time series and measured gas energy. Maintenance costs are calculated from the CHP operating time and the maintenance price per operating hour.
 
+Cost and CO2 per thermal kWh are unavailable when total thermal production is at
+or below `1e-6 kWh` (default value).
+
 ### Security of Supply
 
 The HNHT target temperature is defined for the upper buffer storage sensor and depends on the production mode.Only undersupply is penalized. The KPI is therefore a one-sided RMSE of the negative deviation from the target temperature:
@@ -72,3 +75,8 @@ I^{\mathrm{th}} = \sum_{t \in \mathcal{T}}\frac{\left( E^{\mathrm{el}}_t\, e^{\m
 $$
 
 The electricity emission factor \(e^{\mathrm{el}}_t\) is time-dependent. The gas emission factor \(e^{\mathrm{gas}}\) is constant in the scenario data.
+
+
+### Unavailable metrics
+
+When the calculation of a metric is not possible (e.g. for costs per thermal energy or minimum CHP runtime) calculations return `NaN` and JSON files store `null`. Historical `-1` sentinels remain supported when aggregating old results.

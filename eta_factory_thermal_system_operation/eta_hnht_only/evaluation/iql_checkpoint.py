@@ -23,9 +23,9 @@ PRIMARY_METRICS = {
 def categorize_iql_metrics(means: Mapping[str, float | None]) -> dict[str, float]:
     """Group checkpoint means for the IQL W&B dashboard and sweep."""
     categorized = {}
-    for name, value in means.items():
-        if value is None:
-            continue
+    for name, mean_value in means.items():
+        # Keep the key so the callback clears an earlier checkpoint's value.
+        value = float("nan") if mean_value is None else mean_value
         if name == "reward_total":
             categorized["eval_primary/reward_total"] = value
             categorized["eval_reward/reward_total"] = value

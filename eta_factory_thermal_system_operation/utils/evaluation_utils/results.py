@@ -13,19 +13,39 @@ from statistics import mean, pstdev
 from typing import Any
 
 
-def flatten_metrics(data: Mapping[str, Any], prefix: str = "") -> dict[str, float]:
-    """Extract finite numeric KPIs, including nested ``value``/``unit`` records."""
+def metrics_with_nulls(data: Mapping[str, Any]) -> dict[str, Any]:
+    """Copy nested metrics, replacing nonfinite numbers with JSON-compatible nulls."""
+    result = {}
+    for key, value in data.items():
+        if isinstance(value, Mapping):
+            result[key] = metrics_with_nulls(value)
+        elif isinstance(value, numbers.Number) and not math.isfinite(value):
+            result[key] = None
+        else:
+            result[key] = value
+    return result
+
+
+def _flatten_metric_values(data: Mapping[str, Any], prefix: str = "") -> dict[str, float | None]:
+    """Retain unavailable leaves so aggregation can count exclusions, including all-null metrics."""
     result = {}
     for key, value in data.items():
         name = f"{prefix}/{key}" if prefix else key
         if isinstance(value, Mapping):
             if "value" in value:
-                result.update(flatten_metrics({name: value["value"]}))
+                result.update(_flatten_metric_values({name: value["value"]}))
             else:
-                result.update(flatten_metrics(value, name))
-        elif isinstance(value, numbers.Number) and not isinstance(value, bool) and math.isfinite(value):
-            result[name] = float(value)
+                result.update(_flatten_metric_values(value, name))
+        elif value is None:
+            result[name] = None
+        elif isinstance(value, numbers.Number) and not isinstance(value, bool):
+            result[name] = float(value) if math.isfinite(value) else None
     return result
+
+
+def flatten_metrics(data: Mapping[str, Any], prefix: str = "") -> dict[str, float]:
+    """Extract finite numeric KPIs, including nested ``value``/``unit`` records."""
+    return {name: value for name, value in _flatten_metric_values(data, prefix).items() if value is not None}
 
 
 @dataclass(frozen=True)
@@ -47,8 +67,10 @@ class EpisodeResult:
 
     def save(self, path: Path) -> None:
         """Write once; never replace an earlier episode's result."""
+        payload = asdict(self)
+        payload["metrics"] = metrics_with_nulls(self.metrics)
         with path.open("x", encoding="utf-8") as stream:
-            json.dump(asdict(self), stream, indent=2, allow_nan=False)
+            json.dump(payload, stream, indent=2, allow_nan=False)
 
 
 @dataclass(frozen=True)
@@ -64,14 +86,14 @@ class MetricSummary:
 def aggregate_metrics(
     episodes: list[EpisodeResult], invalid_values: Mapping[str, tuple[float, ...]]
 ) -> dict[str, MetricSummary]:
-    """Exclude only each metric's declared sentinels; negative rewards remain valid."""
-    grouped: dict[str, list[float]] = {}
+    """Exclude unavailable values and declared sentinels; negative rewards remain valid."""
+    grouped: dict[str, list[float | None]] = {}
     for episode in episodes:
-        for name, value in episode.numeric_metrics.items():
+        for name, value in _flatten_metric_values(episode.metrics).items():
             grouped.setdefault(name, []).append(value)
     result = {}
     for name, values in grouped.items():
-        valid = [value for value in values if value not in invalid_values.get(name, ())]
+        valid = [value for value in values if value is not None and value not in invalid_values.get(name, ())]
         result[name] = MetricSummary(
             mean(valid) if valid else None, pstdev(valid) if valid else None, len(valid), len(values) - len(valid)
         )
@@ -106,6 +128,8 @@ class EvaluationResult:
         """Save the complete result before invoking external callbacks."""
         payload = asdict(self)
         payload.pop("report_path")
+        for episode in payload["episodes"]:
+            episode["metrics"] = metrics_with_nulls(episode["metrics"])
         with self.report_path.open("x", encoding="utf-8") as stream:
             json.dump(payload, stream, indent=2, allow_nan=False, default=str)
 

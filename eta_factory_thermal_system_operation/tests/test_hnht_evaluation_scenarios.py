@@ -500,6 +500,19 @@ def test_unavailable_only_metric_has_no_fabricated_mean() -> None:
     assert summary[metric].std is None
 
 
+def test_unavailable_only_metric_clears_previous_wandb_summary(tmp_path: Path, monkeypatch) -> None:
+    run = FakeWandbRun()
+    metric = "costs/costs_of_thermal_energy"
+    run.summary[f"eval/{metric}"] = 0.1
+    monkeypatch.setattr(wandb_reporting, "wandb", SimpleNamespace(Table=lambda dataframe: dataframe))
+    episodes = [EpisodeResult(1, 1, {}, {metric: float("nan")})]
+    result = EvaluationResult(None, 123, 1, {}, episodes, aggregate_metrics(episodes, {}), tmp_path / "report.json")
+    wandb_reporting.WandbEvaluationCallback(run=run).on_evaluation_end(result)
+    assert run.summary[f"eval/{metric}"] is None
+    assert run.summary[f"eval/n/{metric}"] == 0
+    assert run.summary[f"eval/n_excluded/{metric}"] == 1
+
+
 def test_fixed_json_values_round_trip_without_changing_schema(tmp_path: Path) -> None:
     data = {"method": "fixed", "temperature_unit": "degC", "values": {"storage": 60}}
     config = StorageInitialization.from_dict(data)

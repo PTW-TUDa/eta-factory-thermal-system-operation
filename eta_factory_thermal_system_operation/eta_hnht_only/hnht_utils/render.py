@@ -59,7 +59,10 @@ class MetricRender:
                 ax_table = fig.add_subplot(gs[i * 2 + 1])
                 ax_table.axis("off")
 
-                data = [[k, f"{v['value']}", v["unit"]] for k, v in metrics.items()]
+                data = [
+                    [k, f"{v['value']}" if v["value"] is not None and np.isfinite(v["value"]) else "N/A", v["unit"]]
+                    for k, v in metrics.items()
+                ]
                 col_labels = ["Metric", "Value", "Unit"]
 
                 table = ax_table.table(
@@ -1275,7 +1278,8 @@ class ComparisonPlotter:
                 found = False
                 for _, metrics in result_data.items():
                     if metric_key in metrics:
-                        values[name] = metrics[metric_key]["value"]
+                        value = metrics[metric_key]["value"]
+                        values[name] = value if value is not None and np.isfinite(value) else None
                         if unit is None:
                             unit = metrics[metric_key]["unit"]
                         found = True
@@ -1302,11 +1306,16 @@ class ComparisonPlotter:
                 linestyle="--",
                 linewidth=1,
             )
-            ax.axhline(y=conventional_value, color="gray", linestyle="--", linewidth=1)
+            ax.axhline(
+                y=conventional_value if conventional_value is not None else np.nan,
+                color="gray",
+                linestyle="--",
+                linewidth=1,
+            )
 
             # Create bar plot
             names = list(values.keys())
-            vals = [values[name] if values[name] is not None else 0 for name in names]
+            vals = [values[name] if values[name] is not None else np.nan for name in names]
             bar_colors = [color_map[name] for name in names]
 
             x_pos = np.arange(len(names))

@@ -100,10 +100,9 @@ class WandbEvaluationCallback:
         for name, metric in result.summary.items():
             summary[f"eval/n/{name}"] = metric.count
             summary[f"eval/n_excluded/{name}"] = metric.excluded
-            if metric.mean is not None:
-                summary[f"eval/mean/{name}"] = metric.mean
-                summary[f"eval/std/{name}"] = metric.std
-                # Retain existing sweep objective names, now representing the mean.
-                summary[f"eval/{name}"] = metric.mean
+            summary[f"eval/mean/{name}"] = metric.mean
+            summary[f"eval/std/{name}"] = metric.std
+            # Explicit nulls also clear a previous checkpoint's unavailable KPI.
+            summary[f"eval/{name}"] = metric.mean
         self.run.log({"eval/episodes": wandb.Table(dataframe=pd.DataFrame(rows)), **summary})
         self.run.summary.update(summary)
