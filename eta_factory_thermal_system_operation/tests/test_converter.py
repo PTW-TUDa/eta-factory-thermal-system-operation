@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from eta_factory_thermal_system_operation.tests.helpers import make_observation
 from eta_factory_thermal_system_operation.utils.mbc_utils.components import (
     converter as converter_module,
@@ -70,6 +72,48 @@ def test_converter_trade_returns_sell_orders(experiment_config):
     msgs = agent.trade({"product_type": 3600, "lead_time": 0})
     assert all(m["order_type"] == "sell" for m in msgs)
     assert all(m["reciever_id"] == "HNHT" for m in msgs)
+
+
+def test_heating_converter_requires_configured_electric_power_input(experiment_config):
+    agent = _make_converter(experiment_config)
+    del agent.agent_config["base_config"]["env_inputs"]["fElectricPower"]
+    obs = make_observation(time=0, **{"HNHT_CHP1System_WMZ32x_sensorState_fHeatEnergy": 0.0})
+    agent.get_state(obs, 0)
+
+    with pytest.raises(KeyError, match="fElectricPower"):
+        agent.trade({"product_type": 3600, "lead_time": 0})
+
+
+def test_cooling_converter_does_not_require_electric_power_input(experiment_config):
+    config = {
+        "base_config": {
+            "connections_markets": ["HNLT"],
+            "connections_traders": [],
+            "env_inputs": {"fHeatEnergy": "HNLT_OCTM_fHeatEnergy"},
+            "env_outputs": {},
+        },
+        "model_config": {
+            "capacity_model": "cooling_utility",
+            "pricing_model": "cool_producer_pricing",
+            "model_parameters": {
+                "min_acceptance_ratio": 0.0,
+                "product_allocation": [[0], [1, 1, 1]],
+                "nominal_thermal_power": 100.0,
+                "willingness_to_pay_ratio": 1.0,
+                "physical_heat_flow_direction": "withdrawal_positive",
+            },
+        },
+    }
+    agent = ConverterAgent("OuterCapillaryTubeMatsSystem", "converter", config, experiment_config)
+    agent.setup_agent()
+    obs = make_observation(time=0, HNLT_OCTM_fHeatEnergy=0.0)
+    agent.get_state(obs, 0)
+
+    messages = agent.trade({"product_type": 3600, "lead_time": 0})
+
+    assert "fElectricPower" not in config["base_config"]["env_inputs"]
+    assert all(message["order_type"] == "buy" for message in messages)
+    assert all(message["reciever_id"] == "HNLT" for message in messages)
 
 
 def test_converter_uses_explicit_constant_price_regime(experiment_config, monkeypatch):

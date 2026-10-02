@@ -352,7 +352,8 @@
                                                                                   ],
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate",
-                                                                             "fReturnTemperature":  "HNHT_localState_fLowerTemperature"
+                                                                             "fReturnTemperature":  "HNHT_localState_fLowerTemperature",
+                                                                             "fElectricPower":  "eta_without_hnht_hnlt_electric_power"
                                                                          },
                                                           "env_outputs":  {
                                                                               "bSetStatusOn":  "HNHT_CHP1System_control_bSetStatusOnAlgorithm",
@@ -424,7 +425,8 @@
                                                                                   ],
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate",
-                                                                             "fReturnTemperature":  "HNHT_localState_fLowerTemperature"
+                                                                             "fReturnTemperature":  "HNHT_localState_fLowerTemperature",
+                                                                             "fElectricPower":  "eta_without_hnht_hnlt_electric_power"
                                                                          },
                                                           "env_outputs":  {
                                                                               "bSetStatusOn":  "HNHT_CHP2System_control_bSetStatusOnAlgorithm",
@@ -496,7 +498,8 @@
                                                                                   ],
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate",
-                                                                             "fReturnTemperature":  "HNHT_localState_fLowerTemperature"
+                                                                             "fReturnTemperature":  "HNHT_localState_fLowerTemperature",
+                                                                             "fElectricPower":  "eta_without_hnht_hnlt_electric_power"
                                                                          },
                                                           "env_outputs":  {
                                                                               "bSetStatusOn":  "HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm",

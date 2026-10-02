@@ -26,6 +26,9 @@ from eta_factory_thermal_system_operation.utils.mbc_utils.models.quantity_models
 CONFIG_PATH = (
     Path(__file__).resolve().parents[1] / "eta_heating_networks" / "controller" / "eta_heating_networks_mbc_agents.json"
 )
+HNHT_ONLY_CONFIG_PATH = (
+    Path(__file__).resolve().parents[1] / "eta_hnht_only" / "controller" / "eta_hnht_only_mbc_agents.json"
+)
 
 
 @pytest.fixture(scope="module")
@@ -76,6 +79,33 @@ def test_every_baseline_agent_has_exactly_one_expected_market(mbc_config: dict[s
         "HeatExchanger1System": ["HNHT", "HNLT"],
         "HeatPump1System": ["HNHT", "HNLT"],
     }
+
+
+def test_heating_converters_use_multinetwork_electricity_observation(mbc_config: dict[str, object]) -> None:
+    converters = {agent["name"]: agent for agent in mbc_config["agents"] if agent["type"] == "converter"}
+    heating_converters = {
+        name: definition
+        for name, definition in converters.items()
+        if definition["config"]["model_config"]["capacity_model"] == "heating_utility"
+    }
+
+    assert set(heating_converters) == {"CHP1System", "CHP2System", "CondensingBoilerSystem"}
+    for definition in heating_converters.values():
+        assert definition["config"]["base_config"]["env_inputs"]["fElectricPower"] == (
+            "eta_without_hnht_hnlt_electric_power"
+        )
+    assert "fElectricPower" not in converters["OuterCapillaryTubeMatsSystem"]["config"]["base_config"]["env_inputs"]
+
+
+def test_hnht_only_heating_converter_electricity_observations_are_unchanged() -> None:
+    config = json.loads(HNHT_ONLY_CONFIG_PATH.read_text(encoding="utf-8"))
+    converters = [agent for agent in config["agents"] if agent["type"] == "converter"]
+
+    assert {agent["name"] for agent in converters} == {"CHP1System", "CHP2System", "CondensingBoilerSystem"}
+    for definition in converters:
+        assert definition["config"]["base_config"]["env_inputs"]["fElectricPower"] == (
+            "eta_without_hnht_electric_power"
+        )
 
 
 def test_all_configured_fmu_inputs_are_available_to_agents(mbc_config: dict[str, object]) -> None:
