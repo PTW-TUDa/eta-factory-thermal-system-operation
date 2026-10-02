@@ -163,6 +163,18 @@ def test_wandb_callback_resolves_sampled_architecture(monkeypatch, tmp_path: Pat
     assert fake_wandb.run.config["resolved_iql_config"] == resolved
 
 
+def test_unavailable_evaluation_clears_previous_checkpoint_metric(monkeypatch, tmp_path: Path) -> None:
+    fake_wandb = _FakeWandb()
+    monkeypatch.setattr(callbacks.importlib, "import_module", lambda name: fake_wandb)
+    callback = IQLWandbCallback(project="test-project", directory=tmp_path)
+    callback.start({}, _metadata(tmp_path))
+    metric = "eval_primary/costs_of_thermal_energy"
+    callback.on_evaluation_end({metric: 0.1}, step=50_000)
+    callback.on_evaluation_end({metric: float("nan")}, step=100_000)
+    assert fake_wandb.run.summary[metric] is None
+    assert fake_wandb.run.logged[-1][metric] is None
+
+
 def test_wandb_sweep_coordinator_owns_sweep_api(monkeypatch, tmp_path: Path) -> None:
     fake_wandb = _FakeWandb()
     monkeypatch.setattr(callbacks.importlib, "import_module", lambda name: fake_wandb)

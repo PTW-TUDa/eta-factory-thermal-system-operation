@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from eta_factory_thermal_system_operation.paths import WANDB_ROOT
+from eta_factory_thermal_system_operation.utils.evaluation_utils.results import metrics_with_nulls
 from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import dataset_sha256
 
 logger = logging.getLogger(__name__)
@@ -309,7 +310,7 @@ class IQLWandbCallback(IQLTrainingCallback):
 
         if self._run is None:
             return
-        numeric_metrics = {name: float(value) for name, value in metrics.items()}
+        numeric_metrics = metrics_with_nulls({name: float(value) for name, value in metrics.items()})
         if step is not None:
             numeric_metrics["trainer/step"] = step
         self._run.log(numeric_metrics)

@@ -107,11 +107,10 @@ finishes a whole vector step, so up to `n_environments - 1` extra completions
 can occur; all are retained. With equal-length episodes, 32 episodes on
 16 workers take two completion batches in the randomized scenario.
 
-HNHT declares metric-specific `-1` sentinels alongside `EpisodeEvaluator`:
-CHP mean runtimes, thermal/overall energy efficiency, and CO2 per unit of
-thermal energy. Aggregation excludes those values, while preserving negative
-rewards and costs. Raw sentinel values remain in episode results. Nonfinite
-values are excluded from numeric aggregation.
+Unavailable CHP mean runtimes, thermal/overall energy efficiencies, and cost/CO2
+ratios use `NaN` in calculations and `null` in JSON. Null and nonfinite values
+are excluded from numeric aggregation and counted as excluded, including when
+every episode is unavailable.
 
 Existing historical files are not rewritten. The separate
 `evaluate_episode_over_time.py` replay workflow retains its interval selection,

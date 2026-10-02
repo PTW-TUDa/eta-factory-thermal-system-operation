@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,6 +25,7 @@ def test_iql_checkpoint_metrics_use_requested_categories() -> None:
         }
     )
 
+    assert math.isnan(metrics.pop("eval_secondary/energy_efficiency/thermal_energy_efficiency"))
     assert metrics == {
         "eval_primary/reward_total": 10.0,
         "eval_reward/reward_total": 10.0,

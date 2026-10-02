@@ -7,6 +7,7 @@ logger = logging.getLogger(__name__)
 
 SECONDS_PER_HOUR = 3600
 FROM_JOULE_TO_KWH = 1 / 3.6e6
+MIN_THERMAL_ENERGY_KWH = 1e-6
 
 
 def sim2real_mbe(simulation: np.array, real: np.array) -> float:
@@ -124,7 +125,9 @@ def calculate_total_energy_consumption(power: np.array, sampling_time: float) ->
     return (power * sampling_time_in_hours).sum()
 
 
-def costs_of_thermal_energy(costs: float, thermal_energy_produced: float) -> float:
+def costs_of_thermal_energy(
+    costs: float, thermal_energy_produced: float, *, min_thermal_energy_kwh: float = MIN_THERMAL_ENERGY_KWH
+) -> float:
     """
     This metric calculates the relative energy costs, which defines the relationship between overall energy costs and
     thermal energy produced within the supply system.
@@ -132,14 +135,16 @@ def costs_of_thermal_energy(costs: float, thermal_energy_produced: float) -> flo
     Parameters:
         costs (float): Energy costs and other costs in € (costs are positive, remuneration is negative).
         thermal_energy_produced (float): Thermal energy produced in kWh.
+        min_thermal_energy_kwh (float): Production at or below this threshold is treated as zero.
 
     Returns:
-        float: costs per thermal energy produced in €/kWh.
+        float: Costs per thermal energy produced in €/kWh, or NaN for unavailable production.
 
     """
-    if thermal_energy_produced == 0:
-        logger.warning("No thermal energy produced. Metric calculation not possible.")
-        return float("inf")
+    if not math.isfinite(min_thermal_energy_kwh) or min_thermal_energy_kwh < 0:
+        raise ValueError("min_thermal_energy_kwh must be finite and nonnegative.")
+    if not math.isfinite(thermal_energy_produced) or thermal_energy_produced <= min_thermal_energy_kwh:
+        return float("nan")
 
     return costs / thermal_energy_produced
 
@@ -311,7 +316,7 @@ def mean_runtime(bstatuson: np.ndarray, sampling_time: float) -> float:
         sampling_time (float): Sampling time in seconds.
 
     Returns:
-        float: Mean runtime in hours. Returns -1 if no complete runtime can be calculated.
+        float: Mean runtime in hours. Returns NaN if no complete runtime can be calculated.
     """
     runtimes = []
     i = 0
@@ -330,7 +335,7 @@ def mean_runtime(bstatuson: np.ndarray, sampling_time: float) -> float:
             i += 1
 
     if len(runtimes) == 0:
-        return -1
+        return float("nan")
 
     return float(np.mean(runtimes))
 

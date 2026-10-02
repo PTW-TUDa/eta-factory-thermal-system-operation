@@ -6,6 +6,7 @@ import pandas as pd
 
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils import metrics
+from eta_factory_thermal_system_operation.utils.evaluation_utils.results import metrics_with_nulls
 
 
 def np_encoder(obj):
@@ -162,17 +163,14 @@ class EpisodeEvaluator:
         thermal_consumption = thermal_totals["energy_thermal_consumed"]
         thermal_stored = thermal_totals["energy_thermal_stored"]
 
-        if gas_energy_consumption + el_energy_consumption == 0:
-            thermal_energy_efficiency = -1
-            overall_energy_efficiency = -1
+        energy_input = gas_energy_consumption + el_energy_consumption
+        if not np.isfinite(energy_input) or energy_input <= metrics.MIN_THERMAL_ENERGY_KWH:
+            thermal_energy_efficiency = float("nan")
+            overall_energy_efficiency = float("nan")
         else:
-            thermal_energy_efficiency = (
-                (thermal_consumption + thermal_stored) / (gas_energy_consumption + el_energy_consumption) * 100
-            )
+            thermal_energy_efficiency = (thermal_consumption + thermal_stored) / energy_input * 100
             overall_energy_efficiency = (
-                (thermal_consumption + thermal_stored + el_energy_production)
-                / (gas_energy_consumption + el_energy_consumption)
-                * 100
+                (thermal_consumption + thermal_stored + el_energy_production) / energy_input * 100
             )
 
         return {
@@ -366,10 +364,13 @@ class EpisodeEvaluator:
         )
         co2_emissions_sum = co2_emissions_electrical + co2_emissions_gas
 
-        if thermal_totals["energy_thermal_produced"] > 0:
+        if (
+            np.isfinite(thermal_totals["energy_thermal_produced"])
+            and thermal_totals["energy_thermal_produced"] > metrics.MIN_THERMAL_ENERGY_KWH
+        ):
             co2_of_thermal_energy = co2_emissions_sum / thermal_totals["energy_thermal_produced"]
         else:
-            co2_of_thermal_energy = -1.0
+            co2_of_thermal_energy = float("nan")
 
         return {
             "CO2_emissions_electrical_kg": co2_emissions_electrical,
@@ -397,7 +398,7 @@ class EpisodeEvaluator:
             metrics.mean_runtime(self.episode_df["HNHT_CHP2System_CHP_bStatusOn"], self.sampling_time)
         )
         valid_runtimes = [runtime for runtime in (mean_runtime_chp1, mean_runtime_chp2) if runtime > 0]
-        mean_runtime_chp = float(np.mean(valid_runtimes)) if valid_runtimes else -1.0
+        mean_runtime_chp = float(np.mean(valid_runtimes)) if valid_runtimes else float("nan")
 
         return {
             "n_chp1_runtime_violation": int(n_runtime_violation_chp1),
@@ -532,7 +533,7 @@ class EpisodeEvaluator:
         if self.path_results is None:
             raise ValueError("path_results is None, cannot save evaluation dict to file.")
         with Path.open(Path(self.path_results) / save_name, "w") as f:
-            json.dump(result_dict, f, indent=4, default=np_encoder)
+            json.dump(metrics_with_nulls(result_dict), f, indent=4, default=np_encoder, allow_nan=False)
 
     def evaluate_hnht_only_sim2real_gap(self, real_scenario_path: Path, save_name: Path | None = None) -> dict:
         # Simulation
