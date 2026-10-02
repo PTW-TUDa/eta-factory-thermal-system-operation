@@ -236,7 +236,7 @@ def test_hnlt_system_operator_buys_below_and_sells_above_mode_target() -> None:
 def test_scenario_alias_uses_multinetwork_electricity_name(mbc_config: dict[str, object]) -> None:
     experiment_path = CONFIG_PATH.parents[1] / "experiments" / "mbc" / "config.json"
     experiment = json.loads(experiment_path.read_text(encoding="utf-8"))
-    scenario = experiment["environment_specific"]["scenario_files"][0]
+    scenario = experiment["settings"]["scenario_files"][0]
 
     assert scenario["rename_cols"] == {"eta_without_hnht_electric_power": "eta_without_hnht_hnlt_electric_power"}
     assert mbc_config["environment_specific"]["electricity_demand_signal"] == "eta_without_hnht_hnlt_electric_power"
