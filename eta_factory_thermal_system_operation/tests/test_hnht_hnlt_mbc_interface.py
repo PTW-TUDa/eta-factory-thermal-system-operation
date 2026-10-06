@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import csv
 from pathlib import Path
+from types import SimpleNamespace
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
+import numpy as np
 import pytest
+from eta_ctrl.envs import BaseEnv, StateConfig
 
 from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.mbc_interface import (
     AUTOMATIC_STATE_VARIABLES_PATH,
@@ -22,6 +25,16 @@ from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_u
 
 MBC_STATE_VARIABLES_PATH = (
     Path(__file__).resolve().parents[1] / "eta_heating_networks" / "experiments" / "mbc" / "state_variables.csv"
+)
+ALGORITHM_MODE_COMPONENTS = (
+    "HNHT.CHP1System",
+    "HNHT.CHP2System",
+    "HNHT.CondensingBoilerSystem",
+    "HNHT.VSIStorageSystem",
+    "HNLT.HVFASystem",
+    "HNLT.OuterCapillaryTubeMats",
+    "HNHT_HNLT.HeatExchanger1System",
+    "HNHT_HNLT.HeatPump1System",
 )
 HP_DIAGNOSTIC_OBSERVATIONS = {
     "diagnostic_HP_internal_bAlgorithmPermission": "HNHT_HNLT.HeatPump1System.bAlgorithmPermission",
@@ -114,6 +127,84 @@ def test_hp_diagnostics_are_read_only_fmu_outputs(
         assert row["is_ext_input"] == ""
         assert row["is_ext_output"].lower() == "true"
         assert ext_id in fmu_variables
+
+
+@pytest.mark.parametrize("component", ALGORITHM_MODE_COMPONENTS)
+def test_algorithm_mode_uses_existing_hnht_scenario_activation_pattern(
+    component: str,
+    fmu_variables: dict[str, dict[str, str | None]],
+) -> None:
+    ext_id = f"{component}.control.bAlgorithmModeActivated"
+    name = ext_id.replace(".", "_")
+    row = _read_state_variables(MBC_STATE_VARIABLES_PATH)[name]
+    reference = _read_state_variables(HNHT_ONLY_MBC_STATE_VARIABLES_PATH)[
+        "HNHT_CHP1System_control_bAlgorithmModeActivated"
+    ]
+
+    assert row["ext_id"] == ext_id
+    assert {key: value for key, value in row.items() if key not in {"name", "ext_id"}} == {
+        key: value for key, value in reference.items() if key not in {"name", "ext_id"}
+    }
+    assert row["is_agent_action"] == ""
+    assert row["is_agent_observation"] == ""
+    assert row["is_ext_input"] == "True"
+    assert row["from_scenario"] == "True"
+    assert row["scenario_id"] == "bsetstatusonalgorithm"
+    assert fmu_variables[ext_id] == {
+        "causality": "parameter",
+        "variability": "tunable",
+        "scalar_type": "Real",
+        "unit": None,
+    }
+
+
+@pytest.mark.parametrize("scenario_activation", [0.0, 1.0])
+def test_state_config_forwards_activation_without_changing_actions_or_permissions(
+    scenario_activation: float,
+) -> None:
+    config = StateConfig.from_file(
+        root_path=MBC_STATE_VARIABLES_PATH.parent,
+        filename=MBC_STATE_VARIABLES_PATH.name,
+    )
+    activation_names = {
+        f"{component}.control.bAlgorithmModeActivated".replace(".", "_") for component in ALGORITHM_MODE_COMPONENTS
+    }
+    assert len(config.actions) == 16
+    assert activation_names <= set(config.ext_inputs)
+    assert activation_names.isdisjoint(config.actions)
+    assert activation_names.isdisjoint(config.observations)
+    state = {name: np.array([0.0]) for name in config.ext_inputs}
+    for name in activation_names:
+        assert config.vars[name].from_scenario
+        assert config.vars[name].scenario_id == "bsetstatusonalgorithm"
+        state[name] = np.array([scenario_activation])
+
+    environment = SimpleNamespace(state_config=config, state=state)
+    inputs = BaseEnv.get_external_inputs(environment)
+
+    for component in ALGORITHM_MODE_COMPONENTS:
+        assert inputs[f"{component}.control.bAlgorithmModeActivated"] == scenario_activation
+        assert inputs[f"{component}.control.bSetStatusOnAlgorithm"] == 0.0
+    assert not any("bAlgorithmPermission" in name for name in inputs)
+
+
+def test_local_scenario_supplies_algorithm_mode_activation() -> None:
+    if not SCENARIO_DATA_PATH.exists():
+        pytest.skip("External HNHT/HNLT scenario CSV is intentionally not versioned")
+    with SCENARIO_DATA_PATH.open(encoding="utf-8-sig", newline="") as scenario_file:
+        first_row = next(csv.DictReader(scenario_file, delimiter=";"))
+    assert float(first_row["bsetstatusonalgorithm"]) == 1.0
+
+
+def test_hnht_only_activation_entries_remain_scenario_driven() -> None:
+    state_variables = _read_state_variables(HNHT_ONLY_MBC_STATE_VARIABLES_PATH)
+    for component in ALGORITHM_MODE_COMPONENTS[:4]:
+        name = f"{component}.control.bAlgorithmModeActivated".replace(".", "_")
+        row = state_variables[name]
+        assert row["is_agent_action"] == ""
+        assert row["is_ext_input"] == "True"
+        assert row["from_scenario"] == "True"
+        assert row["scenario_id"] == "bsetstatusonalgorithm"
 
 
 def test_contract_covers_planned_hnht_hnlt_agents() -> None:

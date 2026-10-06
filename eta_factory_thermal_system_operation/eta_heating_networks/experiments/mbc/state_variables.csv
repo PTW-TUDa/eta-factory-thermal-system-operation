@@ -15,6 +15,14 @@ HNLT_HVFASystem_control_bSetStatusOnAlgorithm;True;;HNLT.HVFASystem.control.bSet
 HNLT_HVFASystem_localSetParameters_bLoadingAlgorithm;True;;HNLT.HVFASystem.localSetParameters.bLoadingAlgorithm;True;;;;;;0;1;;
 HNLT_OuterCapillaryTubeMats_control_bSetStatusOnAlgorithm;True;;HNLT.OuterCapillaryTubeMats.control.bSetStatusOnAlgorithm;True;;;;;;0;1;;
 HNLT_OuterCapillaryTubeMats_setSetPoint_fSetPointAlgorithm;True;;HNLT.OuterCapillaryTubeMats.setSetPoint.fSetPointAlgorithm;True;;;;;;0;100;;
+HNHT_CHP1System_control_bAlgorithmModeActivated;;;HNHT.CHP1System.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;
+HNHT_CHP2System_control_bAlgorithmModeActivated;;;HNHT.CHP2System.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;
+HNHT_CondensingBoilerSystem_control_bAlgorithmModeActivated;;;HNHT.CondensingBoilerSystem.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;
+HNHT_VSIStorageSystem_control_bAlgorithmModeActivated;;;HNHT.VSIStorageSystem.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;
+HNLT_HVFASystem_control_bAlgorithmModeActivated;;;HNLT.HVFASystem.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;
+HNLT_OuterCapillaryTubeMats_control_bAlgorithmModeActivated;;;HNLT.OuterCapillaryTubeMats.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;
+HNHT_HNLT_HeatExchanger1System_control_bAlgorithmModeActivated;;;HNHT_HNLT.HeatExchanger1System.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;
+HNHT_HNLT_HeatPump1System_control_bAlgorithmModeActivated;;;HNHT_HNLT.HeatPump1System.control.bAlgorithmModeActivated;True;;True;bsetstatusonalgorithm;;;;;;
 T_ambient;;True;T_ambient;True;;True;t_amb;;;-273.15;273.15;;
 fHeatFlowRate_CentralMachineHeating_HNHT;;True;fHeatFlowRate_CentralMachineHeatingHNHT;True;;True;hnht_central_machine_heating_thermal_load;;;;;;
 VolumeFlow_CentralMachineHeating_HNHT;;;fVolumeFlowRate_CentralMachineHeatingHNHT;True;;True;hnht_central_machine_heating_volume_flow;;;;;;
