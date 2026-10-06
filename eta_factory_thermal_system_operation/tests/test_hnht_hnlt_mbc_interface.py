@@ -86,6 +86,83 @@ HP_DIAGNOSTIC_OBSERVATIONS = {
 }
 
 
+HP_PHYSICAL_DIAGNOSTIC_OBSERVATIONS = {
+    "diagnostic_HP_internal_controlChiller_bSetStatusOn": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.controlChiller.bSetStatusOn"
+    ),
+    "diagnostic_HP_internal_controlChiller_nControlMode": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.controlChiller.nControlMode"
+    ),
+    "diagnostic_HP_internal_controlChiller_fSetPoint": ("HNHT_HNLT.HeatPump1System.HeatPump.controlChiller.fSetPoint"),
+    "diagnostic_HP_internal_controlChiller_fSetPointInternal": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.controlChiller.fSetPointInternal"
+    ),
+    "diagnostic_HP_internal_physical_bStatusOn": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.bStatusOn"
+    ),
+    "diagnostic_HP_internal_physical_fSetPoint": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.fSetPoint"
+    ),
+    "diagnostic_HP_internal_physical_fOperatingPoint": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.fOperatingPoint"
+    ),
+    "diagnostic_HP_internal_conditionCheck_fSetPointInternal": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.conditionCheck.fSetPointInternal"
+    ),
+    "diagnostic_HP_internal_conditionCheck_T1": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.conditionCheck.T1"
+    ),
+    "diagnostic_HP_internal_conditionCheck_T2": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.conditionCheck.T2"
+    ),
+    "diagnostic_HP_internal_conditionCheck_T1_min": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.conditionCheck.T1_min"
+    ),
+    "diagnostic_HP_internal_conditionCheck_T1_max": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.conditionCheck.T1_max"
+    ),
+    "diagnostic_HP_internal_conditionCheck_T2_min": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.conditionCheck.T2_min"
+    ),
+    "diagnostic_HP_internal_conditionCheck_T2_max": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.conditionCheck.T2_max"
+    ),
+    "diagnostic_HP_internal_physical_status_threshold": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.greaterEqualThreshold.threshold"
+    ),
+    "diagnostic_HP_internal_physical_rise_time": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.firstOrder.T"
+    ),
+    "diagnostic_HP_internal_controlChiller_temperature_chiller": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.controlChiller.fTemperatureExternal_Chiller"
+    ),
+    "diagnostic_HP_internal_controlChiller_temperature_heatPump": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.controlChiller.fTemperatureExternal_HeatPump"
+    ),
+    "diagnostic_HP_internal_controlChiller_chiller_controlError": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.controlChiller.PID_FeedTemperature_Chiller.controlError"
+    ),
+    "diagnostic_HP_internal_controlChiller_chiller_output": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.controlChiller.PID_FeedTemperature_Chiller.y"
+    ),
+    "diagnostic_HP_internal_controlChiller_heatPump_controlError": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.controlChiller.PID_FeedTemperature_HeatPump.controlError"
+    ),
+    "diagnostic_HP_internal_controlChiller_heatPump_output": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.controlChiller.PID_FeedTemperature_HeatPump.y"
+    ),
+    "diagnostic_HP_internal_controlChiller_selected_output": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.controlChiller.switch.u1"
+    ),
+    "diagnostic_HP_internal_physical_source_mass_flow": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.port_a.m_flow"
+    ),
+    "diagnostic_HP_internal_physical_sink_mass_flow": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.compressionChiller_Physical.port_a1.m_flow"
+    ),
+}
+
+
 def _read_state_variables(path: Path) -> dict[str, dict[str, str]]:
     with path.open(encoding="utf-8", newline="") as state_file:
         return {row["name"]: row for row in csv.DictReader(state_file, delimiter=";")}
@@ -127,6 +204,51 @@ def test_hp_diagnostics_are_read_only_fmu_outputs(
         assert row["is_ext_input"] == ""
         assert row["is_ext_output"].lower() == "true"
         assert ext_id in fmu_variables
+
+
+@pytest.mark.parametrize(("name", "ext_id"), HP_PHYSICAL_DIAGNOSTIC_OBSERVATIONS.items())
+def test_hp_physical_diagnostics_are_read_only_fmu_outputs(
+    name: str,
+    ext_id: str,
+    fmu_variables: dict[str, dict[str, str | None]],
+) -> None:
+    row = _read_state_variables(MBC_STATE_VARIABLES_PATH)[name]
+    assert row["ext_id"] == ext_id
+    assert row["is_ext_output"] == "True"
+    for flag in ("is_agent_action", "is_agent_observation", "is_ext_input", "from_scenario"):
+        assert row[flag] == ""
+    assert ext_id in fmu_variables
+
+
+def test_hp_physical_command_and_status_alias_chain() -> None:
+    with ZipFile(SIMULATION_FMU_PATH) as archive:
+        root = ElementTree.fromstring(archive.read("modelDescription.xml"))
+    references = {
+        variable.attrib["name"]: variable.attrib["valueReference"]
+        for variable in root.findall("./ModelVariables/ScalarVariable")
+    }
+    prefix = "HNHT_HNLT.HeatPump1System.HeatPump."
+    alias_groups = (
+        ("selectControlMode.bSetStatusOn", "controlChiller.bSetStatusOn"),
+        (
+            "controlChiller.fSetPointInternal",
+            "compressionChiller_Physical.fSetPoint",
+            "compressionChiller_Physical.firstOrder.u",
+        ),
+        (
+            "compressionChiller_Physical.fOperatingPoint",
+            "compressionChiller_Physical.firstOrder.y",
+            "compressionChiller_Physical.conditionCheck.fSetPoint",
+            "compressionChiller_Physical.greaterEqualThreshold.u",
+        ),
+        ("bStatusOn", "compressionChiller_Physical.bStatusOn", "compressionChiller_Physical.greaterEqualThreshold.y"),
+        ("compressionChiller_Physical.conditionCheck.T1", "compressionChiller_Physical.temperature_cool_in.T"),
+        ("compressionChiller_Physical.conditionCheck.T2", "compressionChiller_Physical.temperature_heat_in.T"),
+        ("controlChiller.fTemperatureExternal_Chiller", "fromKelvin1.Celsius"),
+        ("controlChiller.fTemperatureExternal_HeatPump", "fromKelvin.Celsius"),
+    )
+    for group in alias_groups:
+        assert len({references[prefix + suffix] for suffix in group}) == 1
 
 
 @pytest.mark.parametrize("component", ALGORITHM_MODE_COMPONENTS)
