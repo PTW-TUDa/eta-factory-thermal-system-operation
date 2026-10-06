@@ -20,6 +20,58 @@ from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_u
     iter_variables,
 )
 
+MBC_STATE_VARIABLES_PATH = (
+    Path(__file__).resolve().parents[1] / "eta_heating_networks" / "experiments" / "mbc" / "state_variables.csv"
+)
+HP_DIAGNOSTIC_OBSERVATIONS = {
+    "diagnostic_HP_internal_bAlgorithmPermission": "HNHT_HNLT.HeatPump1System.bAlgorithmPermission",
+    "diagnostic_HP_internal_top_selectControlMode_bSetStatusOn": (
+        "HNHT_HNLT.HeatPump1System.selectControlMode.bSetStatusOn"
+    ),
+    "diagnostic_HP_internal_systemFlowControl_bSetStatusOn": (
+        "HNHT_HNLT.HeatPump1System.systemFlowControl.bSetStatusOn"
+    ),
+    "diagnostic_HP_internal_systemFlowControl_component1_bSetStatusOn": (
+        "HNHT_HNLT.HeatPump1System.systemFlowControl.bSetStatusOn_Components[1]"
+    ),
+    "diagnostic_HP_internal_systemFlowControl_component2_bSetStatusOn": (
+        "HNHT_HNLT.HeatPump1System.systemFlowControl.bSetStatusOn_Components[2]"
+    ),
+    "diagnostic_HP_internal_systemFlowControl_component3_bSetStatusOn": (
+        "HNHT_HNLT.HeatPump1System.systemFlowControl.bSetStatusOn_Components[3]"
+    ),
+    "diagnostic_HP_internal_heatPump_bSetStatusOnAutomatic": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.bSetStatusOnAutomatic"
+    ),
+    "diagnostic_HP_internal_heatPump_selectControlMode_bSetStatusOn": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.selectControlMode.bSetStatusOn"
+    ),
+    "diagnostic_HP_internal_heatPump_control_bSetStatusOnAlgorithm": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.control.bSetStatusOnAlgorithm"
+    ),
+    "diagnostic_HP_internal_heatPump_bStatusOn": "HNHT_HNLT.HeatPump1System.HeatPump.bStatusOn",
+    "diagnostic_HP_internal_pu242_bSetStatusOnAutomatic": ("HNHT_HNLT.HeatPump1System.PU242.bSetStatusOnAutomatic"),
+    "diagnostic_HP_internal_pu242_selectControlMode_bSetStatusOn": (
+        "HNHT_HNLT.HeatPump1System.PU242.selectControlMode.bSetStatusOn"
+    ),
+    "diagnostic_HP_internal_pu242_control_bSetStatusOnAlgorithm": (
+        "HNHT_HNLT.HeatPump1System.PU242.control.bSetStatusOnAlgorithm"
+    ),
+    "diagnostic_HP_internal_pu242_bStatusOn": "HNHT_HNLT.HeatPump1System.PU242.bStatusOn",
+    "diagnostic_HP_internal_heatPump_selectLocalControlMode_nControlMode": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.selectLocalControlMode.nControlMode"
+    ),
+    "diagnostic_HP_internal_heatPump_localSetParameters_nControlModeAlgorithm": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.localSetParameters.nControlModeAlgorithm"
+    ),
+    "diagnostic_HP_internal_heatPump_selectSetPoint_fSetPoint": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.selectSetPoint.fSetPoint"
+    ),
+    "diagnostic_HP_internal_heatPump_setSetPoint_fSetPointAlgorithm": (
+        "HNHT_HNLT.HeatPump1System.HeatPump.setSetPoint.fSetPointAlgorithm"
+    ),
+}
+
 
 def _read_state_variables(path: Path) -> dict[str, dict[str, str]]:
     with path.open(encoding="utf-8", newline="") as state_file:
@@ -46,6 +98,22 @@ def fmu_variables() -> dict[str, dict[str, str | None]]:
             "unit": scalar.attrib.get("unit"),
         }
     return variables
+
+
+def test_hp_diagnostics_are_read_only_fmu_outputs(
+    fmu_variables: dict[str, dict[str, str | None]],
+) -> None:
+    state_variables = _read_state_variables(MBC_STATE_VARIABLES_PATH)
+
+    assert len(HP_DIAGNOSTIC_OBSERVATIONS) == 18
+    for name, ext_id in HP_DIAGNOSTIC_OBSERVATIONS.items():
+        row = state_variables[name]
+        assert row["ext_id"] == ext_id
+        assert row["is_agent_action"] == ""
+        assert row["is_agent_observation"] == ""
+        assert row["is_ext_input"] == ""
+        assert row["is_ext_output"].lower() == "true"
+        assert ext_id in fmu_variables
 
 
 def test_contract_covers_planned_hnht_hnlt_agents() -> None:
