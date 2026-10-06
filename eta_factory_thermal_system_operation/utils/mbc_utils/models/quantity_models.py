@@ -86,11 +86,19 @@ def storage(parameters: dict[str, Any]) -> dict[str, np.ndarray | float]:
 
 def demand_prescribed(parameters: dict[str, Any]) -> dict[str, np.ndarray]:
     demand = parameters["model_inputs"]["demand"]
-    cleared_power = max(
-        np.array(parameters["model_inputs"]["cleared_energy_pos"])
-        - np.array(parameters["model_inputs"]["cleared_energy_neg"])
-    ) / (parameters["model_inputs"]["trading_time"] / 3600)
-    thermal_power = max(0, demand - cleared_power) if demand > 0 else min(0, demand - cleared_power)
+    trading_interval_hours = parameters["model_inputs"]["trading_time"] / 3600
+    net_cleared_power = (
+        np.array(parameters["model_inputs"]["cleared_energy_neg"])
+        - np.array(parameters["model_inputs"]["cleared_energy_pos"])
+    ) / trading_interval_hours
+    # A product must cover every slot: positive demand uses the minimum signed coverage,
+    # while negative demand uses the maximum (least coverage in the negative direction).
+    if demand > 0:
+        thermal_power = max(0.0, demand - min(net_cleared_power))
+    elif demand < 0:
+        thermal_power = min(0.0, demand - max(net_cleared_power))
+    else:
+        thermal_power = 0.0
     thermal_energy_min = thermal_power * parameters["model_inputs"]["product_type"] / 3600
     thermal_energy = thermal_energy_min * parameters["model_inputs"]["product_allocation"]
     return {

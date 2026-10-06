@@ -4,6 +4,10 @@ These tests describe the current implementation, including behavior that may
 look surprising. They are the regression baseline for extracting shared MBC
 utilities; they are not a specification for the future observation adapter.
 
+Track-1 correctness exceptions: residual fixtures use BUY -> cleared_energy_neg
+and SELL -> cleared_energy_pos, and clearing assertions enforce configured MAR.
+The observation interpretation and controller configuration remain unchanged.
+
 The later ``eta_heating_networks`` adapter has a separate, authoritative sign
 requirement which is not implemented on this branch yet:
 
@@ -180,8 +184,8 @@ def test_consumer_meter_delta_to_order_characterization(
 @pytest.mark.parametrize(
     ("delta_kwh", "cleared_field", "expected_type", "expected_quantity_kwh"),
     [
-        (-2.0, "cleared_energy_pos", "buy", 1.0),
-        (2.0, "cleared_energy_neg", "sell", 1.0),
+        (-2.0, "cleared_energy_neg", "buy", 1.0),
+        (2.0, "cleared_energy_pos", "sell", 1.0),
     ],
 )
 def test_consumer_order_is_residual_after_previously_cleared_energy(
@@ -268,14 +272,20 @@ def test_converter_get_state_requires_configured_thermal_signal(experiment_confi
         agent.get_state(observation, 0)
 
 
-def test_observation_to_orders_to_uniform_market_result(experiment_config):
+@pytest.mark.parametrize(
+    ("meter_delta", "expected_buy_quantity", "expected_cleared_quantity"),
+    [(-1.0, 4.0, 0.0), (-3.25, 13.0, 12.691)],
+)
+def test_observation_to_orders_to_uniform_market_result(
+    experiment_config, meter_delta, expected_buy_quantity, expected_cleared_quantity
+):
     """Deterministic no-FMU regression across agents, pricing, and clearing."""
     consumer = _make_consumer(experiment_config)
     converter = _make_converter(experiment_config)
     market = _make_market(experiment_config)
 
     consumer.get_state(make_observation(time=0, **{STATIC_HEATING_KEY: 100.0}), 0)
-    consumer.get_state(make_observation(time=30, **{STATIC_HEATING_KEY: 99.0}), 1)
+    consumer.get_state(make_observation(time=30, **{STATIC_HEATING_KEY: 100.0 + meter_delta}), 1)
     _observe_converter(converter)
 
     buy_order = consumer.trade(PRODUCT_1_HOUR)[0]
@@ -285,23 +295,30 @@ def test_observation_to_orders_to_uniform_market_result(experiment_config):
     trades = market.clear(PRODUCT_1_HOUR, experiment_time=30.0)
 
     expected_sell_price = (22.2 * 0.08 + 0.4 + 0.22) / 12.691
-    expected_clearing_price = (0.3 + expected_sell_price) / 2
+    expected_clearing_price = (0.3 + expected_sell_price) / 2 if expected_cleared_quantity else None
     assert buy_order["order_type"] == "buy"
-    assert buy_order["quantity"] == pytest.approx(4.0)
+    assert buy_order["quantity"] == pytest.approx(expected_buy_quantity)
     assert buy_order["price"] == 0.3
     assert sell_order["order_type"] == "sell"
     assert sell_order["quantity"] == pytest.approx(12.691)
     assert sell_order["price"] == pytest.approx(expected_sell_price)
-    assert len(trades) == 2
-    assert {trade["trade_type"] for trade in trades} == {"buy", "sell"}
-    assert all(trade["quantity"] == pytest.approx(4.0) for trade in trades)
-    assert all(trade["price"] == pytest.approx(expected_clearing_price) for trade in trades)
+    assert sell_order["min_acceptance_ratio"] == 1.0
+    if expected_cleared_quantity:
+        assert len(trades) == 2
+        assert {trade["trade_type"] for trade in trades} == {"buy", "sell"}
+        assert all(trade["quantity"] == pytest.approx(expected_cleared_quantity) for trade in trades)
+        assert all(trade["price"] == pytest.approx(expected_clearing_price) for trade in trades)
+    else:
+        assert trades == []
 
     result = market.trading_table_longtime[-1]
-    assert result["total_buy_qty"] == pytest.approx(4.0)
+    assert result["total_buy_qty"] == pytest.approx(expected_buy_quantity)
     assert result["total_sell_qty"] == pytest.approx(12.691)
-    assert result["total_cleared_qty"] == pytest.approx(4.0)
-    assert result["clearing_price"] == pytest.approx(expected_clearing_price)
+    assert result["total_cleared_qty"] == pytest.approx(expected_cleared_quantity)
+    if expected_clearing_price is None:
+        assert result["clearing_price"] is None
+    else:
+        assert result["clearing_price"] == pytest.approx(expected_clearing_price)
 
 
 def test_zero_quantity_consumer_order_is_suppressed_by_market(experiment_config):
