@@ -17,8 +17,18 @@ class HeatExchangerAgent(TraderAgent):
     """Market-coupled heat exchanger using Borst's asymmetric use-case semantics."""
 
     def get_state(self, observation: dict[str, float], control_step: int) -> None:
-        super().get_state(observation, control_step)
         flow_key = self.agent_config["base_config"]["env_inputs"]["fHeatFlowRate"]
+        # Complete the ending period before TraderAgent archives and shifts its slot.
+        if control_step == 0 and self.observations:
+            period_samples = int(self.trading_time / self.experiment_config["sampling_time"])
+            previous_samples = self.observations[-(period_samples - 1) :] if period_samples > 1 else []
+            powers = [abs(sample[flow_key]) for sample in previous_samples]
+            powers.append(abs(observation[flow_key]))
+            completed_energy = sum(powers) * self.experiment_config["sampling_time"] / 3600
+            self.trading_table[0]["real_energy_pos"] = completed_energy
+            self.trading_table[0]["real_energy_neg"] = completed_energy
+
+        super().get_state(observation, control_step)
         if control_step == 0:
             transferred_energy = 0.0
         else:
@@ -36,6 +46,30 @@ class HeatExchangerAgent(TraderAgent):
         quantities = heat_exchanger(physical)
         pricing = self._build_pricing_parameters(product, quantities)
         return heat_exchanger_pricing(pricing)
+
+    def _billing(self, msg: dict[str, Any]) -> None:
+        """Account for hot-side withdrawal and cold-side injection independently."""
+
+        if not self.trading_table_longtime:
+            return
+        hot_market, cold_market = self.agent_config["base_config"]["connections_markets"]
+        market = msg["system_id"]
+        if market not in {hot_market, cold_market}:
+            raise ValueError(f"Heat exchanger received balancing for unconnected market {market!r}.")
+
+        log = self.trading_table_longtime[-1]
+        cleared_energy = float(sum(log[f"{product}_{market}"] for product in self.products))
+        if market == hot_market:
+            energy_difference = log["real_energy_neg"] - cleared_energy
+        else:
+            energy_difference = cleared_energy - log["real_energy_pos"]
+        if np.isclose(energy_difference, 0.0, atol=1e-12):
+            energy_difference = 0.0
+
+        balancing_price = msg["price_pos"] if energy_difference >= 0 else msg["price_neg"]
+        suffix = "_" + market
+        log["cost_balancing_energy" + suffix] = balancing_price if energy_difference != 0 else 0.0
+        log["balancing_energy" + suffix] = energy_difference
 
     def set_actions(self) -> dict[str, float]:
         parameters = self.agent_config["model_config"]["model_parameters"]
