@@ -44,7 +44,7 @@ model HeatPump1System
   Modelica.Blocks.Sources.IntegerExpression integerExpression2(y=0) annotation (Placement(transformation(extent={{126,-40},{134,-30}})));
   Modelica.Blocks.Sources.IntegerExpression integerExpression5(y=0) annotation (Placement(transformation(extent={{26,30},{34,40}})));
   Modelica.Blocks.Sources.IntegerExpression integerExpression6(y=0) annotation (Placement(transformation(extent={{124,70},{132,80}})));
-  Modelica.Blocks.Sources.IntegerExpression integerExpression7(y=1) annotation (Placement(transformation(extent={{108,0},{116,10}})));
+  Modelica.Blocks.Sources.IntegerExpression integerExpression7(y=2) annotation (Placement(transformation(extent={{108,0},{116,10}})));
   Modelica.Blocks.Interfaces.RealOutput P_el "Output signal connector" annotation (Placement(transformation(extent={{100,30},{120,50}})));
   Modelica.Blocks.Math.Gain gain(k=1/1000) annotation (Placement(transformation(
         extent={{-2,-2},{2,2}},

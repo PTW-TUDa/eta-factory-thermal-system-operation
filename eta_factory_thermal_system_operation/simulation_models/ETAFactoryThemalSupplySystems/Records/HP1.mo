@@ -6,7 +6,7 @@ record HP1
     V_cool=0.05,
     T_in_heat_max=353.15,
     T_in_heat_min=273.15,
-    T_in_cool_max=313.15,
+    T_in_cool_max=323.15, //this value is 25 °C in the datasheet - however, the real system has a CN-switchover for ramp-up and real-world operations proofs this value to be > 25 °C.
     T_in_cool_min=273.15,
     u_min=0.01,
     P_th_cool_nominal=15990,
