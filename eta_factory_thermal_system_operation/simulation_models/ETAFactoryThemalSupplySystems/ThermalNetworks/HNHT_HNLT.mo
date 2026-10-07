@@ -89,7 +89,7 @@ equation
 
   HeatPump1System.bSetStatusOnAutomatic = controlAutomatic.bSetStatusOn_HeatPump;
   HeatPump1System.bAlgorithmPermission = controlAutomatic.bAlgorithmPermission_HNHT and controlAutomatic.bAlgorithmPermission_HNLT;
-  HeatPump1System.fSetPointAutomatic = 65 + 273.15; // hard set point (see SPS-Code)to get right preliminary flow temperature of heatpump
+  HeatPump1System.fSetPointAutomatic = 65;  // hard set point (see SPS-Code)to get right preliminary flow temperature of heatpump
   connect(HeatExchanger1System.port_b2, pipe8.port_a) annotation (Line(points={{60,8},{60,60}},       color={0,127,255}));
   connect(pipe8.port_b, port_b_HNLT_producer_feed) annotation (Line(points={{80,60},{80,100},{100,100}}, color={0,127,255}));
   connect(HeatExchanger1System.port_a2, pipe1.port_b) annotation (Line(points={{60,-12},{60,-60}},        color={0,127,255}));
