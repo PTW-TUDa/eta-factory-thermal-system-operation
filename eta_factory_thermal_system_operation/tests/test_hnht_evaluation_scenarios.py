@@ -12,8 +12,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
+from eta_ctrl.core import EtaCtrl
 
+import main as launcher
 from eta_factory_thermal_system_operation.eta_hnht_only.environment import eta_hnht_only_sim
+from eta_factory_thermal_system_operation.eta_hnht_only.evaluation import scenario_evaluation
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import (
     load_evaluation_scenario,
 )
@@ -52,15 +55,48 @@ def test_classic_scenario_preserves_fixed_fourteen_day_evaluation() -> None:
     assert settings["use_random_time_slice"] is False
     assert settings["episode_duration"] == 14 * 24 * 3600
     assert settings["sampling_time"] == 180
+    assert settings["scenario_files"][0]["path"] == "ETAFactory_HNHT_ScenarioData.csv"
     assert settings["environment"]["storage_initialization"]["values"]["buffer_upper"] == 60
     assert "render_plots" not in settings["environment"]
 
 
 def test_randomized_scenario_disables_plots_without_disabling_summaries() -> None:
-    scenario = load_evaluation_scenario("randomized_14_day")
-    environment = runner.EvaluationRunner(scenario).config_overwrite()["settings"]["environment"]
+    scenario = load_evaluation_scenario("randomized_7_day")
+    settings = runner.EvaluationRunner(scenario).config_overwrite()["settings"]
+    assert settings["episode_duration"] == 7 * 24 * 3600
+    assert settings["n_episodes_play"] == 32
+    assert settings["n_environments"] == 16
+    assert settings["scenario_files"][0]["path"] == "ETAFactory_HNHT_ScenarioData.csv"
+    environment = settings["environment"]
     assert environment["render_plots"] is False
     assert environment["save_evaluation_summary"] is True
+
+
+def test_launcher_applies_selected_scenario_after_script_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, Any] = {}
+
+    def fake_init(
+        _instance: Any,
+        config_name: str,
+        root_path: Path | None = None,
+        config_overwrite: dict[str, Any] | None = None,
+        config_relpath: Path | None = None,
+    ) -> None:
+        captured.update(config_name=config_name, overwrite=config_overwrite)
+
+    monkeypatch.setattr(EtaCtrl, "__init__", fake_init)
+    monkeypatch.setattr(scenario_evaluation, "load_evaluation_scenario", scenario_evaluation.load_evaluation_scenario)
+    launcher.install_scenario_override("randomized_7_day")
+    EtaCtrl("config", config_overwrite={"settings": {"n_environments": 1, "agent": {"keep": True}}})
+
+    settings = captured["overwrite"]["settings"]
+    assert settings["n_environments"] == 16
+    assert settings["agent"]["keep"] is True
+    assert settings["scenario_files"][0]["path"] == "ETAFactory_HNHT_ScenarioData.csv"
+    assert scenario_evaluation.HNHTEvaluationRunner("single_14_day").scenario.name == "randomized_7_day"
+
+    EtaCtrl("config")
+    assert captured["overwrite"]["settings"]["n_environments"] == 16
 
 
 def test_csv_sampler_keeps_six_temperatures_from_one_row(tmp_path: Path) -> None:
@@ -113,12 +149,62 @@ class FakeWandbRun:
         self.config = FakeConfig()
         self.summary: dict[str, float] = {}
         self.logged: list[dict[str, Any]] = []
+        self.finish_calls = 0
 
     def define_metric(self, *_args: Any, **_kwargs: Any) -> None:
         pass
 
     def log(self, values: dict[str, Any]) -> None:
         self.logged.append(values)
+
+    def finish(self) -> None:
+        self.finish_calls += 1
+
+
+@pytest.mark.parametrize("upload_error", [False, True])
+def test_evaluation_callback_owns_standalone_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, upload_error: bool
+) -> None:
+    wandb_run = FakeWandbRun()
+    init_options: list[dict[str, Any]] = []
+
+    def init(**kwargs: Any) -> FakeWandbRun:
+        init_options.append(kwargs)
+        return wandb_run
+
+    monkeypatch.setattr(wandb_reporting, "WANDB_ROOT", tmp_path / "wandb")
+    monkeypatch.setattr(wandb_reporting, "wandb", SimpleNamespace(init=init, Table=lambda dataframe: dataframe))
+    callback = wandb_reporting.WandbEvaluationCallback(
+        project="evaluation_project", entity="research", series_name="automatic", run_name="seed_123", tags=["test"]
+    )
+    assert not init_options
+    episodes = [EpisodeResult(1, 1, {}, {"reward_total": 10})]
+    result = EvaluationResult(
+        "single_14_day", 123, 1, {}, episodes, aggregate_metrics(episodes, {}), tmp_path / "x.json"
+    )
+    if upload_error:
+
+        def fail(_values: dict[str, Any]) -> None:
+            raise RuntimeError("W&B upload failed")
+
+        wandb_run.log = fail  # type: ignore[method-assign]
+        with pytest.raises(RuntimeError, match="W&B upload failed"):
+            callback.on_evaluation_end(result)
+    else:
+        callback.on_evaluation_end(result)
+        assert wandb_run.summary["eval/reward_total"] == 10
+    assert len(init_options) == 1
+    assert init_options[0]["name"] == "automatic/seed_123"
+    assert init_options[0]["project"] == "evaluation_project"
+    assert init_options[0]["entity"] == "research"
+    assert init_options[0]["tags"] == ["test"]
+    assert wandb_run.finish_calls == 1
+    assert callback.run is None
+
+
+def test_evaluation_callback_requires_a_run_or_project() -> None:
+    with pytest.raises(ValueError, match="Provide a W&B run or a project"):
+        wandb_reporting.WandbEvaluationCallback()
 
 
 @pytest.mark.parametrize("upload", [False, True])
@@ -203,6 +289,7 @@ def test_runner_saves_local_results_before_optional_callback(
         assert list(table["episode"]) == [1, 2]
     else:
         assert not wandb_run.logged
+    assert wandb_run.finish_calls == 0
     with pytest.raises(FileExistsError, match="Results already exist"):
         evaluation.evaluate(experiment, series_name="test_series", run_name="test_run")
 
@@ -411,6 +498,19 @@ def test_unavailable_only_metric_has_no_fabricated_mean() -> None:
     assert summary[metric].count == 0
     assert summary[metric].mean is None
     assert summary[metric].std is None
+
+
+def test_unavailable_only_metric_clears_previous_wandb_summary(tmp_path: Path, monkeypatch) -> None:
+    run = FakeWandbRun()
+    metric = "costs/costs_of_thermal_energy"
+    run.summary[f"eval/{metric}"] = 0.1
+    monkeypatch.setattr(wandb_reporting, "wandb", SimpleNamespace(Table=lambda dataframe: dataframe))
+    episodes = [EpisodeResult(1, 1, {}, {metric: float("nan")})]
+    result = EvaluationResult(None, 123, 1, {}, episodes, aggregate_metrics(episodes, {}), tmp_path / "report.json")
+    wandb_reporting.WandbEvaluationCallback(run=run).on_evaluation_end(result)
+    assert run.summary[f"eval/{metric}"] is None
+    assert run.summary[f"eval/n/{metric}"] == 0
+    assert run.summary[f"eval/n_excluded/{metric}"] == 1
 
 
 def test_fixed_json_values_round_trip_without_changing_schema(tmp_path: Path) -> None:

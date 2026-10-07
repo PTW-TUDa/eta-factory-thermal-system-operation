@@ -28,6 +28,10 @@ detects the GPU with:
 poetry run python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
 ```
 
+### Get historical scenario data
+
+Simulation experiments require `ETAFactory_HNHT_ScenarioData.csv`. Download the historical HNHT scenario dataset from [TUDataLib](https://doi.org/10.48328/tudatalib-2210) and place the CSV at `eta_factory_thermal_system_operation/eta_hnht_only/data/ETAFactory_HNHT_ScenarioData.csv`. The file is external data and is not included in the repository.
+
 ### Install Git hooks
 
 For development, install the pre-commit hooks after either of the dependency

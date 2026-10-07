@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from eta_factory_thermal_system_operation.tests.helpers import make_observation
+from eta_factory_thermal_system_operation.utils.mbc_utils.base.messages import trade_msg
 from eta_factory_thermal_system_operation.utils.mbc_utils.components.consumer import ConsumerAgent
 from eta_factory_thermal_system_operation.utils.mbc_utils.forecasting import (
     data_sources as data_sources_module,
@@ -78,6 +79,30 @@ def test_consumer_get_state_uses_cumulative_energy(experiment_config):
     agent.get_state(obs0, 0)
     agent.get_state(obs1, 1)
     assert agent.trading_table[0]["real_energy_neg"] == 2.5
+
+
+@pytest.mark.parametrize(
+    ("meter_delta", "trade_type", "bucket", "expected_residual"),
+    [(2.5, "buy", "cleared_energy_neg", 1.5), (-2.5, "sell", "cleared_energy_pos", -1.5)],
+)
+def test_consumer_rebid_reduces_demand_after_clearing(
+    experiment_config, meter_delta, trade_type, bucket, expected_residual
+):
+    agent = _make_consumer(experiment_config)
+    agent.get_state(make_observation(time=0, **{"fHeatEnergy_StaticHeating": 100.0}), 0)
+    agent.get_state(make_observation(time=30, **{"fHeatEnergy_StaticHeating": 100.0 + meter_delta}), 1)
+    product = {"product_type": 900, "lead_time": 0}
+    initial_orders = agent.trade(product)
+    assert initial_orders[0]["order_type"] == trade_type
+    assert initial_orders[0]["quantity"] == pytest.approx(2.5)
+
+    agent.process_msg(trade_msg("HNHT", agent.name, 900, 0, trade_type, 1.0, 0.2))
+    assert agent.trading_table[0][bucket] == 1.0
+    residual_orders = agent.trade(product)
+
+    assert agent.min_demand == pytest.approx(expected_residual)
+    assert residual_orders[0]["order_type"] == trade_type
+    assert residual_orders[0]["quantity"] == pytest.approx(abs(expected_residual))
 
 
 def test_consumer_set_actions_returns_empty_when_no_outputs(experiment_config):

@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from copy import deepcopy
+
+import pytest
+
 from eta_factory_thermal_system_operation.utils.mbc_utils.base.messages import order_msg
 from eta_factory_thermal_system_operation.utils.mbc_utils.models.market_models import (
     double_auction,
@@ -10,6 +14,96 @@ from eta_factory_thermal_system_operation.utils.mbc_utils.models.market_models i
 def test_double_auction_empty_order_book():
     result = double_auction({"model_inputs": {"order_book": [], "market_id": "HNHT"}, "model_parameters": {}})
     assert result == []
+
+
+@pytest.mark.parametrize("clearing", [double_auction, double_auction_uniform_pricing])
+@pytest.mark.parametrize("marginal_side", ["buy", "sell"])
+@pytest.mark.parametrize(
+    ("available_quantity", "minimum_ratio", "expected_quantity"),
+    [(0.004409, 1.0, 0.0), (4.0, 0.5, 0.0), (5.0, 0.5, 5.0), (6.0, 0.5, 6.0), (10.0, 1.0, 10.0), (4.0, 0.0, 4.0)],
+)
+def test_double_auction_enforces_marginal_minimum_acceptance(
+    clearing, marginal_side, available_quantity, minimum_ratio, expected_quantity
+):
+    buy_quantity = 10.0 if marginal_side == "buy" else available_quantity
+    sell_quantity = 10.0 if marginal_side == "sell" else available_quantity
+    book = [
+        order_msg(
+            "buyer", "HNHT", "buy", 900, 0, buy_quantity, 0.2, minimum_ratio if marginal_side == "buy" else 0.0, None
+        ),
+        order_msg(
+            "seller",
+            "HNHT",
+            "sell",
+            900,
+            0,
+            sell_quantity,
+            0.1,
+            minimum_ratio if marginal_side == "sell" else 0.0,
+            None,
+        ),
+    ]
+    original_book = deepcopy(book)
+
+    trades = clearing({"model_inputs": {"order_book": book, "market_id": "HNHT"}, "model_parameters": {}})
+
+    assert book == original_book
+    for side in ("buy", "sell"):
+        assert sum(trade["quantity"] for trade in trades if trade["trade_type"] == side) == pytest.approx(
+            expected_quantity
+        )
+    if expected_quantity == 0:
+        assert trades == []
+    else:
+        assert len(trades) == 2
+        assert all(trade["price"] == pytest.approx(0.15) for trade in trades)
+
+
+@pytest.mark.parametrize("clearing", [double_auction, double_auction_uniform_pricing])
+@pytest.mark.parametrize("marginal_side", ["buy", "sell"])
+def test_double_auction_reclears_after_rejecting_marginal_order(clearing, marginal_side):
+    if marginal_side == "sell":
+        book = [
+            order_msg("buyer", "HNHT", "buy", 900, 0, 4.0, 0.3, 0.0, None),
+            order_msg("invalid", "HNHT", "sell", 900, 0, 10.0, 0.1, 0.5, None),
+            order_msg("valid", "HNHT", "sell", 900, 0, 4.0, 0.2, 1.0, None),
+        ]
+    else:
+        book = [
+            order_msg("invalid", "HNHT", "buy", 900, 0, 10.0, 0.3, 0.5, None),
+            order_msg("valid", "HNHT", "buy", 900, 0, 4.0, 0.2, 1.0, None),
+            order_msg("seller", "HNHT", "sell", 900, 0, 4.0, 0.1, 0.0, None),
+        ]
+
+    trades = clearing({"model_inputs": {"order_book": book, "market_id": "HNHT"}, "model_parameters": {}})
+
+    assert len(trades) == 2
+    assert "invalid" not in {trade["reciever_id"] for trade in trades}
+    assert "valid" in {trade["reciever_id"] for trade in trades}
+    assert all(trade["quantity"] == 4.0 for trade in trades)
+
+
+@pytest.mark.parametrize("clearing", [double_auction, double_auction_uniform_pricing])
+@pytest.mark.parametrize("marginal_side", ["buy", "sell"])
+def test_double_auction_reclearing_preserves_valid_prefix(clearing, marginal_side):
+    if marginal_side == "sell":
+        book = [
+            order_msg("buyer", "HNHT", "buy", 900, 0, 6.0, 0.3, 0.0, None),
+            order_msg("valid", "HNHT", "sell", 900, 0, 2.0, 0.1, 1.0, None),
+            order_msg("invalid", "HNHT", "sell", 900, 0, 10.0, 0.2, 0.5, None),
+        ]
+    else:
+        book = [
+            order_msg("valid", "HNHT", "buy", 900, 0, 2.0, 0.3, 1.0, None),
+            order_msg("invalid", "HNHT", "buy", 900, 0, 10.0, 0.2, 0.5, None),
+            order_msg("seller", "HNHT", "sell", 900, 0, 6.0, 0.1, 0.0, None),
+        ]
+
+    trades = clearing({"model_inputs": {"order_book": book, "market_id": "HNHT"}, "model_parameters": {}})
+
+    assert len(trades) == 2
+    assert "invalid" not in {trade["reciever_id"] for trade in trades}
+    assert all(trade["quantity"] == 2.0 for trade in trades)
 
 
 def test_double_auction_no_overlap_returns_empty():

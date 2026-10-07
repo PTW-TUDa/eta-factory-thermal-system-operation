@@ -61,7 +61,7 @@
             }
         },
         "agent": {
-            "n_steps": 100000,
+            "n_steps": 400000,
             "log_interval": 100,
             "hidden_dims": [
                 256,
@@ -75,7 +75,6 @@
             "target_update_rate": 0.005,
             "expectile": 0.7,
             "temperature": 3,
-            "max_grad_norm": 10,
             "seed": 123,
             "device": "auto"
         },

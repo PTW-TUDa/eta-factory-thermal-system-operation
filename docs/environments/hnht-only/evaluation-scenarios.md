@@ -6,8 +6,10 @@ state interface, rewards, and solver settings.
 
 | Scenario | Conditions |
 | --- | --- |
-| `single_14_day` | One 14-day episode starting 26 September 2025; 180-second steps, fixed storage temperatures, identified FMU baseline. |
-| `randomized_14_day` | 64 episodes of 14 days, selected between 10 August 2024 and 30 May 2025; 32 environments, measured storage profiles, independent uniform FMU changes from -10% to +10%. |
+| `single_14_day` | **Period:** 14 days from 26 September 2025<br>**Sampling:** 180 seconds<br>**Initialization:** fixed storage temperatures; identified FMU baseline |
+| `randomized_7_day` | **Period:** 32 seven-day episodes sampled between 10 August 2024 and 30 May 2025<br>**Execution:** 16 environments<br>**Initialization:** measured storage profiles; independent FMU parameter changes of −10% to +10%<br>Used by the IQL sweep. |
+
+The automatic controller evaluation uses `single_14_day`.
 
 ## Run an evaluation
 
@@ -25,7 +27,7 @@ from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import E
 
 def main():
     evaluation = HNHTEvaluationRunner(
-        scenario_name="randomized_14_day",
+        scenario_name="single_14_day",
         output=EvaluationOutput(plots=False, episode_csv=True),
     )
     experiment = EtaCtrl(
@@ -91,8 +93,7 @@ experiment_1_000-01_episode_evaluation.pdf
 Per-episode filenames retain EtaCtrl's worker-local episode number and worker
 ID. Each episode JSON contains KPIs (with their units), all reward terms, the
 actual start time, initial temperatures in `degC`, selected CSV row/time, and
-actual FMU parameters. Earlier episode files are never replaced. There is no
-extra file containing only the latest episode and no separate context JSON.
+actual FMU parameters. Each completed episode has its own result file.
 
 The final report contains every episode, effective settings, and a
 `MetricSummary` for each metric: `mean`, population `std`, `count`, and
@@ -103,14 +104,13 @@ completion step and worker ID. No additional `eta_episode` column is exposed.
 
 `n_episodes_play` is the total completion target across workers. EtaCtrl
 finishes a whole vector step, so up to `n_environments - 1` extra completions
-can occur; all are retained. With equal-length episodes, 64 episodes on
-32 workers take two completion batches.
+can occur; all are retained. With equal-length episodes, 32 episodes on
+16 workers take two completion batches in the randomized scenario.
 
-HNHT declares metric-specific `-1` sentinels alongside `EpisodeEvaluator`:
-CHP mean runtimes, thermal/overall energy efficiency, and CO2 per unit of
-thermal energy. Aggregation excludes those values, while preserving negative
-rewards and costs. Raw sentinel values remain in episode results. Nonfinite
-values are excluded from numeric aggregation.
+Unavailable CHP mean runtimes, thermal/overall energy efficiencies, and cost/CO2
+ratios use `NaN` in calculations and `null` in JSON. Null and nonfinite values
+are excluded from numeric aggregation and counted as excluded, including when
+every episode is unavailable.
 
 Existing historical files are not rewritten. The separate
 `evaluate_episode_over_time.py` replay workflow retains its interval selection,
@@ -118,33 +118,32 @@ local CSV mapping, and traditional CSV/JSON/plot outputs.
 
 ## Optional W&B callback
 
-Evaluation has no W&B project default and does not start or finish W&B runs.
-The experiment script or sweep coordinator owns the run. Add the following
-around the `evaluation.evaluate()` call inside `main()` to upload results:
+Evaluation has no W&B project default. Pass a project to the callback to create
+and finish a run when the saved evaluation result is uploaded. For example,
+inside `main()`:
 
 ```python
-import wandb
-from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.wandb_reporting import WandbEvaluationCallback
 
-with wandb.init(
-    project="my_comparison_project",
-    entity="ETA-Research-Factory",
-    name="automatic_seed_123",
-    group="randomized_14_day",
-    tags=["automatic"],
-    dir=str(WANDB_ROOT),
-) as run:
-    result = evaluation.evaluate(
-        experiment,
-        series_name="automatic_evaluation",
-        run_name="experiment_1",
-        callbacks=[WandbEvaluationCallback(run)],
-    )
+result = evaluation.evaluate(
+    experiment,
+    series_name="automatic_evaluation",
+    run_name="experiment_1",
+    callbacks=[
+        WandbEvaluationCallback(
+            project="my_comparison_project",
+            entity="ETA-Research-Factory",
+            series_name="automatic_evaluation",
+            run_name="experiment_1",
+            tags=["automatic"],
+        )
+    ],
+)
 ```
 
 Omit `callbacks` for local evaluation. Sweeps pass their existing training run
-to `WandbEvaluationCallback`; each agent/seed remains one W&B run. All uploads
+to `WandbEvaluationCallback(run)`; the callback does not finish that shared run.
+All uploads
 happen after evaluation and local report saving. Callback failures propagate,
 but the complete local report remains available. To retry or upload later:
 
@@ -153,7 +152,11 @@ from pathlib import Path
 from eta_factory_thermal_system_operation.utils.evaluation_utils.results import EvaluationResult
 
 result = EvaluationResult.load(Path("path/to/experiment_1_evaluation.json"))
-WandbEvaluationCallback(run).on_evaluation_end(result)
+WandbEvaluationCallback(
+    project="my_comparison_project",
+    series_name="automatic_evaluation",
+    run_name="experiment_1_retry",
+).on_evaluation_end(result)
 ```
 
 The callback writes episode rewards and KPIs under `eval/episode_metric/...`,
@@ -175,7 +178,11 @@ Scenario files remain under `eta_hnht_only/evaluation/scenarios/`. Their
 `scenario_time_end`, `episode_duration`, `sampling_time`, `n_episodes_play`,
 `n_environments`, `seed`, and `use_random_time_slice`. Durations are in seconds.
 `use_random_time_slice: false` starts at the beginning; `true` selects random
-windows. Main-menu selection and real-world evaluation are not implemented.
+windows. Each scenario also declares `settings.scenario_files`, so selecting it
+from the desktop launcher fixes the time-series data as well as the evaluation
+and initialization settings. The launcher offers this override only for HNHT
+simulation evaluations; "Experiment defaults" retains the entry point's existing
+configuration. Real-world evaluation is not implemented.
 
 Initialization uses the same two blocks in scenarios and experiment configs:
 `settings.environment.storage_initialization` and
@@ -210,8 +217,9 @@ CSV input uses semicolons and decimal commas. `columns_to_storage` maps source
 column names to storage names. Rows with missing or nonfinite temperatures
 are excluded. The optional `time` column is saved with the selected row.
 CSV-row selection is independent of the scenario-data episode start.
-`randomized_14_day.csv` retains the timestamp and six temperatures from the
-measured recording, taking every fifth row without averaging (865 profiles).
+`randomized_7_day` continues to use `randomized_14_day.csv`, which retains the
+timestamp and six temperatures from the measured recording, taking every fifth
+row without averaging (865 profiles).
 Change the path and column mapping to use another recording.
 
 ### FMU parameters
@@ -232,19 +240,13 @@ configuration for comparisons. Early termination can change which workers
 complete episodes before the overall target, so saved actual episode starts
 and parameters are the record of what was evaluated.
 
-Fixed scalars do not consume the draws previously used for equal-bound ranges.
-Uniform ranges retain their existing draw order. Physical fixed values are
-unchanged, but later draws from the environment RNG can differ after migration.
-No SHA fingerprints are generated.
+Fixed scalars consume no random draws. Uniform ranges use the environment RNG
+in configuration order. Use the saved episode starts, temperatures, and FMU
+parameters to check the conditions of a completed evaluation.
 
-## Code responsibilities
+## Where evaluation behavior is defined
 
-- `scenarios.py`: named `EvaluationScenario` loading and validation.
-- `sampling.py`: storage/FMU configuration dataclasses and their samplers, both with `sample(rng)`.
-- `results.py`: episode/result dataclasses, aggregation, and JSON persistence.
-- `runner.py`: overrides, evaluation, collection, and the `EvaluationCallback` interface.
-- `wandb_reporting.py`: the optional W&B callback.
-- HNHT `scenario_evaluation.py`: the small `HNHTEvaluationRunner` specialization.
-
-The HNHT environment owns physical FMU mappings, and the existing HNHT
-`EpisodeEvaluator` owns KPI definitions. Shared utilities do not import HNHT.
+Shared evaluation utilities load scenarios, sample initial conditions, collect
+episodes, and write results. HNHT supplies the physical FMU mappings and KPI
+definitions. Controller entry points select a scenario and optional reporting
+callbacks.

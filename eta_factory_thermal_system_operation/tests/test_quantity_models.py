@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from eta_factory_thermal_system_operation.utils.mbc_utils.models.quantity_models import (
     demand_prescribed,
@@ -140,6 +141,57 @@ def test_demand_prescribed_uses_least_covered_slot_for_multi_slot_product():
 
     np.testing.assert_allclose(result["thermal_energy_min"], [6.0])
     np.testing.assert_allclose(result["thermal_energy"], [6.0])
+
+
+@pytest.mark.parametrize(
+    ("demand", "cleared_sell", "cleared_buy", "expected_energy"),
+    [
+        (10.0, [0.0], [0.0], 2.5),
+        (10.0, [0.0], [1.0], 1.5),
+        (5.0, [0.0], [2.0], 0.0),
+        (-10.0, [1.0], [0.0], -1.5),
+        (-5.0, [2.0], [0.0], 0.0),
+        (0.0, [1.0], [0.0], 0.0),
+        (0.0, [0.0], [1.0], 0.0),
+        (10.0, [0.5], [1.5], 1.5),
+    ],
+)
+def test_demand_prescribed_residual_uses_existing_buy_sell_buckets(demand, cleared_sell, cleared_buy, expected_energy):
+    result = demand_prescribed(
+        {
+            "model_inputs": {
+                "demand": demand,
+                "cleared_energy_pos": cleared_sell,
+                "cleared_energy_neg": cleared_buy,
+                "trading_time": 900,
+                "product_type": 900,
+                "product_allocation": 0.5,
+            }
+        }
+    )
+
+    np.testing.assert_allclose(result["thermal_energy_min"], [expected_energy])
+    np.testing.assert_allclose(result["thermal_energy"], [expected_energy * 0.5])
+
+
+@pytest.mark.parametrize("direction", [1.0, -1.0])
+def test_demand_prescribed_residual_covers_least_covered_product_slot(direction):
+    coverage = [power * 900 / 3600 for power in (4.0, 6.0, 4.0, 5.0)]
+    result = demand_prescribed(
+        {
+            "model_inputs": {
+                "demand": direction * 10.0,
+                "cleared_energy_pos": coverage if direction < 0 else [0.0] * 4,
+                "cleared_energy_neg": coverage if direction > 0 else [0.0] * 4,
+                "trading_time": 900,
+                "product_type": 3600,
+                "product_allocation": 1.0,
+            }
+        }
+    )
+
+    np.testing.assert_allclose(result["thermal_energy_min"], [direction * 6.0])
+    np.testing.assert_allclose(result["thermal_energy"], [direction * 6.0])
 
 
 def test_thermal_network_production_mode_uses_higher_target():

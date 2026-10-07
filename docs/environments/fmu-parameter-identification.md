@@ -1,6 +1,6 @@
 # FMU Parameter Identification
 
-A simulation model simplifies the physical system. Differences in parameters, unmodeled behavior, discretization, and input data can produce a simulation-to-real gap in temperatures or power. Parameter identification adjusts selected FMU parameters against measured trajectories to reduce that gap. The workflow builds on Ranzau's work [1](#ref-1) and uses SciPy's `curve_fit` [2](#ref-2) for bounded nonlinear least squares.
+A simulation model simplifies the physical system. Differences in parameters, unmodeled behavior, discretization, and input data can produce a simulation-to-real gap in temperatures or power. Parameter identification adjusts selected FMU parameters against measured trajectories to reduce that gap. The workflow builds on Ranzau's work <a href="#ref-1">[1]</a> and uses SciPy's `curve_fit` <a href="#ref-2">[2]</a> for bounded nonlinear least squares.
 
 ## Inputs and mappings
 

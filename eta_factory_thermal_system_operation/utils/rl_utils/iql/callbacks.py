@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import math
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
@@ -9,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from eta_factory_thermal_system_operation.paths import WANDB_ROOT
+from eta_factory_thermal_system_operation.utils.evaluation_utils.results import metrics_with_nulls
 from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import dataset_sha256
 
 logger = logging.getLogger(__name__)
@@ -112,14 +114,15 @@ class IQLTrainingCallback:
 
         del checkpoint_path, history_path
 
-    def on_evaluation_end(self, metrics: Mapping[str, float]) -> None:
+    def on_evaluation_end(self, metrics: Mapping[str, float], *, step: int | None = None) -> None:
         """Receive aggregated simulation-validation or benchmark metrics.
 
         Args:
             metrics: Numeric KPI mapping, normally using ``eval/`` prefixes.
+            step: Training update count for a periodic evaluation.
         """
 
-        del metrics
+        del metrics, step
 
     def finish(self, error: BaseException | None = None) -> None:
         """Release callback resources after recording success or failure.
@@ -182,6 +185,7 @@ class IQLWandbCallback(IQLTrainingCallback):
         self._wandb: Any | None = None
         self._run: Any | None = None
         self._metadata: IQLRunMetadata | None = None
+        self._best_reward_total: float | None = None
 
     def start(
         self,
@@ -232,6 +236,13 @@ class IQLWandbCallback(IQLTrainingCallback):
 
         external_config = dict(self._run.config)
         resolved_config = {name: external_config.get(name, value) for name, value in algorithm_config.items()}
+        if "hidden_layer_count" in external_config:
+            layer_count = int(external_config["hidden_layer_count"])
+            if layer_count not in (1, 2, 3, 4):
+                raise ValueError("hidden_layer_count must be between 1 and 4.")
+            resolved_config["hidden_dims"] = [int(external_config["hidden_dim"])] * layer_count
+            resolved_config["hidden_activations"] = [external_config["hidden_activation"]] * layer_count
+            resolved_config["hidden_layer_norms"] = [external_config["hidden_layer_norm"]] * layer_count
         self._resolved_config = resolved_config
         self._started = True
         self._run.config.update(
@@ -240,6 +251,8 @@ class IQLWandbCallback(IQLTrainingCallback):
         )
         self._run.define_metric("trainer/step")
         self._run.define_metric("train/*", step_metric="trainer/step")
+        for prefix in ("eval_primary", "eval_reward", "eval_secondary"):
+            self._run.define_metric(f"{prefix}/*", step_metric="trainer/step")
         return dict(resolved_config)
 
     def on_train_metrics(self, step: int, metrics: Mapping[str, float]) -> None:
@@ -288,18 +301,31 @@ class IQLWandbCallback(IQLTrainingCallback):
         artifact.add_file(str(history_path))
         self._run.log_artifact(artifact)
 
-    def on_evaluation_end(self, metrics: Mapping[str, float]) -> None:
-        """Log evaluation KPIs and copy them into the persistent run summary.
+    def on_evaluation_end(self, metrics: Mapping[str, float], *, step: int | None = None) -> None:
+        """Log evaluation KPIs and retain the lowest total cost for sweeps.
 
-        Copying to the summary makes final KPIs directly available to W&B sweep
-        selection after the time-series run has finished.
+        The ordinary evaluation summary retains the latest KPIs. The separate
+        best-reward summary is the sweep objective across evaluated checkpoints.
         """
 
         if self._run is None:
             return
-        numeric_metrics = {name: float(value) for name, value in metrics.items()}
+        numeric_metrics = metrics_with_nulls({name: float(value) for name, value in metrics.items()})
+        if step is not None:
+            numeric_metrics["trainer/step"] = step
         self._run.log(numeric_metrics)
         self._run.summary.update(numeric_metrics)
+        reward_total = numeric_metrics.get("eval_primary/reward_total")
+        if (
+            reward_total is not None
+            and math.isfinite(reward_total)
+            and (self._best_reward_total is None or reward_total < self._best_reward_total)
+        ):
+            self._best_reward_total = reward_total
+            best_summary = {"eval_primary/best_reward_total": reward_total}
+            if step is not None:
+                best_summary["eval_primary/best_step"] = step
+            self._run.summary.update(best_summary)
 
     def finish(self, error: BaseException | None = None) -> None:
         """Finish the W&B run exactly once and preserve the final run status."""

@@ -34,6 +34,8 @@ OFFLINE = "Offline - recorded measurements"
 EVALUATE = "Evaluation / operation"
 TRAIN = "Training"
 USE_CASES = {HNHT: "eta_hnht_only", NETWORKS: "eta_heating_networks"}
+SCENARIO_DEFAULTS = "Experiment defaults"
+SCENARIO_DIRECTORY = ROOT / PACKAGE / "eta_hnht_only" / "evaluation" / "scenarios"
 
 
 @dataclass(frozen=True)
@@ -224,6 +226,58 @@ def experiment_by_key(key: str) -> Experiment:
     return next(item for item in EXPERIMENTS if item.key == key)
 
 
+def available_scenarios() -> list[str]:
+    """Return valid named HNHT simulation scenarios without importing experiment code."""
+    scenarios = []
+    for path in sorted(SCENARIO_DIRECTORY.glob("*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("name") != path.stem or data.get("mode") != "simulation":
+            raise ValueError(f"Invalid evaluation scenario: {path}")
+        scenarios.append(path.stem)
+    return scenarios
+
+
+def supports_scenario_selection(experiment: Experiment) -> bool:
+    """Only HNHT simulation evaluations accept the launcher's scenario override."""
+    return experiment.use_case == HNHT and experiment.mode == SIM and experiment.task == EVALUATE
+
+
+def install_scenario_override(scenario_name: str) -> None:
+    """Apply the UI scenario last to every EtaCtrl instance in this child process."""
+    from eta_ctrl.core import EtaCtrl  # noqa: PLC0415 - child-process execution only.
+    from eta_ctrl.util.utils import deep_mapping_update  # noqa: PLC0415
+
+    scenario_module = importlib.import_module(f"{PACKAGE}.eta_hnht_only.evaluation.scenario_evaluation")
+    original_loader = scenario_module.load_evaluation_scenario
+    scenario = original_loader(scenario_name)
+    scenario_overwrite = scenario_module.HNHTEvaluationRunner(scenario_name).config_overwrite()
+    original_init = EtaCtrl.__init__
+
+    def load_selected_scenario(_name: str) -> Any:
+        return scenario
+
+    def init_with_scenario(
+        instance: Any,
+        config_name: str,
+        root_path: Path | None = None,
+        config_overwrite: Any = None,
+        config_relpath: Path | None = None,
+    ) -> None:
+        merged = deep_mapping_update(config_overwrite or {}, scenario_overwrite)
+        original_init(
+            instance,
+            config_name=config_name,
+            root_path=root_path,
+            config_overwrite=merged,
+            config_relpath=config_relpath,
+        )
+
+    # Entrypoints that use HNHTEvaluationRunner must also report the UI selection,
+    # while direct EtaCtrl entrypoints receive the same settings through __init__.
+    scenario_module.load_evaluation_scenario = load_selected_scenario
+    EtaCtrl.__init__ = init_with_scenario
+
+
 def mpc_selection(source: Path) -> list[str] | None:
     """Read main's selection without importing the solver or running the experiment."""
     tree = ast.parse(source.read_text(encoding="utf-8-sig"))
@@ -244,10 +298,12 @@ def mpc_selection(source: Path) -> list[str] | None:
     return selected
 
 
-def run_experiment(experiment: Experiment) -> None:
+def run_experiment(experiment: Experiment, scenario_name: str | None = None) -> None:
     """Child-process dispatch; retain each existing entry point's live confirmation."""
     os.chdir(ROOT)
     sys.argv = [str(experiment.source)]
+    if scenario_name is not None:
+        install_scenario_override(scenario_name)
     if experiment.mpc_live:
         selected = mpc_selection(experiment.source)
         importlib.import_module(experiment.module).run_variants(variant_names=selected, live=True)
@@ -268,9 +324,9 @@ def watch_stop_requests(path: Path, finished: threading.Event) -> None:
             _thread.interrupt_main()
 
 
-def run_with_stop_requests(experiment: Experiment, path: Path | None) -> None:
+def run_with_stop_requests(experiment: Experiment, path: Path | None, scenario_name: str | None = None) -> None:
     if path is None:
-        run_experiment(experiment)
+        run_experiment(experiment, scenario_name)
         return
     finished = threading.Event()
     handled = ""
@@ -288,7 +344,7 @@ def run_with_stop_requests(experiment: Experiment, path: Path | None) -> None:
     previous_handler = signal.signal(signal.SIGINT, on_interrupt)
     try:
         threading.Thread(target=watch_stop_requests, args=(path, finished), daemon=True).start()
-        run_experiment(experiment)
+        run_experiment(experiment, scenario_name)
     finally:
         finished.set()
         signal.signal(signal.SIGINT, previous_handler)
@@ -515,7 +571,20 @@ def parameter_lines(values: dict[str, Any], prefix: str = "") -> list[str]:
     return lines
 
 
-def preview(experiment: Experiment) -> tuple[str, str, str]:
+def scenario_preview_lines(scenario_name: str | None) -> list[str]:
+    if scenario_name is None:
+        return []
+    scenario_path = SCENARIO_DIRECTORY / f"{scenario_name}.json"
+    scenario_data = json.loads(scenario_path.read_text(encoding="utf-8"))
+    return [
+        "",
+        f"UI scenario override ({scenario_path.relative_to(ROOT)})",
+        "These values take precedence over the experiment defaults and script overrides.",
+        *parameter_lines(scenario_data["settings"]),
+    ]
+
+
+def preview(experiment: Experiment, scenario_name: str | None = None) -> tuple[str, str, str]:
     """Show base values and overrides separately, preserving their source and uncertainty."""
     source = experiment.source.read_text(encoding="utf-8-sig")
     names, arguments = source_parameters(experiment.source)
@@ -545,6 +614,7 @@ def preview(experiment: Experiment) -> tuple[str, str, str]:
             lines.extend(parameter_lines({name if name in PARAMETERS else name.lower(): value}))
     for name, value in arguments:
         lines.extend(parameter_lines(value) if isinstance(value, dict) else parameter_lines({name: value}))
+    lines.extend(scenario_preview_lines(scenario_name))
     if experiment.algorithm.startswith("MPC"):
         selected = mpc_selection(experiment.source)
         lines.append(f"MPC variants: {selected if selected is not None else 'all'}")
@@ -603,7 +673,7 @@ class Launcher:
         panel = ttk.Frame(root, padding=18)
         panel.grid(sticky="nsew")
         panel.columnconfigure(1, weight=1)
-        panel.rowconfigure(8, weight=1)
+        panel.rowconfigure(9, weight=1)
         ttk.Label(panel, text="ETA Factory · Experiment selection", font=("Segoe UI", 18, "bold")).grid(
             row=0, column=0, columnspan=2, sticky="w", pady=(0, 8)
         )
@@ -626,12 +696,16 @@ class Launcher:
             box.grid(row=index + 2, column=1, sticky="ew", pady=4)
             box.bind("<<ComboboxSelected>>", lambda _event, level=index: self.refresh(level + 1))
             self.boxes.append(box)
+        ttk.Label(panel, text="Evaluation scenario").grid(row=7, column=0, sticky="w", padx=(0, 20), pady=4)
+        self.scenario_box = ttk.Combobox(panel, state="disabled", width=58)
+        self.scenario_box.grid(row=7, column=1, sticky="ew", pady=4)
+        self.scenario_box.bind("<<ComboboxSelected>>", lambda _event: self.refresh(len(self.fields)))
         self.hint = tk.StringVar(value="Only implemented combinations are available.")
         ttk.Label(panel, textvariable=self.hint, wraplength=980).grid(
-            row=7, column=0, columnspan=2, sticky="w", pady=10
+            row=8, column=0, columnspan=2, sticky="w", pady=10
         )
         self.tabs = ttk.Notebook(panel)
-        self.tabs.grid(row=8, column=0, columnspan=2, sticky="nsew")
+        self.tabs.grid(row=9, column=0, columnspan=2, sticky="nsew")
         self.texts = []
         for title in ("Parameter overview", "Script (source)", "JSON (defaults)", "Output"):
             text = scrolledtext.ScrolledText(self.tabs, wrap="word", font=("Consolas", 10), state="disabled")
@@ -639,18 +713,18 @@ class Launcher:
             self.texts.append(text)
         self.input_value = tk.StringVar()
         entry = ttk.Entry(panel, textvariable=self.input_value)
-        entry.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        entry.grid(row=10, column=0, columnspan=2, sticky="ew", pady=(8, 0))
         entry.bind("<Return>", lambda _event: self.send_input())
         self.send_button = ttk.Button(
             panel, text="Send input to experiment (e.g. LIVE)", command=self.send_input, state="disabled"
         )
-        self.send_button.grid(row=10, column=0, columnspan=2, sticky="w", pady=4)
+        self.send_button.grid(row=11, column=0, columnspan=2, sticky="w", pady=4)
         self.status = tk.StringVar(value="Ready. Review the selection and parameters, then start.")
-        ttk.Label(panel, textvariable=self.status, wraplength=760).grid(row=11, column=0, sticky="w", pady=8)
+        ttk.Label(panel, textvariable=self.status, wraplength=760).grid(row=12, column=0, sticky="w", pady=8)
         self.start_button = ttk.Button(panel, text="Start experiment", command=self.start)
-        self.start_button.grid(row=11, column=1, sticky="e")
+        self.start_button.grid(row=12, column=1, sticky="e")
         self.stop_button = ttk.Button(panel, text="Stop run", command=self.stop, state="disabled")
-        self.stop_button.grid(row=12, column=1, sticky="e")
+        self.stop_button.grid(row=13, column=1, sticky="e")
         self.refresh(0)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(100, self.poll)
@@ -665,8 +739,19 @@ class Launcher:
                     box.set(options[0])
             candidates = [item for item in candidates if getattr(item, field) == box.get()]
         self.current = candidates[0]
+        scenario_name = None
+        if supports_scenario_selection(self.current):
+            scenario_options = [SCENARIO_DEFAULTS, *available_scenarios()]
+            self.scenario_box.configure(values=scenario_options, state="readonly")
+            if self.scenario_box.get() not in scenario_options:
+                self.scenario_box.set(SCENARIO_DEFAULTS)
+            if self.scenario_box.get() != SCENARIO_DEFAULTS:
+                scenario_name = self.scenario_box.get()
+        else:
+            self.scenario_box.configure(values=[SCENARIO_DEFAULTS], state="disabled")
+            self.scenario_box.set(SCENARIO_DEFAULTS)
         try:
-            contents = preview(self.current)
+            contents = preview(self.current, scenario_name)
         except (OSError, ValueError, SyntaxError, StopIteration) as exc:
             self.start_button.configure(state="disabled")
             contents = (f"Could not load preview: {exc}", "", "")
@@ -689,6 +774,9 @@ class Launcher:
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
         command = [sys.executable, "-u", str(ROOT / "main.py"), "--run", self.current.key]
+        scenario_name = self.scenario_box.get()
+        if supports_scenario_selection(self.current) and scenario_name != SCENARIO_DEFAULTS:
+            command.extend(["--scenario", scenario_name])
         if self.current.algorithm.startswith("MPC"):
             self.stop_directory = tempfile.TemporaryDirectory(prefix="eta-launcher-stop-")
             self.stop_file = Path(self.stop_directory.name) / "request"
@@ -716,11 +804,13 @@ class Launcher:
         self.stop_requested = False
         self.stop_count = 0
         self.replace_text(self.texts[3], "")
-        self.append_output(f"Start: {self.current.module}\n\n")
+        selected_scenario = scenario_name if scenario_name != SCENARIO_DEFAULTS else "experiment defaults"
+        self.append_output(f"Start: {self.current.module}\nScenario: {selected_scenario}\n\n")
         self.tabs.select(3)
         self.input_value.set("")
         for box in self.boxes:
             box.configure(state="disabled")
+        self.scenario_box.configure(state="disabled")
         self.start_button.configure(state="disabled")
         self.stop_button.configure(state="normal")
         self.send_button.configure(state="normal")
@@ -892,9 +982,16 @@ def main() -> None:
     )
     group.add_argument("--interrupt", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--stop-file", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--scenario",
+        choices=available_scenarios(),
+        help="Override the configuration of an HNHT simulation evaluation with a named scenario.",
+    )
     args = parser.parse_args()
     if args.stop_file is not None and (not args.run or not experiment_by_key(args.run).algorithm.startswith("MPC")):
         parser.error("--stop-file is only supported for MPC runs.")
+    if args.scenario is not None and (not args.run or not supports_scenario_selection(experiment_by_key(args.run))):
+        parser.error("--scenario is only supported for HNHT simulation evaluations.")
     if args.list:
         for item in EXPERIMENTS:
             sys.stdout.write(
@@ -905,7 +1002,7 @@ def main() -> None:
             parser.error("--interrupt requires a positive process ID on Windows.")
         windows_ctrl_c(args.interrupt)
     elif args.run:
-        run_with_stop_requests(experiment_by_key(args.run), args.stop_file)
+        run_with_stop_requests(experiment_by_key(args.run), args.stop_file, args.scenario)
     else:
         try:
             import tkinter as tk  # noqa: PLC0415 - keep terminal mode usable without Tk.

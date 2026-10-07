@@ -11,14 +11,14 @@ def main() -> None:
     """
     Run automatic control and optionally upload episode KPIs to W&B.
     """
-    evaluation = HNHTEvaluationRunner("randomized_14_day", output=EvaluationOutput(plots=False, episode_csv=True))
+    evaluation = HNHTEvaluationRunner("single_14_day", output=EvaluationOutput(plots=True, episode_csv=True))
     experiment = EtaCtrl(
         root_path=HNHT_ROOT,
         config_name="config",
         config_relpath="experiments/automatic",
         config_overwrite=evaluation.config_overwrite(),
     )
-    evaluation.evaluate(experiment, series_name="automatic_evaluation", run_name="experiment_2")
+    evaluation.evaluate(experiment, series_name="automatic_evaluation", run_name="experiment_1")
 
 
 if __name__ == "__main__":
