@@ -169,6 +169,7 @@ class MBCController(RuleBased):
                             self.traders[msg["reciever_id"]].process_msg(msg)
                         if market.trading_table_longtime:
                             entry = market.trading_table_longtime[-1].copy()
+                            entry["market_id"] = market.name
                             entry["scenario_time"] = scenario_time
                             self.bidding_history.append(entry)
                             decision_entries.append(entry)
@@ -211,6 +212,7 @@ class MBCController(RuleBased):
     def _write_bidding_log_row(self, entry: dict[str, object]) -> None:
         if not self._bidding_log_path:
             return
+        extra_fields = self._bidding_log_extra_fields(entry)
         if self._bidding_log_file is None:
             path = pathlib.Path(self._bidding_log_path)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -250,6 +252,7 @@ class MBCController(RuleBased):
                         f"interval_balancing_price_{n}",
                     ]
                 )
+            header.extend(extra_fields)
             self._bidding_log_writer.writerow(header)
         trader_names = sorted(self.traders.keys())
         row = [
@@ -296,8 +299,13 @@ class MBCController(RuleBased):
                     interval.get("price", ""),
                 ]
             )
+        row.extend(extra_fields.values())
         self._bidding_log_writer.writerow(row)
         self._bidding_log_file.flush()
+
+    def _bidding_log_extra_fields(self, entry: dict[str, object]) -> dict[str, object]:
+        """Allow use-case logging extensions without changing the HNHT CSV schema."""
+        return {}
 
     def _consumer_names(self) -> list[str]:
         return sorted(name for name, trader in self.traders.items() if isinstance(trader, ConsumerAgent))
