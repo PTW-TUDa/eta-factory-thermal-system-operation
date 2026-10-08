@@ -16,14 +16,14 @@ class SystemOperatorAgent(TraderAgent):
     def set_actions(self) -> dict[str, float]:
         return {}
 
-    def get_state(self, observation: dict[str, float], control_step: int) -> None:
-        super().get_state(observation, control_step)
+    def _update_physical_energy(self) -> None:
+        observation = self.observations[-1]
         env_inputs = self.agent_config["base_config"]["env_inputs"]
         upper_key = env_inputs["fUpperTemperature"]
         lower_key = env_inputs["fLowerTemperature"]
         upper = observation[upper_key]
         lower = observation[lower_key]
-        last = self.observations[-1 - control_step] if len(self.observations) > control_step else observation
+        last = self._physical_samples()[0]
         last_upper = last[upper_key]
         last_lower = last[lower_key]
         energy_diff = (
@@ -31,10 +31,7 @@ class SystemOperatorAgent(TraderAgent):
             / 3600
             * (((upper + lower) / 2) - ((last_upper + last_lower) / 2))
         )
-        if energy_diff > 0:
-            self.trading_table[0]["real_energy_neg"] = abs(energy_diff)
-        else:
-            self.trading_table[0]["real_energy_pos"] = abs(energy_diff)
+        self._set_net_physical_energy(-energy_diff)
 
     def return_balancing_energy_price(self) -> list[dict[str, Any]]:
         log = self.trading_table[0]

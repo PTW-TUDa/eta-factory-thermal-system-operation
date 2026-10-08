@@ -108,6 +108,13 @@
                 "base_config": {
                     "connections_markets": ["HNHT"],
                     "connections_traders": [],
+                    "physical_measurements": {
+                        "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate": {
+                            "kind": "power",
+                            "unit": "kW",
+                            "positive_direction": "injection"
+                        }
+                    },
                     "env_inputs": {
                         "fHeatEnergy": "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate",
                         "fReturnTemperature": "HNHT_localState_fLowerTemperature",
@@ -142,6 +149,13 @@
                 "base_config": {
                     "connections_markets": ["HNHT"],
                     "connections_traders": [],
+                    "physical_measurements": {
+                        "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate": {
+                            "kind": "power",
+                            "unit": "kW",
+                            "positive_direction": "injection"
+                        }
+                    },
                     "env_inputs": {
                         "fHeatEnergy": "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate",
                         "fReturnTemperature": "HNHT_localState_fLowerTemperature",
@@ -176,6 +190,13 @@
                 "base_config": {
                     "connections_markets": ["HNHT"],
                     "connections_traders": [],
+                    "physical_measurements": {
+                        "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate": {
+                            "kind": "power",
+                            "unit": "kW",
+                            "positive_direction": "injection"
+                        }
+                    },
                     "env_inputs": {
                         "fHeatEnergy": "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate",
                         "fReturnTemperature": "HNHT_localState_fLowerTemperature",
@@ -210,6 +231,18 @@
                 "base_config": {
                     "connections_markets": ["HNHT"],
                     "connections_traders": [],
+                    "physical_measurements": {
+                        "fHeatEnergy_StaticHeating": {
+                            "kind": "cumulative_energy",
+                            "unit": "kWh",
+                            "positive_direction": "withdrawal"
+                        },
+                        "HNHT_StaticHeatingSystem_WMZ350_sensorState_fHeatFlowRate": {
+                            "kind": "power",
+                            "unit": "kW",
+                            "positive_direction": "withdrawal"
+                        }
+                    },
                     "env_inputs": {
                         "fHeatEnergy": "fHeatEnergy_StaticHeating"
                     },
@@ -246,6 +279,18 @@
                 "base_config": {
                     "connections_markets": ["HNHT"],
                     "connections_traders": [],
+                    "physical_measurements": {
+                        "fHeatEnergy_CentralMachineHeating": {
+                            "kind": "cumulative_energy",
+                            "unit": "kWh",
+                            "positive_direction": "withdrawal"
+                        },
+                        "HNHT_CentralMachineHeatingSystem_WMZ300_sensorState_fHeatFlowRate": {
+                            "kind": "power",
+                            "unit": "kW",
+                            "positive_direction": "withdrawal"
+                        }
+                    },
                     "env_inputs": {
                         "fHeatEnergy": "fHeatEnergy_CentralMachineHeating"
                     },
@@ -279,6 +324,18 @@
                 "base_config": {
                     "connections_markets": ["HNHT"],
                     "connections_traders": [],
+                    "physical_measurements": {
+                        "fHeatEnergy_HeatExchanger1": {
+                            "kind": "cumulative_energy",
+                            "unit": "kWh",
+                            "positive_direction": "withdrawal"
+                        },
+                        "HNHT_HNLT_HeatExchanger1System_WMZ215_sensorState_fHeatFlowRate": {
+                            "kind": "power",
+                            "unit": "kW",
+                            "positive_direction": "withdrawal"
+                        }
+                    },
                     "env_inputs": {
                         "fHeatEnergy": "fHeatEnergy_HeatExchanger1"
                     },

@@ -83,24 +83,14 @@ class ConverterAgent(TraderAgent):
         except Exception:
             self._feed_in_tariff_forecast = None
 
-    def get_state(self, observation: dict[str, float], control_step: int) -> None:
-        super().get_state(observation, control_step)
-        last_observation = self.observations[-1 - control_step]
-        current_observation = self.observations[-1]
-        energy_difference = self._get_required_observation(
-            current_observation, "fHeatEnergy"
-        ) - self._get_required_observation(last_observation, "fHeatEnergy")
+    def _update_physical_energy(self) -> None:
         direction = self.agent_config["model_config"]["model_parameters"].get(
             "physical_heat_flow_direction", "injection_positive"
         )
-        if direction == "withdrawal_positive":
-            energy_difference *= -1
-        elif direction != "injection_positive":
+        if direction not in {"withdrawal_positive", "injection_positive"}:
             raise ValueError(f"Unknown physical_heat_flow_direction: {direction!r}")
-        if energy_difference < 0:
-            self.trading_table[0]["real_energy_neg"] = abs(energy_difference)
-        else:
-            self.trading_table[0]["real_energy_pos"] = abs(energy_difference)
+        default_direction = "withdrawal" if direction == "withdrawal_positive" else "injection"
+        self._set_net_physical_energy(self._measured_net_energy(default_direction))
 
     def trade(self, product: dict[str, int]) -> list[dict[str, Any]]:
         physical = self._build_physical_parameters(product)

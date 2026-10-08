@@ -350,6 +350,13 @@
                                                           "connections_traders":  [
 
                                                                                   ],
+                                                          "physical_measurements": {
+                                                              "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate": {
+                                                                  "kind": "power",
+                                                                  "unit": "kW",
+                                                                  "positive_direction": "injection"
+                                                              }
+                                                          },
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "HNHT_CHP1System_WMZ32x_sensorState_fHeatFlowRate",
                                                                              "fReturnTemperature":  "HNHT_localState_fLowerTemperature",
@@ -423,6 +430,13 @@
                                                           "connections_traders":  [
 
                                                                                   ],
+                                                          "physical_measurements": {
+                                                              "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate": {
+                                                                  "kind": "power",
+                                                                  "unit": "kW",
+                                                                  "positive_direction": "injection"
+                                                              }
+                                                          },
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "HNHT_CHP2System_WMZ32x_sensorState_fHeatFlowRate",
                                                                              "fReturnTemperature":  "HNHT_localState_fLowerTemperature",
@@ -496,6 +510,13 @@
                                                           "connections_traders":  [
 
                                                                                   ],
+                                                          "physical_measurements": {
+                                                              "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate": {
+                                                                  "kind": "power",
+                                                                  "unit": "kW",
+                                                                  "positive_direction": "injection"
+                                                              }
+                                                          },
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "HNHT_CondensingBoilerSystem_WMZ331_sensorState_fHeatFlowRate",
                                                                              "fReturnTemperature":  "HNHT_localState_fLowerTemperature",
@@ -563,6 +584,13 @@
                                                           "connections_traders":  [
 
                                                                                   ],
+                                                          "physical_measurements": {
+                                                              "HNLT_OuterCapillaryTubeMats_WMZ235_sensorState_fHeatFlowRate": {
+                                                                  "kind": "power",
+                                                                  "unit": "kW",
+                                                                  "positive_direction": "withdrawal"
+                                                              }
+                                                          },
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "HNLT_OuterCapillaryTubeMats_WMZ235_sensorState_fHeatFlowRate"
                                                                          },
@@ -604,6 +632,13 @@
                                                           "connections_traders":  [
 
                                                                                   ],
+                                                          "physical_measurements": {
+                                                              "fHeatFlowRate_StaticHeating": {
+                                                                  "kind": "power",
+                                                                  "unit": "kW",
+                                                                  "positive_direction": "injection"
+                                                              }
+                                                          },
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "fHeatFlowRate_StaticHeating"
                                                                          },
@@ -652,6 +687,13 @@
                                                           "connections_traders":  [
 
                                                                                   ],
+                                                          "physical_measurements": {
+                                                              "fHeatFlowRate_CentralMachineHeating_HNHT": {
+                                                                  "kind": "power",
+                                                                  "unit": "kW",
+                                                                  "positive_direction": "injection"
+                                                              }
+                                                          },
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "fHeatFlowRate_CentralMachineHeating_HNHT"
                                                                          },
@@ -700,6 +742,13 @@
                                                           "connections_traders":  [
 
                                                                                   ],
+                                                          "physical_measurements": {
+                                                              "fHeatFlowRate_CentralMachineSupply_HNLT": {
+                                                                  "kind": "power",
+                                                                  "unit": "kW",
+                                                                  "positive_direction": "injection"
+                                                              }
+                                                          },
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "fHeatFlowRate_CentralMachineSupply_HNLT"
                                                                          },
@@ -748,6 +797,13 @@
                                                           "connections_traders":  [
 
                                                                                   ],
+                                                          "physical_measurements": {
+                                                              "fHeatFlowRate_Compressor": {
+                                                                  "kind": "power",
+                                                                  "unit": "kW",
+                                                                  "positive_direction": "injection"
+                                                              }
+                                                          },
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "fHeatFlowRate_Compressor"
                                                                          },
@@ -796,6 +852,13 @@
                                                           "connections_traders":  [
 
                                                                                   ],
+                                                          "physical_measurements": {
+                                                              "fHeatFlowRate_UnderfloorHeating": {
+                                                                  "kind": "power",
+                                                                  "unit": "kW",
+                                                                  "positive_direction": "injection"
+                                                              }
+                                                          },
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "fHeatFlowRate_UnderfloorHeating"
                                                                          },
@@ -844,6 +907,13 @@
                                                           "connections_traders":  [
 
                                                                                   ],
+                                                          "physical_measurements": {
+                                                              "fHeatFlowRate_InnerCapillaryTubeMats": {
+                                                                  "kind": "power",
+                                                                  "unit": "kW",
+                                                                  "positive_direction": "injection"
+                                                              }
+                                                          },
                                                           "env_inputs":  {
                                                                              "fHeatEnergy":  "fHeatFlowRate_InnerCapillaryTubeMats"
                                                                          },

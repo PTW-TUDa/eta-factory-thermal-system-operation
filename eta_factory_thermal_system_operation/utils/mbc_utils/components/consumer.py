@@ -155,16 +155,8 @@ class ConsumerAgent(TraderAgent):
                 diagnostics["actual_target_kw"] = float(np.mean(actual))
         return diagnostics
 
-    def get_state(self, observation: dict[str, float], control_step: int) -> None:
-        super().get_state(observation, control_step)
-        last_observation = self.observations[-1 - control_step]
-        current_val = self._get_required_observation(observation, "fHeatEnergy")
-        last_val = self._get_required_observation(last_observation, "fHeatEnergy")
-        energy_difference = current_val - last_val
-        if energy_difference > 0:
-            self.trading_table[0]["real_energy_neg"] = abs(energy_difference)
-        else:
-            self.trading_table[0]["real_energy_pos"] = abs(energy_difference)
+    def _update_physical_energy(self) -> None:
+        self._set_net_physical_energy(self._measured_net_energy("withdrawal"))
 
     def set_actions(self) -> dict[str, float]:
         action = super().set_actions()

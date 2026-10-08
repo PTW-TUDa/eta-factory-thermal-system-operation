@@ -40,20 +40,16 @@ class HeatPumpAgent(TraderAgent):
         except (KeyError, OSError, ValueError):
             self._electricity_price_forecast = None
 
-    def get_state(self, observation: dict[str, float], control_step: int) -> None:
-        super().get_state(observation, control_step)
+    def _update_physical_energy(self) -> None:
+        observation = self.observations[-1]
         inputs = self.agent_config["base_config"]["env_inputs"]
         heat_power = abs(observation[inputs["fHeatFlowRate"]])
         electric_power = abs(observation[inputs["fElectricPower"]])
         if heat_power > 0.01 and electric_power > 0.01:
             self.cop = heat_power / electric_power
-        if control_step == 0:
-            heating_energy = 0.0
-        else:
-            samples = self.observations[-control_step:]
-            mean_power = float(np.mean([abs(sample[inputs["fHeatFlowRate"]]) for sample in samples]))
-            heating_energy = mean_power * control_step * self.experiment_config["sampling_time"] / 3600
-        source_energy = heating_energy * max(1.0 - 1.0 / self.cop, 0.0) if self.cop > 0 else 0.0
+        heating_energy = self._integrate_power("fHeatFlowRate", magnitude=True)
+        electric_energy = self._integrate_power("fElectricPower", magnitude=True)
+        source_energy = max(heating_energy - electric_energy, 0.0)
         self.trading_table[0]["real_energy_pos"] = heating_energy
         self.trading_table[0]["real_energy_neg"] = source_energy
 

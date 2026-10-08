@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from itertools import pairwise
+from math import fsum, isfinite
 from typing import Any
 
 from ..base.base_agent import BaseAgent
@@ -25,6 +27,7 @@ class TraderAgent(BaseAgent):
         self.trading_table = [dict.fromkeys(var_names, 0.0) for _ in range(horizon)]
         self.shorttime_product = min(self.products.keys())
         self.observations: list[dict[str, float]] = []
+        self._physical_interval_start = 0
         if self.type in {"system_operator", "storage"}:
             self.buy_product_allocation: dict[int, dict[int, float]] = {}
             self.sell_product_allocation: dict[int, dict[int, float]] = {}
@@ -47,13 +50,16 @@ class TraderAgent(BaseAgent):
                 self.product_allocation[product] = dict(zip(lead_times, allocations, strict=False))
 
     def _get_required_observation(self, observation: dict[str, float], input_name: str) -> float:
+        return observation[self._observation_key(observation, input_name)]
+
+    def _observation_key(self, observation: dict[str, float], input_name: str) -> str:
         base_config = self.agent_config["base_config"]
         primary_key = base_config["env_inputs"][input_name]
         aliases = base_config.get("observation_aliases", {}).get(input_name, [])
         observation_keys = (primary_key, *aliases)
         for observation_key in observation_keys:
             if observation_key in observation:
-                return observation[observation_key]
+                return observation_key
         raise KeyError(
             f"Observation missing required input {input_name!r}; configured observation keys: {observation_keys!r}"
         )
@@ -114,6 +120,8 @@ class TraderAgent(BaseAgent):
         self.experiment_time = observation["time"]
         self.scenario_time = observation["scenario_time"]
         self.control_step = control_step
+        # Complete physical accounting before archiving the ending interval.
+        self._update_physical_energy()
         if control_step == 0:
             log = self.trading_table[0].copy()
             log["time"] = self.experiment_time
@@ -121,6 +129,57 @@ class TraderAgent(BaseAgent):
             self.trading_table_longtime.append(log)
             self.trading_table.append(dict.fromkeys(self.trading_table[0], 0.0))
             self.trading_table.pop(0)
+            self._physical_interval_start = len(self.observations) - 1
+            self._set_net_physical_energy(0.0)
+
+    def _update_physical_energy(self) -> None:
+        """Subclasses update the current physical ledger before settlement."""
+
+    def _set_net_physical_energy(self, energy_kwh: float) -> None:
+        self.trading_table[0]["real_energy_pos"] = max(energy_kwh, 0.0)
+        self.trading_table[0]["real_energy_neg"] = max(-energy_kwh, 0.0)
+
+    def _physical_samples(self) -> list[dict[str, float]]:
+        return self.observations[self._physical_interval_start :]
+
+    def _integrate_power(self, input_name: str, *, magnitude: bool = False) -> float:
+        samples = self._physical_samples()
+        energies = []
+        for previous, current in pairwise(samples):
+            seconds = current["time"] - previous["time"]
+            power = self._get_required_observation(current, input_name)
+            if seconds < 0 or not isfinite(seconds) or not isfinite(power):
+                raise ValueError("Physical power integration requires finite power and monotonic time.")
+            energies.append((abs(power) if magnitude else power) * seconds / 3600)
+        return fsum(energies)
+
+    def _measured_net_energy(self, default_direction: str) -> float:
+        samples = self._physical_samples()
+        key = self._observation_key(samples[-1], "fHeatEnergy")
+        mappings = self.agent_config["base_config"].get("physical_measurements")
+        # Preserve cumulative-meter callers; use-case configurations declare actual sources.
+        measurement = (
+            {"kind": "cumulative_energy", "unit": "kWh", "positive_direction": default_direction}
+            if mappings is None
+            else mappings[key]
+        )
+        if mappings is not None:
+            for sample in samples:
+                source = self._observation_key(sample, "fHeatEnergy")
+                if mappings[source] != measurement:
+                    raise ValueError("Physical measurement semantics changed within a settlement interval.")
+        kind, unit = measurement["kind"], measurement["unit"]
+        if kind == "power" and unit == "kW":
+            energy = self._integrate_power("fHeatEnergy")
+        elif kind == "cumulative_energy" and unit in {"kWh", "Wh", "J", "kJ"}:
+            factor = {"kWh": 1.0, "Wh": 1e-3, "J": 1 / 3_600_000, "kJ": 1 / 3600}[unit]
+            energy = (samples[-1][key] - samples[0][key]) * factor
+        else:
+            raise ValueError(f"Unsupported physical measurement: {kind!r}, {unit!r}.")
+        direction = measurement["positive_direction"]
+        if direction not in {"injection", "withdrawal"} or not isfinite(energy):
+            raise ValueError("Physical measurement requires a valid direction and finite energy.")
+        return energy if direction == "injection" else -energy
 
     def _build_physical_parameters(self, product: dict[str, int]) -> dict[str, Any]:
         min_horizon = int(product["lead_time"] / self.trading_time)

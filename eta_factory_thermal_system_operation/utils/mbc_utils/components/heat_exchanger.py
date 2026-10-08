@@ -16,25 +16,10 @@ from eta_factory_thermal_system_operation.utils.mbc_utils.models.quantity_models
 class HeatExchangerAgent(TraderAgent):
     """Market-coupled heat exchanger using Borst's asymmetric use-case semantics."""
 
-    def get_state(self, observation: dict[str, float], control_step: int) -> None:
-        flow_key = self.agent_config["base_config"]["env_inputs"]["fHeatFlowRate"]
-        # Complete the ending period before TraderAgent archives and shifts its slot.
-        if control_step == 0 and self.observations:
-            period_samples = int(self.trading_time / self.experiment_config["sampling_time"])
-            previous_samples = self.observations[-(period_samples - 1) :] if period_samples > 1 else []
-            powers = [abs(sample[flow_key]) for sample in previous_samples]
-            powers.append(abs(observation[flow_key]))
-            completed_energy = sum(powers) * self.experiment_config["sampling_time"] / 3600
-            self.trading_table[0]["real_energy_pos"] = completed_energy
-            self.trading_table[0]["real_energy_neg"] = completed_energy
-
-        super().get_state(observation, control_step)
-        if control_step == 0:
-            transferred_energy = 0.0
-        else:
-            samples = self.observations[-control_step:]
-            mean_power = float(np.mean([abs(sample[flow_key]) for sample in samples]))
-            transferred_energy = mean_power * control_step * self.experiment_config["sampling_time"] / 3600
+    def _update_physical_energy(self) -> None:
+        self._get_required_observation(self.observations[-1], "fHeatFlowRate")
+        transferred_energy = self._integrate_power("fHeatFlowRate", magnitude=True)
+        # These are independent market sides, not two buckets of one net measurement.
         self.trading_table[0]["real_energy_pos"] = transferred_energy
         self.trading_table[0]["real_energy_neg"] = transferred_energy
 
