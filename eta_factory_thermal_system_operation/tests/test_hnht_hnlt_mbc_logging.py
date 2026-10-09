@@ -187,6 +187,10 @@ def test_normal_evaluator_enables_log_and_finishes_terminal_interval(monkeypatch
             duration_hours=0.5,
             series_name="instrumented",
             run_name="baseline",
+            forecast_provider="current",
+            forecast_agent=None,
+            ridge_model_dir=None,
+            results_subdir="",
         ),
     )
 
@@ -227,6 +231,10 @@ def _evaluation_args():
         duration_hours=24,
         series_name="instrumented",
         run_name="baseline",
+        forecast_provider="current",
+        forecast_agent=None,
+        ridge_model_dir=None,
+        results_subdir="",
     )
 
 
