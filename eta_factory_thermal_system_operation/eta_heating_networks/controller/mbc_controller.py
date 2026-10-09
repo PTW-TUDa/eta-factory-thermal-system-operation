@@ -1,13 +1,22 @@
 from __future__ import annotations
 
+import logging
 from copy import copy
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
+from eta_factory_thermal_system_operation.eta_heating_networks.environment.eta_heating_networks_sim import (
+    HeatingNetworks,
+)
 from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.action_maps import (
     MBCComponentActionAdapter,
+)
+from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.boiler_dispatch import (
+    BOILER_RETURN_K,
+    BOILER_VOLUME_FLOW_M3_S,
+    validate_boiler_dispatch_mode,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.controller.mbc_controller import (
     MBCController as HNHTOnlyMBCController,
@@ -19,9 +28,24 @@ from eta_factory_thermal_system_operation.utils.mbc_utils.components.heat_pump i
 class MBCController(HNHTOnlyMBCController):
     """Reuse the corrected EFTSO MBC loop for independent HNHT and HNLT markets."""
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        *args: Any,
+        boiler_dispatch_mode: str = "fixed_temperature",
+        boiler_diagnostics: bool = False,
+        **kwargs: Any,
+    ) -> None:
+        validate_boiler_dispatch_mode(boiler_dispatch_mode)
+        if boiler_dispatch_mode == "quantity_temperature":
+            env = kwargs.get("env", args[1] if len(args) > 1 else None)
+            if env is None or any(type(getattr(e, "unwrapped", e)) is not HeatingNetworks for e in env.envs):
+                raise ValueError("quantity_temperature is restricted to the HeatingNetworks simulation environment")
         super().__init__(*args, **kwargs)
-        self.component_action_adapter = MBCComponentActionAdapter(self.action_names)
+        self.component_action_adapter = MBCComponentActionAdapter(
+            self.action_names, boiler_dispatch_mode=boiler_dispatch_mode
+        )
+        self.boiler_diagnostics = boiler_diagnostics or boiler_dispatch_mode == "quantity_temperature"
+        self.boiler_dispatch_records: list[dict] = []
         self._latest_observation: dict[str, float] = {}
 
     def control_rules(self, observation: np.ndarray | dict[str, object]) -> np.ndarray:
@@ -29,7 +53,24 @@ class MBCController(HNHTOnlyMBCController):
         return super().control_rules(observation)
 
     def _to_mbc_action_vector(self, action: dict[str, float]) -> np.ndarray:
-        return self.component_action_adapter.adapt(action, self._latest_observation)
+        mapped = self.component_action_adapter.adapt(action, self._latest_observation)
+        if self.boiler_diagnostics:
+            slot = self.traders["CondensingBoilerSystem"].trading_table[0]
+            obs = self._latest_observation
+            record = {
+                "time_s": self.time - self.sampling_time,
+                "allocated_sell_kwh": slot["cleared_energy_pos"],
+                "allocated_buy_kwh": slot["cleared_energy_neg"],
+                "requested_power_kw": action["HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm"],
+                "return_temperature_c": obs.get(BOILER_RETURN_K, float("nan")) - 273.15,
+                "volume_flow_m3_h": obs.get(BOILER_VOLUME_FLOW_M3_S, float("nan")) * 3600,
+                "inverse_temperature_c": None,
+                "reason": "",
+            } | self.component_action_adapter.boiler_diagnostic
+            self.boiler_dispatch_records.append(record)
+            if record["status"] == "fallback":
+                logging.getLogger(__name__).warning("Boiler quantity mapping fallback: %s", record["reason"])
+        return mapped
 
     def _enrich_decision_log_entry(self, entry: dict[str, object]) -> None:
         super()._enrich_decision_log_entry(entry)

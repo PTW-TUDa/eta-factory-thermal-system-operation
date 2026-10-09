@@ -191,6 +191,8 @@ def test_normal_evaluator_enables_log_and_finishes_terminal_interval(monkeypatch
             forecast_agent=None,
             ridge_model_dir=None,
             results_subdir="",
+            boiler_dispatch_mode="fixed_temperature",
+            boiler_diagnostics=False,
         ),
     )
 
@@ -235,6 +237,8 @@ def _evaluation_args():
         forecast_agent=None,
         ridge_model_dir=None,
         results_subdir="",
+        boiler_dispatch_mode="fixed_temperature",
+        boiler_diagnostics=False,
     )
 
 

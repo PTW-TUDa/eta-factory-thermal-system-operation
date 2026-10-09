@@ -6,6 +6,11 @@ import numpy as np
 from gymnasium import spaces
 from gymnasium.spaces.space import Space
 
+from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.boiler_dispatch import (
+    boiler_temperature,
+    validate_boiler_dispatch_mode,
+)
+
 
 class BaseActionMap(ABC):
     """
@@ -138,10 +143,13 @@ class MBCComponentActionAdapter:
         "HNHT_CondensingBoilerSystem",
     )
 
-    def __init__(self, state_config_actions: Sequence[str]) -> None:
+    def __init__(self, state_config_actions: Sequence[str], *, boiler_dispatch_mode: str = "fixed_temperature") -> None:
+        validate_boiler_dispatch_mode(boiler_dispatch_mode)
         if set(state_config_actions) != set(BASELINE_MBC_ACTIONS):
             raise ValueError("The component adapter requires exactly the baseline MBC action contract.")
         self.action_names = tuple(state_config_actions)
+        self.boiler_dispatch_mode = boiler_dispatch_mode
+        self.boiler_diagnostic: dict = {}
 
     def adapt(
         self,
@@ -157,6 +165,17 @@ class MBCComponentActionAdapter:
             is_on = agent_actions.get(status_name, 0.0) >= 0.5
             mapped[status_name] = float(is_on)
             mapped[setpoint_name] = self.HNHT_SETPOINTS_C[production_mode] if is_on else 0.0
+
+        boiler_status = "HNHT_CondensingBoilerSystem_control_bSetStatusOnAlgorithm"
+        boiler_setpoint = "HNHT_CondensingBoilerSystem_setSetPoint_fSetPointAlgorithm"
+        self.boiler_diagnostic = {"status": "fixed_temperature", "mapped_temperature_c": mapped[boiler_setpoint]}
+        if self.boiler_dispatch_mode == "quantity_temperature" and mapped[boiler_status]:
+            self.boiler_diagnostic = boiler_temperature(
+                agent_actions.get(boiler_setpoint), self.HNHT_SETPOINTS_C[production_mode], observation
+            )
+            mapped[boiler_setpoint] = self.boiler_diagnostic["mapped_temperature_c"]
+        elif self.boiler_dispatch_mode == "quantity_temperature":
+            self.boiler_diagnostic["status"] = "off"
 
         self._copy_storage_actions(mapped, agent_actions, "HNHT_VSIStorageSystem")
         self._copy_storage_actions(mapped, agent_actions, "HNLT_HVFASystem")
