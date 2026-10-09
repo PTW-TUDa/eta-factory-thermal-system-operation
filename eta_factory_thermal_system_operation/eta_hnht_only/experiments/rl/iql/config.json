@@ -11,7 +11,7 @@
     "paths": {
         "scenarios_relpath": "data/",
         "results_relpath": "results/",
-        "state_file_relpath": "experiments/rl/iql/data_sources/simulation/state_variables.csv"
+        "state_file_relpath": "experiments/rl/iql/state_variables_simulation.csv"
     },
     "settings": {
         "sampling_time": 180,

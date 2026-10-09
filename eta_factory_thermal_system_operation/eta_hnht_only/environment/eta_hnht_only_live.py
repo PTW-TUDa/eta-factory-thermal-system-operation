@@ -23,6 +23,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.plot_bidding_
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
     AutomaticActionMap,
     BaseActionMap,
+    DRLAgentDiscreteActionMap,
     DRLAgentMultiDiscreteActionMap,
     MPCActionMap,
     RuleBasedActionMap,
@@ -99,6 +100,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
             "AutomaticActionMap": AutomaticActionMap,
             "RuleBasedActionMap": RuleBasedActionMap,
             "DRLAgentMultiDiscreteActionMap": DRLAgentMultiDiscreteActionMap,
+            "DRLAgentDiscreteActionMap": DRLAgentDiscreteActionMap,
             "MPCActionMap": MPCActionMap,
         }
 
@@ -155,7 +157,7 @@ class HeatingNetworkHighTemperatureLive(LiveEnv):
 
         # terminate if no algorithm permission and permission should be considered
         if self.consider_algorithm_permission:
-            terminated = not self.state["Strategy_localState_bAlgorithmPermission_HNHT"]
+            terminated = terminated or not self.state["Strategy_localState_bAlgorithmPermission_HNHT"]
 
         if terminated:
             # Set state to previous state to allow reward calculation

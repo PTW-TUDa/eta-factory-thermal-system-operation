@@ -14,7 +14,7 @@ from eta_factory_thermal_system_operation.utils.evaluation_utils.sampling import
 
 @dataclass(frozen=True)
 class EvaluationScenario:
-    """Named simulation conditions translated to ETA Ctrl config overrides.
+    """Named simulation or live conditions translated to ETA Ctrl config overrides.
 
     Both initialization blocks live under ``settings.environment``. Omitting a
     block inherits the experiment settings. ETA Ctrl owns time selection through
@@ -25,6 +25,7 @@ class EvaluationScenario:
     source_path: Path
     root_path: Path
     settings: dict[str, Any]
+    mode: str = "simulation"
 
     @classmethod
     def load(cls, name: str, directory: Path, root_path: Path) -> EvaluationScenario:
@@ -33,9 +34,13 @@ class EvaluationScenario:
             raise ValueError(f"Invalid evaluation scenario name: {name!r}.")
         path = directory / f"{name}.json"
         data = json.loads(path.read_text(encoding="utf-8"))
-        if data.get("name") != name or data.get("mode") != "simulation":
-            raise ValueError("Scenario must have the requested name and simulation mode.")
-        scenario = cls(name, path, root_path, data["settings"])
+        if data.get("name") != name or data.get("mode") not in ("simulation", "live"):
+            raise ValueError("Scenario must have the requested name and simulation or live mode.")
+        scenario = cls(name, path, root_path, data["settings"], mode=data["mode"])
+        if scenario.mode == "live" and any(
+            key in scenario.settings.get("environment", {}) for key in ("storage_initialization", "fmu_parameters")
+        ):
+            raise ValueError("Live scenarios cannot initialize simulated storage or FMU parameters.")
         scenario.config_overwrite()
         return scenario
 
