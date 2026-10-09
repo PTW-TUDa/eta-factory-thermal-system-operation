@@ -52,7 +52,7 @@ Automatic and masked PPO retain their existing settings. Automatic's JSON says
 73 hours, but its live script runs 72 hours. MBC now uses the three-day scenario,
 extending its previous 24-hour run while retaining 180-second sampling and its
 controller settings. Its episode totals consequently differ from the one-day setup.
-MPC remains untouched; proposed changes are in the [MPC work item](mpc-live-work-item.md).
+MPC remains unchanged.
 
 ## Outputs and metrics
 
