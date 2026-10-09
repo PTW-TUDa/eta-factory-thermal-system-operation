@@ -17,7 +17,7 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.reward_calcul
 )
 
 IQL_DATA_SOURCES = Path(__file__).parents[1] / "eta_hnht_only" / "experiments" / "rl" / "iql" / "data_sources"
-STATE_FILE = IQL_DATA_SOURCES / "simulation" / "state_variables.csv"
+STATE_FILE = IQL_DATA_SOURCES.parent / "state_variables_simulation.csv"
 COLLECTION_STATE_FILE = IQL_DATA_SOURCES / "simulation" / "state_variables_automatic_transition_recording.csv"
 REWARD_SETTINGS = {
     "chp1_switching_costs": 0.4,

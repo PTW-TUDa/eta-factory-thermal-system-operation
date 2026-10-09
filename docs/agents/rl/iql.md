@@ -35,6 +35,6 @@ The pipeline in `data_sources/real_world/` turns historical EnEffCo measurements
 | Prepare | Derives the signals needed for observations and reward calculation. | `03_eneffco_prepared.csv` |
 | Build | Reconstructs discrete actions and transition rewards, then stores the offline transition dataset. | `04_eneffco_dataset.npz` |
 
-The final dataset follows the observation order in `../simulation/state_variables.csv` and uses the sampling time and reward settings from `../../config.json`. The builder excludes transitions whose actions cannot be reconstructed and requires complete prepared inputs. Leading invalid values can remain missing after cleaning. The current export begins on 2025-06-07 to avoid an earlier faulty VSI temperature-sensor period.
+The final dataset follows the observation order in `../../state_variables_simulation.csv` and uses the sampling time and reward settings from `../../config.json`. The builder excludes transitions whose actions cannot be reconstructed and requires complete prepared inputs. Leading invalid values can remain missing after cleaning. The current export begins on 2025-06-07 to avoid an earlier faulty VSI temperature-sensor period.
 
 Diagnostics are written to `reports/`. The generated `data/` and `reports/` files are ignored by Git. `analyze_dataset.py` can summarize the resulting dataset, including action coverage, rewards, and observation distributions.

@@ -354,7 +354,7 @@ def main() -> None:
     iql_directory = directory.parents[1]
     input_path = directory / "data" / "03_eneffco_prepared.csv"
     output_path = directory / "data" / "04_eneffco_dataset.npz"
-    state_file = iql_directory / "data_sources" / "simulation" / "state_variables.csv"
+    state_file = iql_directory / "state_variables_simulation.csv"
     config_path = iql_directory / "config.json"
 
     config = json.loads(config_path.read_text(encoding="utf-8"))
