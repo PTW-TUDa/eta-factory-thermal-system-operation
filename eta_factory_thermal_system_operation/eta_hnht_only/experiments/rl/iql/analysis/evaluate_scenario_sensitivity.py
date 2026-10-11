@@ -15,8 +15,9 @@ Completed reports are reused on rerun. Use a fresh output directory if changing
 the checkpoint or other experiment settings. Interrupted runs must also use a
 fresh directory (the runner refuses to overwrite partial episode results). Use
 --plot-only to regenerate CSVs and PNG/PDF plots from the saved reports.
-Error bars are sample standard deviations of seed means, not confidence
-intervals. Within-seed episode spread is saved separately in seed_metrics.csv.
+The single figure shows each seed's episode mean with sample SD across episodes,
+not confidence intervals. Orange/blue shades distinguish seeds within each policy.
+Across-seed statistics remain available in configuration_summary.csv.
 Environment count stays fixed; changing it can change random sample sequences.
 """
 
@@ -42,6 +43,7 @@ from eta_factory_thermal_system_operation.utils.rl_utils.iql.eta_ctrl_adapter im
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 
 CHECKPOINT_PATH = HNHT_ROOT / "results/iql_sweeps/iql_sweep_v2/012/training/step_150000.pt"
 OUTPUT_DIRECTORY = HNHT_ROOT / "results/iql_scenario_sensitivity"
@@ -62,7 +64,7 @@ METRIC_LABELS = {
     "costs/costs_of_thermal_energy": "Cost of thermal energy [€/kWh] ↓",
     "CO2_emissions/CO2_of_thermal_energy": "CO₂ of thermal energy [kg/kWh] ↓",
 }
-COLORS = {"automatic": "#d97706", "iql": "#2563eb"}
+COLOR_MAPS = {"automatic": "Oranges", "iql": "Blues"}
 MARKERS = ("o", "s", "^")
 logger = logging.getLogger(__name__)
 
@@ -140,6 +142,11 @@ def metric_rows(result: EvaluationResult, *, days: int, episodes: int, seed: int
                 "metric": metric,
                 "mean": summary.mean if summary else None,
                 "episode_std": summary.std if summary else None,
+                "episode_sample_std": (
+                    summary.std * np.sqrt(summary.count / (summary.count - 1))
+                    if summary and summary.std is not None and summary.count > 1
+                    else None
+                ),
                 "valid_episodes": summary.count if summary else 0,
                 "excluded_episodes": len(result.episodes) - (summary.count if summary else 0),
             }
@@ -150,6 +157,7 @@ def metric_rows(result: EvaluationResult, *, days: int, episodes: int, seed: int
             "metric": "reward_per_day",
             "mean": float(valid.mean()) if valid.size else None,
             "episode_std": float(valid.std()) if valid.size else None,
+            "episode_sample_std": float(valid.std(ddof=1)) if valid.size > 1 else None,
             "valid_episodes": int(valid.size),
             "excluded_episodes": len(result.episodes) - int(valid.size),
         }
@@ -157,46 +165,40 @@ def metric_rows(result: EvaluationResult, *, days: int, episodes: int, seed: int
     return rows
 
 
-def plot_metric(ax: plt.Axes, frame: pd.DataFrame, metric: str, days: int | None = None) -> None:
-    """Show seed points plus equally weighted seed means and sample std."""
-    selected = frame.loc[frame["metric"] == metric]
-    if days is not None:
-        selected = selected.loc[selected["days"] == days]
-    groups = list(product(as_values(EPISODE_DAYS) if days is None else (days,), as_values(EPISODE_COUNTS)))
-    for policy in POLICIES:
-        offset = -0.14 if policy == "automatic" else 0.14
-        means, deviations = [], []
-        for index, (duration, count) in enumerate(groups):
-            values = selected.loc[
-                (selected["policy"] == policy) & (selected["days"] == duration) & (selected["episodes"] == count)
-            ]
-            means.append(values["mean"].mean())
-            deviations.append(values["mean"].std(ddof=1))
-            for seed_index, seed in enumerate(as_values(SEEDS)):
-                point = values.loc[values["seed"] == seed, "mean"]
-                ax.scatter(
-                    np.full(len(point), index + offset + (seed_index - 1) * 0.035),
-                    point,
-                    color=COLORS[policy],
-                    marker=MARKERS[seed_index % len(MARKERS)],
-                    s=27,
-                    alpha=0.6,
-                    zorder=3,
-                )
-        ax.errorbar(
-            np.arange(len(groups)) + offset,
-            means,
-            yerr=deviations,
-            color=COLORS[policy],
-            fmt="D",
-            markersize=5,
-            capsize=4,
-            linewidth=1.5,
-            label=policy.upper() if policy == "iql" else "Automatic",
-            zorder=4,
-        )
-    ax.set_xticks(range(len(groups)), [f"{duration}d / {count}" for duration, count in groups])
-    ax.set_xlabel("Episode duration / episode count")
+def seed_colors(policy: str) -> np.ndarray:
+    """Use closely related shades within each algorithm; markers identify seeds."""
+    seeds = as_values(SEEDS)
+    levels = np.linspace(0.62, 0.78, len(seeds)) if len(seeds) > 1 else np.array([0.7])
+    return plt.get_cmap(COLOR_MAPS[policy])(levels)
+
+
+def plot_metric(ax: plt.Axes, frame: pd.DataFrame, metric: str, days: int) -> None:
+    """Show adjacent per-seed episode means with sample SD, grouped by policy."""
+    selected = frame.loc[(frame["metric"] == metric) & (frame["days"] == days)]
+    counts, seeds = as_values(EPISODE_COUNTS), as_values(SEEDS)
+    positions = np.arange(len(counts))
+    for policy_index, policy in enumerate(POLICIES):
+        center = (policy_index - (len(POLICIES) - 1) / 2) * 0.48
+        offsets = np.linspace(-0.06, 0.06, len(seeds)) if len(seeds) > 1 else np.array([0.0])
+        for seed_index, seed in enumerate(seeds):
+            values = selected.loc[(selected["policy"] == policy) & (selected["seed"] == seed)]
+            values = values.set_index("episodes").reindex(counts)
+            deviations = values["episode_sample_std"].to_numpy(dtype=float)
+            ax.errorbar(
+                positions + center + offsets[seed_index],
+                values["mean"].to_numpy(dtype=float),
+                # One valid episode has no sample SD; show its mean without an error bar.
+                yerr=np.where(np.isfinite(deviations), deviations, 0),
+                color=seed_colors(policy)[seed_index],
+                fmt=MARKERS[seed_index % len(MARKERS)],
+                markersize=5,
+                capsize=3,
+                elinewidth=1.5,
+                markeredgecolor="white",
+                markeredgewidth=0.4,
+            )
+    ax.set_xticks(positions, [str(count) for count in counts])
+    ax.set_xlim(-0.6, len(counts) - 0.4)
     ax.set_title(METRIC_LABELS[metric], fontsize=11, loc="left")
     ax.grid(axis="y", alpha=0.2)
     ax.spines[["top", "right"]].set_visible(False)
@@ -207,7 +209,7 @@ def plot_metric(ax: plt.Axes, frame: pd.DataFrame, metric: str, days: int | None
 
 
 def save_analysis(frame: pd.DataFrame, directory: Path) -> None:
-    """Save seed-level and across-seed statistics, then two publication-size plots."""
+    """Save statistics and one figure: metric rows, duration columns, seed error bars."""
     frame.to_csv(directory / "seed_metrics.csv", index=False)
     summary = frame.groupby(["days", "episodes", "policy", "metric"], sort=False)["mean"].agg(
         mean="mean", seed_std="std", valid_seeds="count"
@@ -228,25 +230,65 @@ def save_analysis(frame: pd.DataFrame, directory: Path) -> None:
     ].to_csv(directory / "run_diagnostics.csv", index=False)
     with plt.rc_context({"font.family": "DejaVu Sans", "font.size": 10}):
         durations = as_values(EPISODE_DAYS)
-        fig, axes = plt.subplots(
-            2, len(durations), figsize=(6 * len(durations), 8), layout="constrained", squeeze=False
+        single_column = len(durations) == 1
+        fig = plt.figure(
+            figsize=(6 * len(durations), 2.3 * len(METRIC_LABELS) + (2.4 if single_column else 1.6)),
+            layout="constrained",
         )
-        for column, days in enumerate(durations):
-            for row, metric in enumerate(("reward_total", "reward_per_day")):
-                plot_metric(axes[row, column], frame, metric, days)
-        axes[0, 0].legend(frameon=False)
+        grid = fig.add_gridspec(
+            len(METRIC_LABELS) + 1,
+            len(durations),
+            height_ratios=[1] * len(METRIC_LABELS) + [1.05 if single_column else 0.65],
+        )
+        for row, metric in enumerate(METRIC_LABELS):
+            first_axis = None
+            for column, days in enumerate(durations):
+                ax = fig.add_subplot(grid[row, column], sharey=first_axis)
+                first_axis = ax if first_axis is None else first_axis
+                plot_metric(ax, frame, metric, days)
+                if row == 0:
+                    ax.set_title(f"{days}-day episodes\n{METRIC_LABELS[metric]}", fontsize=12, loc="left")
+                if row == len(METRIC_LABELS) - 1:
+                    ax.set_xlabel("Number of episodes")
+        footer = fig.add_subplot(grid[-1, :])
+        footer.set_axis_off()
+        for policy_index, policy in enumerate(POLICIES):
+            handles = [
+                Line2D(
+                    [],
+                    [],
+                    color=color,
+                    marker=MARKERS[index % len(MARKERS)],
+                    linestyle="none",
+                    markersize=7,
+                    label=f"Seed {seed}",
+                )
+                for index, (seed, color) in enumerate(zip(as_values(SEEDS), seed_colors(policy), strict=True))
+            ]
+            legend = footer.legend(
+                handles=handles,
+                title="Automatic" if policy == "automatic" else "IQL",
+                loc="upper center",
+                bbox_to_anchor=(
+                    (0.5, 1 - policy_index * 0.42) if single_column else ((policy_index + 0.5) / len(POLICIES), 1)
+                ),
+                ncol=min(3, len(handles)),
+                frameon=False,
+                title_fontsize=12,
+            )
+            footer.add_artist(legend)
+        footer.text(
+            0.5,
+            0.03,
+            "Markers: episode mean.\nError bars: sample SD across episodes for each seed."
+            if single_column
+            else "Markers: episode mean. Error bars: sample SD across episodes for each seed.",
+            ha="center",
+            va="bottom",
+            transform=footer.transAxes,
+            fontsize=10,
+        )
         fig.suptitle("Evaluation sensitivity: automatic control and IQL", fontsize=17)
-        fig.supxlabel("Diamonds: mean ± sample SD across seeds. Small points: seeds 123 ○, 124 □, 125 △.", fontsize=10)
-        for suffix in ("png", "pdf"):
-            fig.savefig(directory / f"reward_sensitivity.{suffix}", dpi=200)
-        plt.close(fig)
-
-        fig, axes = plt.subplots(2, 4, figsize=(20, 9), layout="constrained")
-        for ax, metric in zip(axes.flat, METRIC_LABELS, strict=True):
-            plot_metric(ax, frame, metric)
-        axes[0, 0].legend(frameon=False)
-        fig.suptitle("Primary evaluation metrics across durations, episode counts and seeds", fontsize=17)
-        fig.supxlabel("Diamonds: mean ± sample SD across seeds. Small points: seeds 123 ○, 124 □, 125 △.", fontsize=10)
         for suffix in ("png", "pdf"):
             fig.savefig(directory / f"primary_metrics_sensitivity.{suffix}", dpi=200)
         plt.close(fig)
