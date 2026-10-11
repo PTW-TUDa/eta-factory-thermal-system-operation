@@ -6,6 +6,8 @@ Run from the repository root:
 
 The default study runs 36 evaluations: 7/14 days x 16/32/64 episodes x
 seeds 123/124/125 x automatic/IQL. Edit the constants below for a smaller run.
+Durations, episode counts and seeds accept a single integer or a tuple/list;
+for example, EPISODE_COUNTS = 32 or EPISODE_COUNTS = (16, 32, 64).
 The randomized_7_day scenario supplies all other settings, including parameter
 and storage randomization. No scenario definitions or controller configs change.
 
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from collections.abc import Sequence
 from itertools import product
 from pathlib import Path
 
@@ -62,6 +65,11 @@ METRIC_LABELS = {
 COLORS = {"automatic": "#d97706", "iql": "#2563eb"}
 MARKERS = ("o", "s", "^")
 logger = logging.getLogger(__name__)
+
+
+def as_values(values: int | Sequence[int]) -> tuple[int, ...]:
+    """Accept scalar study settings, including parenthesized integers like (32)."""
+    return (values,) if isinstance(values, int) else tuple(values)
 
 
 def run_name(days: int, episodes: int, seed: int, policy: str) -> str:
@@ -154,7 +162,7 @@ def plot_metric(ax: plt.Axes, frame: pd.DataFrame, metric: str, days: int | None
     selected = frame.loc[frame["metric"] == metric]
     if days is not None:
         selected = selected.loc[selected["days"] == days]
-    groups = list(product(EPISODE_DAYS if days is None else (days,), EPISODE_COUNTS))
+    groups = list(product(as_values(EPISODE_DAYS) if days is None else (days,), as_values(EPISODE_COUNTS)))
     for policy in POLICIES:
         offset = -0.14 if policy == "automatic" else 0.14
         means, deviations = [], []
@@ -164,7 +172,7 @@ def plot_metric(ax: plt.Axes, frame: pd.DataFrame, metric: str, days: int | None
             ]
             means.append(values["mean"].mean())
             deviations.append(values["mean"].std(ddof=1))
-            for seed_index, seed in enumerate(SEEDS):
+            for seed_index, seed in enumerate(as_values(SEEDS)):
                 point = values.loc[values["seed"] == seed, "mean"]
                 ax.scatter(
                     np.full(len(point), index + offset + (seed_index - 1) * 0.035),
@@ -219,10 +227,11 @@ def save_analysis(frame: pd.DataFrame, directory: Path) -> None:
         ]
     ].to_csv(directory / "run_diagnostics.csv", index=False)
     with plt.rc_context({"font.family": "DejaVu Sans", "font.size": 10}):
+        durations = as_values(EPISODE_DAYS)
         fig, axes = plt.subplots(
-            2, len(EPISODE_DAYS), figsize=(6 * len(EPISODE_DAYS), 8), layout="constrained", squeeze=False
+            2, len(durations), figsize=(6 * len(durations), 8), layout="constrained", squeeze=False
         )
-        for column, days in enumerate(EPISODE_DAYS):
+        for column, days in enumerate(durations):
             for row, metric in enumerate(("reward_total", "reward_per_day")):
                 plot_metric(axes[row, column], frame, metric, days)
         axes[0, 0].legend(frameon=False)
@@ -252,11 +261,11 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     directory = args.output_dir.resolve()
     directory.mkdir(parents=True, exist_ok=True)
-    if N_ENVIRONMENTS < 1 or any(count % N_ENVIRONMENTS for count in EPISODE_COUNTS):
+    if N_ENVIRONMENTS < 1 or any(count % N_ENVIRONMENTS for count in as_values(EPISODE_COUNTS)):
         raise ValueError("N_ENVIRONMENTS must be positive and divide each episode count to avoid extra episodes.")
     checkpoint = CHECKPOINT_PATH.resolve(strict=not args.plot_only)
     rows = []
-    configurations = list(product(EPISODE_DAYS, EPISODE_COUNTS, SEEDS, POLICIES))
+    configurations = list(product(as_values(EPISODE_DAYS), as_values(EPISODE_COUNTS), as_values(SEEDS), POLICIES))
     for index, (days, episodes, seed, policy) in enumerate(configurations, start=1):
         name = run_name(days, episodes, seed, policy)
         report = directory / SERIES_NAME / f"{name}_evaluation.json"
