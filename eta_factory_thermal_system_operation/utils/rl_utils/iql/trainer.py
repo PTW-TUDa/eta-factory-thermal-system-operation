@@ -59,6 +59,15 @@ class IQLConfig:
     temperature: float = 3.0
     seed: int = 123
     device: str = "auto"
+    actor_hidden_dims: tuple[int, ...] = ()
+    actor_hidden_activations: tuple[str, ...] = ()
+    actor_hidden_layer_norms: tuple[bool, ...] = ()
+    critic_hidden_dims: tuple[int, ...] = ()
+    critic_hidden_activations: tuple[str, ...] = ()
+    critic_hidden_layer_norms: tuple[bool, ...] = ()
+    value_hidden_dims: tuple[int, ...] = ()
+    value_hidden_activations: tuple[str, ...] = ()
+    value_hidden_layer_norms: tuple[bool, ...] = ()
 
     def __post_init__(self) -> None:
         """Reject invalid dimensions, probabilities, and optimization settings."""
@@ -79,6 +88,7 @@ class IQLConfig:
             raise ValueError("Hidden activations must be relu, silu, or tanh.")
         if any(not isinstance(enabled, bool) for enabled in self.hidden_layer_norms):
             raise ValueError("hidden_layer_norms must contain booleans.")
+        self._validate_network_architectures()
         if self.batch_size <= 0:
             raise ValueError("batch_size must be positive.")
         if not 0 <= self.gamma <= 1:
@@ -89,6 +99,19 @@ class IQLConfig:
             raise ValueError("expectile must be in (0, 1).")
         if self.temperature <= 0:
             raise ValueError("temperature must be positive.")
+
+    def _validate_network_architectures(self) -> None:
+        """Validate each effective architecture, including legacy fallbacks."""
+        for network in ("actor", "critic", "value"):
+            dims, activations, layer_norms = self.network_architecture(network)
+            if not dims or any(width <= 0 for width in dims):
+                raise ValueError(f"{network}_hidden_dims must contain positive layer widths.")
+            if len(activations) != len(dims) or len(layer_norms) != len(dims):
+                raise ValueError(f"Each {network} hidden layer needs one activation and layer-norm setting.")
+            if any(activation not in {"relu", "silu", "tanh"} for activation in activations):
+                raise ValueError(f"{network} hidden activations must be relu, silu, or tanh.")
+            if any(not isinstance(enabled, bool) for enabled in layer_norms):
+                raise ValueError(f"{network}_hidden_layer_norms must contain booleans.")
 
     @classmethod
     def from_mapping(cls, values: Mapping[str, Any], *, observation_dim: int) -> IQLConfig:
@@ -106,12 +129,30 @@ class IQLConfig:
 
         config_values = dict(values)
         config_values["observation_dim"] = observation_dim
-        if "hidden_dims" in config_values:
-            config_values["hidden_dims"] = tuple(int(width) for width in config_values["hidden_dims"])
-        for name in ("hidden_activations", "hidden_layer_norms"):
-            if name in config_values:
-                config_values[name] = tuple(config_values[name])
+        for prefix in ("", "actor_", "critic_", "value_"):
+            for suffix in ("hidden_dims", "hidden_activations", "hidden_layer_norms"):
+                name = f"{prefix}{suffix}"
+                if name in config_values:
+                    config_values[name] = tuple(config_values[name])
         return cls(**config_values)
+
+    def network_architecture(self, network: str) -> tuple[tuple[int, ...], tuple[str, ...], tuple[bool, ...]]:
+        """Resolve network overrides, falling back to the legacy shared architecture.
+
+        A network with its own widths defaults to ReLU without layer normalization
+        unless its activation and normalization settings are supplied explicitly.
+        """
+        if network not in {"actor", "critic", "value"}:
+            raise ValueError(f"Unknown IQL network: {network}")
+        own_dims = getattr(self, f"{network}_hidden_dims")
+        dims = own_dims or self.hidden_dims
+        activations = getattr(self, f"{network}_hidden_activations") or (
+            ("relu",) * len(dims) if own_dims else self.hidden_activations
+        )
+        layer_norms = getattr(self, f"{network}_hidden_layer_norms") or (
+            (False,) * len(dims) if own_dims else self.hidden_layer_norms
+        )
+        return dims, activations, layer_norms
 
 
 class IQLTrainer:
@@ -151,10 +192,9 @@ class IQLTrainer:
         self.device = _resolve_device(config.device)
         _seed_everything(config.seed)
 
-        architecture = (config.hidden_dims, config.hidden_activations, config.hidden_layer_norms)
-        actor = make_actor(config.observation_dim, config.action_count, *architecture)
-        q_network = make_q_network(config.observation_dim, config.action_count, *architecture)
-        value_network = make_value_network(config.observation_dim, *architecture)
+        actor = make_actor(config.observation_dim, config.action_count, *config.network_architecture("actor"))
+        q_network = make_q_network(config.observation_dim, config.action_count, *config.network_architecture("critic"))
+        value_network = make_value_network(config.observation_dim, *config.network_architecture("value"))
         self.loss_module = DiscreteIQLLoss(
             actor,
             q_network,
@@ -448,11 +488,8 @@ class IQLTrainer:
         config_values = dict(payload["config"])
         if device is not None:
             config_values["device"] = device
-        config_values["hidden_dims"] = tuple(config_values["hidden_dims"])
-        config_values["hidden_activations"] = tuple(config_values["hidden_activations"])
-        config_values["hidden_layer_norms"] = tuple(config_values["hidden_layer_norms"])
         trainer = cls(
-            IQLConfig(**config_values),
+            IQLConfig.from_mapping(config_values, observation_dim=config_values["observation_dim"]),
             normalization=NormalizationStats.from_dict(payload["normalization"]),
             observation_names=payload["observation_names"],
             dataset_hash=payload.get("dataset_hash"),

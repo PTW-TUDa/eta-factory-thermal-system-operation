@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib
 import logging
 import math
+import random
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
@@ -182,10 +183,20 @@ class IQLWandbCallback(IQLTrainingCallback):
         self.mode = mode
         self.save_code = save_code
         self.log_model_artifact = log_model_artifact
+        self._architecture_parameters: Mapping[str, Any] | None = None
         self._wandb: Any | None = None
         self._run: Any | None = None
         self._metadata: IQLRunMetadata | None = None
         self._best_reward_total: float | None = None
+
+    def configure_architecture_sampling(self, parameters: Mapping[str, Any]) -> None:
+        """Enable independent network draws from shared sweep spaces before starting."""
+        if self.started:
+            raise RuntimeError("Architecture sampling must be configured before starting the run.")
+        self._architecture_parameters = {
+            name: {"values": tuple(parameters[name]["values"])}
+            for name in ("hidden_layer_count", "hidden_dim", "hidden_activation", "hidden_layer_norm")
+        }
 
     def start(
         self,
@@ -243,6 +254,8 @@ class IQLWandbCallback(IQLTrainingCallback):
             resolved_config["hidden_dims"] = [int(external_config["hidden_dim"])] * layer_count
             resolved_config["hidden_activations"] = [external_config["hidden_activation"]] * layer_count
             resolved_config["hidden_layer_norms"] = [external_config["hidden_layer_norm"]] * layer_count
+            if self._architecture_parameters is not None:
+                self._sample_network_architectures(resolved_config)
         self._resolved_config = resolved_config
         self._started = True
         self._run.config.update(
@@ -254,6 +267,23 @@ class IQLWandbCallback(IQLTrainingCallback):
         for prefix in ("eval_primary", "eval_reward", "eval_secondary"):
             self._run.define_metric(f"{prefix}/*", step_metric="trainer/step")
         return dict(resolved_config)
+
+    def _sample_network_architectures(self, resolved_config: dict[str, Any]) -> None:
+        """Use W&B's draw for the actor and independent YAML draws for critic and value."""
+        rng = random.Random(f"{resolved_config.get('seed', 123)}:{self._run.id}")
+        for suffix in ("hidden_dims", "hidden_activations", "hidden_layer_norms"):
+            resolved_config[f"actor_{suffix}"] = list(resolved_config[suffix])
+        for network in ("critic", "value"):
+            sampled = {
+                name: rng.choice(self._architecture_parameters[name]["values"])
+                for name in ("hidden_layer_count", "hidden_dim", "hidden_activation", "hidden_layer_norm")
+            }
+            layer_count = int(sampled["hidden_layer_count"])
+            if layer_count not in (1, 2, 3, 4):
+                raise ValueError("hidden_layer_count must be between 1 and 4.")
+            resolved_config[f"{network}_hidden_dims"] = [int(sampled["hidden_dim"])] * layer_count
+            resolved_config[f"{network}_hidden_activations"] = [sampled["hidden_activation"]] * layer_count
+            resolved_config[f"{network}_hidden_layer_norms"] = [sampled["hidden_layer_norm"]] * layer_count
 
     def on_train_metrics(self, step: int, metrics: Mapping[str, float]) -> None:
         """Log interval-averaged losses and diagnostics under ``train/``.
@@ -429,6 +459,9 @@ class IQLWandbSweep:
                 job_type="iql-sweep-trial",
                 directory=self.directory,
             )
+            parameters = self.sweep_config.get("parameters", {})
+            if "hidden_layer_count" in parameters:
+                callback.configure_architecture_sampling(parameters)
             trial(callback)
 
         wandb.agent(

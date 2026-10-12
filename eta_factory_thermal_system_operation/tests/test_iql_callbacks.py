@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import yaml
+
 from eta_factory_thermal_system_operation.utils.rl_utils.iql import callbacks
 from eta_factory_thermal_system_operation.utils.rl_utils.iql.callbacks import (
     IQLRunMetadata,
@@ -173,6 +175,46 @@ def test_unavailable_evaluation_clears_previous_checkpoint_metric(monkeypatch, t
     callback.on_evaluation_end({metric: float("nan")}, step=100_000)
     assert fake_wandb.run.summary[metric] is None
     assert fake_wandb.run.logged[-1][metric] is None
+
+
+def test_wandb_callback_resolves_independent_network_architectures(monkeypatch, tmp_path: Path) -> None:
+    class _ArchitectureWandb(_FakeWandb):
+        def init(self, **kwargs) -> _FakeRun:
+            run = super().init(**kwargs)
+            run.config.update(
+                {
+                    "hidden_layer_count": 1,
+                    "hidden_dim": 50,
+                    "hidden_activation": "silu",
+                    "hidden_layer_norm": True,
+                }
+            )
+            return run
+
+    fake_wandb = _ArchitectureWandb()
+    monkeypatch.setattr(callbacks.importlib, "import_module", lambda name: fake_wandb)
+    sweep_path = Path(__file__).parents[1] / "eta_hnht_only" / "experiments" / "rl" / "iql" / "sweeps" / "sweep.yaml"
+    parameters = yaml.safe_load(sweep_path.read_text(encoding="utf-8"))["parameters"]
+    callback = IQLWandbCallback(project="test-project", directory=tmp_path)
+    callback.configure_architecture_sampling(parameters)
+    resolved = callback.start({"hidden_dims": [256, 256]}, _metadata(tmp_path))
+
+    assert resolved["actor_hidden_dims"] == [50]
+    assert resolved["actor_hidden_activations"] == ["silu"]
+    assert resolved["actor_hidden_layer_norms"] == [True]
+    architectures = []
+    for network in ("actor", "critic", "value"):
+        dims = resolved[f"{network}_hidden_dims"]
+        activations = resolved[f"{network}_hidden_activations"]
+        norms = resolved[f"{network}_hidden_layer_norms"]
+        assert len(dims) in parameters["hidden_layer_count"]["values"]
+        assert len(activations) == len(norms) == len(dims)
+        assert all(width in parameters["hidden_dim"]["values"] for width in dims)
+        assert all(activation in parameters["hidden_activation"]["values"] for activation in activations)
+        assert all(norm in parameters["hidden_layer_norm"]["values"] for norm in norms)
+        architectures.append((tuple(dims), tuple(activations), tuple(norms)))
+    assert len(set(architectures)) > 1
+    assert fake_wandb.run.config["resolved_iql_config"] == resolved
 
 
 def test_wandb_sweep_coordinator_owns_sweep_api(monkeypatch, tmp_path: Path) -> None:

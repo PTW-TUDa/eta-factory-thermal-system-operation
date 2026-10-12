@@ -140,6 +140,62 @@ def test_discrete_iql_configuration_and_parameter_groups() -> None:
     assert parameter_groups[1].isdisjoint(parameter_groups[2])
 
 
+def test_independent_architectures_train_and_reload(tmp_path: Path) -> None:
+    dataset = _synthetic_dataset()
+    config = IQLConfig.from_mapping(
+        {
+            "action_count": 2,
+            "actor_hidden_dims": [50],
+            "actor_hidden_activations": ["silu"],
+            "actor_hidden_layer_norms": [True],
+            "critic_hidden_dims": [100, 100, 100],
+            "critic_hidden_activations": ["relu"] * 3,
+            "critic_hidden_layer_norms": [False] * 3,
+            "value_hidden_dims": [50, 50],
+            "value_hidden_activations": ["tanh"] * 2,
+            "value_hidden_layer_norms": [True] * 2,
+            "batch_size": 16,
+            "device": "cpu",
+        },
+        observation_dim=2,
+    )
+    trainer = IQLTrainer(
+        config,
+        normalization=fit_normalization(dataset.observations),
+        observation_names=dataset.observation_names,
+    )
+    for network, module in (
+        ("actor", trainer.loss_module.actor_network),
+        ("critic", trainer.loss_module.qvalue_network),
+        ("value", trainer.loss_module.value_network),
+    ):
+        widths = [layer.out_features for layer in module.modules() if isinstance(layer, nn.Linear)]
+        assert tuple(widths[:-1]) == config.network_architecture(network)[0]
+
+    history = trainer.train(dataset, n_steps=2, log_interval=1)
+    assert all(np.isfinite(value) for row in history for value in row.values())
+    checkpoint = trainer.save(tmp_path / "independent_model.pt")
+    loaded = IQLTrainer.load(checkpoint, device="cpu")
+    assert loaded.config == config
+    np.testing.assert_array_equal(loaded.predict(dataset.observations[:4]), trainer.predict(dataset.observations[:4]))
+    loaded.train(dataset, n_steps=1, log_interval=1)
+
+
+@pytest.mark.parametrize("network", ["actor", "critic", "value"])
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"hidden_dims": [-1]},
+        {"hidden_dims": [8], "hidden_activations": ["relu", "tanh"]},
+        {"hidden_dims": [8], "hidden_activations": ["invalid"]},
+        {"hidden_dims": [8], "hidden_layer_norms": [1]},
+    ],
+)
+def test_invalid_network_architectures_are_rejected(network: str, settings: dict) -> None:
+    with pytest.raises(ValueError, match=network):
+        IQLConfig.from_mapping({f"{network}_{key}": value for key, value in settings.items()}, observation_dim=2)
+
+
 def test_torchrl_loss_matches_discrete_iql_equations() -> None:
     dataset = _synthetic_dataset()
     trainer = _trainer(dataset)
