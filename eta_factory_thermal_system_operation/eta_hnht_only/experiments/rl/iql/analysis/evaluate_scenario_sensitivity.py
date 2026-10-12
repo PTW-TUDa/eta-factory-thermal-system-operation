@@ -5,7 +5,7 @@ Run from the repository root:
         eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.analysis.evaluate_scenario_sensitivity
 
 The default study runs 36 evaluations: 7/14 days x 16/32/64 episodes x
-seeds 123/124/125 x automatic/IQL. Edit the constants below for a smaller run.
+seeds 123/1123/2123 x automatic/IQL. Edit the constants below for a smaller run.
 Durations, episode counts and seeds accept a single integer or a tuple/list;
 for example, EPISODE_COUNTS = 32 or EPISODE_COUNTS = (16, 32, 64).
 The randomized_7_day scenario supplies all other settings, including parameter
@@ -49,7 +49,7 @@ CHECKPOINT_PATH = HNHT_ROOT / "results/iql_sweeps/iql_sweep_v2/012/training/step
 OUTPUT_DIRECTORY = HNHT_ROOT / "results/iql_scenario_sensitivity"
 EPISODE_DAYS = (7, 14)
 EPISODE_COUNTS = (16, 32, 64)
-SEEDS = (123, 124, 125)
+SEEDS = (123, 1123, 2123) #large distance between seeds due to eta ctrl seeding strategy
 N_ENVIRONMENTS = 16
 POLICIES = ("automatic", "iql")
 SECONDS_PER_DAY = 86400
