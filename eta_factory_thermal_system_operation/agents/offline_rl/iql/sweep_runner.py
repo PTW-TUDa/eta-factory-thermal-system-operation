@@ -7,9 +7,9 @@ from pathlib import Path
 
 import yaml
 
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.callbacks import IQLWandbCallback, IQLWandbSweep
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.trainer import IQLTrainer
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.training import load_config, train_iql
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.callbacks import IQLWandbCallback, IQLWandbSweep
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.trainer import IQLTrainer
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.training import load_config, train_iql
 
 CheckpointEvaluator = Callable[[Path, Path, int], Mapping[str, float]]
 

@@ -1,7 +1,7 @@
 {
     "setup": {
         "environment_import": "eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_live.HeatingNetworkHighTemperatureLive",
-        "agent_import": "eta_factory_thermal_system_operation.utils.rl_utils.iql.policy.IQLPolicy",
+        "agent_import": "eta_factory_thermal_system_operation.agents.offline_rl.iql.policy.IQLPolicy",
         "tensorboard_log": false,
         "monitor_wrapper": true,
         "norm_wrapper_obs": false,

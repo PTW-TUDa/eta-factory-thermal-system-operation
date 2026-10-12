@@ -4,7 +4,7 @@ EFTSO implements discrete Implicit Q-Learning to learn an HNHT control policy fr
 
 ## Implementation
 
-The reusable algorithm is implemented in `eta_factory_thermal_system_operation/utils/rl_utils/iql/`. `trainer.py` builds the actor, Q-networks, and value network and uses TorchRL's `DiscreteIQLLoss` for training. `dataset.py` defines the offline transition format and observation normalization. `policy.py` loads a checkpoint and exposes a `predict()` method compatible with ETA Ctrl's agent interface.
+The reusable algorithm is implemented in `eta_factory_thermal_system_operation/agents/offline_rl/iql/`. `trainer.py` builds the actor, Q-networks, and value network and uses TorchRL's `DiscreteIQLLoss` for training. `dataset.py` defines the offline transition format and observation normalization. `policy.py` loads a checkpoint and exposes a `predict()` method compatible with ETA Ctrl's agent interface.
 
 The trainer applies optimizer updates without gradient clipping.
 

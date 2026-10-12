@@ -5,13 +5,13 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import train
-from eta_factory_thermal_system_operation.utils.rl_utils.iql import training
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.callbacks import (
+from eta_factory_thermal_system_operation.agents.offline_rl.iql import training
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.callbacks import (
     IQLRunMetadata,
     IQLTrainingCallback,
 )
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.trainer import IQLConfig
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.trainer import IQLConfig
+from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import train
 
 
 class _RecordingCallback(IQLTrainingCallback):

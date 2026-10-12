@@ -4,8 +4,8 @@ from pathlib import Path
 
 import yaml
 
-from eta_factory_thermal_system_operation.utils.rl_utils.iql import callbacks
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.callbacks import (
+from eta_factory_thermal_system_operation.agents.offline_rl.iql import callbacks
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.callbacks import (
     IQLRunMetadata,
     IQLWandbCallback,
     IQLWandbSweep,

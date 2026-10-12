@@ -10,9 +10,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.dataset import dataset_sha256
 from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.results import metrics_with_nulls
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import dataset_sha256
 
 logger = logging.getLogger(__name__)
 

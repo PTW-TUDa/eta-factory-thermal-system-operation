@@ -7,12 +7,12 @@ import matplotlib
 # W&B runs sweep trials in a worker thread; avoid initializing Tkinter there.
 matplotlib.use("Agg")
 
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.sweep_runner import IQLSweepRunner
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.iql_checkpoint import evaluate_iql_checkpoint
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import IQL_ROOT
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationOutput
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.sweep_runner import IQLSweepRunner
 
 
 def evaluate_sweep_checkpoint(checkpoint_path: Path, trial_results: Path, step: int) -> dict[str, float]:

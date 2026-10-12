@@ -17,6 +17,7 @@ The Python package is in `eta_factory_thermal_system_operation/`:
 
 - `eta_hnht_only/` contains the HNHT controllers, simulation and real-world environments, and performance evaluation. Its `experiments/` directory groups run settings and state-variable interfaces by controller family.
 - `eta_heating_networks/` extends the simulated HNHT use case with the low-temperature heating network (HNLT). It contains the combined-network environment, scenario-data tools, and an automatic-controller evaluation.
+- `agents/` contains reusable agent implementations. Offline reinforcement-learning algorithms are grouped under `agents/offline_rl/`, including `iql/`.
 - `utils/` holds evaluation, data, live-operation, RL, MPC, market-based control, and FMU identification components shared across use cases.
 - `simulation_models/` contains the Modelica system models used for simulation and FMU export.
 - `tests/` contains automated checks for both use cases and reusable components.

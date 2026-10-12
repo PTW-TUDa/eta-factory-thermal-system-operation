@@ -31,6 +31,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.checkpoint import load_checkpoint
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.eta_ctrl_adapter import IQLEtaCtrl
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.analysis import (
     evaluate_scenario_sensitivity as sensitivity,
@@ -38,8 +40,6 @@ from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.analy
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.results import EvaluationResult
 from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationOutput
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.checkpoint import load_checkpoint
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.eta_ctrl_adapter import IQLEtaCtrl
 
 plt = sensitivity.plt
 CHECKPOINT_DIRECTORY = HNHT_ROOT / "results/iql_sweeps/iql_sweep_v2/012/training"

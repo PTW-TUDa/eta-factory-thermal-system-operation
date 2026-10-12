@@ -6,7 +6,7 @@ from typing import Any
 
 from eta_ctrl.core import EtaCtrl
 
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.policy import IQLPolicy
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.policy import IQLPolicy
 
 
 class IQLEtaCtrl(EtaCtrl):

@@ -7,14 +7,14 @@ import pytest
 import torch
 from torch import nn
 
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import (
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.dataset import (
     DATASET_SCHEMA_VERSION,
     OfflineDataset,
     TorchTransitionDataset,
     fit_normalization,
 )
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.networks import make_mlp
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.trainer import (
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.networks import make_mlp
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.trainer import (
     IQLConfig,
     IQLTrainer,
     _batch_from_indices,

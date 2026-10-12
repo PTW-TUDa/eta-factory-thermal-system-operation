@@ -13,18 +13,18 @@ from tensordict import TensorDict
 from torch.optim import Adam
 from torchrl.objectives import DiscreteIQLLoss, SoftUpdate
 
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.checkpoint import (
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.checkpoint import (
     load_checkpoint,
     save_checkpoint,
 )
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import (
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.dataset import (
     NormalizationStats,
     OfflineDataset,
     TorchTransitionDataset,
     dataset_sha256,
     fit_normalization,
 )
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.networks import (
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.networks import (
     make_actor,
     make_q_network,
     make_value_network,

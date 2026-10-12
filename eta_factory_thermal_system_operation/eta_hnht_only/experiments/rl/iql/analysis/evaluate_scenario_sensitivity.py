@@ -34,12 +34,12 @@ import numpy as np
 import pandas as pd
 from eta_ctrl import EtaCtrl
 
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.eta_ctrl_adapter import IQLEtaCtrl
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.iql_checkpoint import PRIMARY_METRICS
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.results import EvaluationResult
 from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationOutput
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.eta_ctrl_adapter import IQLEtaCtrl
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -49,7 +49,7 @@ CHECKPOINT_PATH = HNHT_ROOT / "results/iql_sweeps/iql_sweep_v2/012/training/step
 OUTPUT_DIRECTORY = HNHT_ROOT / "results/iql_scenario_sensitivity"
 EPISODE_DAYS = (7, 14)
 EPISODE_COUNTS = (16, 32, 64)
-SEEDS = (123, 1123, 2123) #large distance between seeds due to eta ctrl seeding strategy
+SEEDS = (123, 1123, 2123)  # large distance between seeds due to eta ctrl seeding strategy
 N_ENVIRONMENTS = 16
 POLICIES = ("automatic", "iql")
 SECONDS_PER_DAY = 86400

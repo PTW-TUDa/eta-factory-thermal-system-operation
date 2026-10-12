@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 from stable_baselines3.common.base_class import BaseAlgorithm
 
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.trainer import IQLTrainer
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.trainer import IQLTrainer
 
 
 class IQLPolicy(BaseAlgorithm):

@@ -4,9 +4,9 @@ import math
 from pathlib import Path
 from types import SimpleNamespace
 
+from eta_factory_thermal_system_operation.agents.offline_rl.iql import sweep_runner
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation import iql_checkpoint
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import sweep
-from eta_factory_thermal_system_operation.utils.rl_utils.iql import sweep_runner
 
 
 def test_iql_checkpoint_metrics_use_requested_categories() -> None:

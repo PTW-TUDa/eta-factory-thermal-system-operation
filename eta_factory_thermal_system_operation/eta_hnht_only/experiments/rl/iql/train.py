@@ -4,14 +4,14 @@ import logging
 from functools import partial
 from pathlib import Path
 
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.callbacks import IQLWandbCallback
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.trainer import IQLTrainer
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.training import run_training
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.iql_checkpoint import evaluate_iql_checkpoint
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import IQL_ROOT
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationOutput
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.callbacks import IQLWandbCallback
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.trainer import IQLTrainer
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.training import run_training
 
 
 def evaluate_final_checkpoint(trainer: IQLTrainer, *, checkpoint_path: Path, callback: IQLWandbCallback) -> None:

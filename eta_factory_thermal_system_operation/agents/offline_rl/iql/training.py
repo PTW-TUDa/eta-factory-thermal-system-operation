@@ -12,16 +12,16 @@ from typing import Any
 
 import numpy as np
 
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.callbacks import (
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.callbacks import (
     IQLRunMetadata,
     IQLTrainingCallback,
 )
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import (
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.dataset import (
     OfflineDataset,
     dataset_sha256,
     fit_normalization,
 )
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.trainer import IQLTrainer
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.trainer import IQLTrainer
 
 logger = logging.getLogger(__name__)
 
