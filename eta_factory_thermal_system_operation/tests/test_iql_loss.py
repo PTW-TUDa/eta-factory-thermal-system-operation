@@ -7,13 +7,13 @@ import pytest
 import torch
 from torch import nn
 
-from eta_factory_thermal_system_operation.agents.offline_rl.iql.dataset import (
+from eta_factory_thermal_system_operation.agents.offline_rl.common.dataset import (
     DATASET_SCHEMA_VERSION,
     OfflineDataset,
     TorchTransitionDataset,
     fit_normalization,
 )
-from eta_factory_thermal_system_operation.agents.offline_rl.iql.networks import make_mlp
+from eta_factory_thermal_system_operation.agents.offline_rl.common.networks import NetworkSpec, make_mlp
 from eta_factory_thermal_system_operation.agents.offline_rl.iql.trainer import (
     IQLConfig,
     IQLTrainer,
@@ -48,11 +48,14 @@ def _synthetic_dataset() -> OfflineDataset:
 
 
 def _trainer(dataset: OfflineDataset) -> IQLTrainer:
+    network = NetworkSpec(hidden_dims=(16, 16))
     return IQLTrainer(
         IQLConfig(
             observation_dim=2,
             action_count=2,
-            hidden_dims=(16, 16),
+            actor=network,
+            critic=network,
+            value=network,
             batch_size=16,
             seed=3,
             device="cpu",
@@ -70,17 +73,13 @@ def test_expectile_loss_matches_small_example() -> None:
     np.testing.assert_allclose(loss.detach().numpy(), np.array([1.2, 0.7]), atol=1e-6)
 
 
-def test_sampled_hidden_layers_build_expected_modules() -> None:
-    config = IQLConfig.from_mapping(
-        {
-            "hidden_dims": [50, 200],
-            "hidden_activations": ["silu", "tanh"],
-            "hidden_layer_norms": [True, False],
-        },
-        observation_dim=2,
+def test_per_layer_architecture_builds_expected_modules() -> None:
+    spec = NetworkSpec.from_mapping(
+        {"hidden_dims": [50, 200], "activations": ["silu", "tanh"], "layer_norms": [True, False]}
     )
-    network = make_mlp(2, config.hidden_dims, 3, config.hidden_activations, config.hidden_layer_norms)
+    network = make_mlp(2, spec, 3)
 
+    assert spec.describe() == "50 silu+ln, 200 tanh"
     assert [type(module) for module in network] == [
         nn.Linear,
         nn.LayerNorm,
@@ -92,31 +91,63 @@ def test_sampled_hidden_layers_build_expected_modules() -> None:
     assert network(torch.zeros(4, 2)).shape == (4, 3)
 
 
-def test_sampled_architecture_trains_and_reloads(tmp_path: Path) -> None:
+def test_legacy_shared_architecture_config_is_converted() -> None:
+    legacy = {
+        "observation_dim": 2,
+        "action_count": 2,
+        "hidden_dims": [200, 200],
+        "hidden_activations": ["silu", "silu"],
+        "hidden_layer_norms": [False, True],
+        "actor_hidden_dims": [],
+        "actor_hidden_activations": [],
+        "actor_hidden_layer_norms": [],
+        "critic_hidden_dims": [64],
+        "critic_hidden_activations": [],
+        "critic_hidden_layer_norms": [],
+        "value_hidden_dims": [],
+        "value_hidden_activations": ["tanh", "tanh"],
+        "value_hidden_layer_norms": [],
+    }
+
+    config = IQLConfig.from_mapping(legacy)
+
+    assert config.actor == NetworkSpec((200, 200), ("silu", "silu"), (False, True))
+    # A network with its own widths used ReLU without layer norm in the legacy format.
+    assert config.critic == NetworkSpec((64,), ("relu",), (False,))
+    assert config.value == NetworkSpec((200, 200), ("tanh", "tanh"), (False, True))
+
+
+def test_legacy_checkpoint_reloads_with_identical_predictions(tmp_path: Path) -> None:
     dataset = _synthetic_dataset()
-    config = IQLConfig.from_mapping(
-        {
-            "action_count": 2,
-            "hidden_dims": [50, 100],
-            "hidden_activations": ["silu", "tanh"],
-            "hidden_layer_norms": [True, False],
-            "batch_size": 16,
-            "device": "cpu",
-        },
-        observation_dim=2,
-    )
+    trainer = _trainer(dataset)
+    checkpoint = trainer.save(tmp_path / "model.pt")
+    payload = torch.load(checkpoint, weights_only=False)
+    payload["config"] = {
+        **{key: value for key, value in payload["config"].items() if key not in {"actor", "critic", "value"}},
+        "hidden_dims": [16, 16],
+        "hidden_activations": ["relu", "relu"],
+        "hidden_layer_norms": [False, False],
+    }
+    torch.save(payload, checkpoint)
+
+    loaded = IQLTrainer.load(checkpoint, device="cpu")
+
+    assert loaded.config == trainer.config
+    np.testing.assert_array_equal(loaded.predict(dataset.observations[:8]), trainer.predict(dataset.observations[:8]))
+
+
+def test_unknown_settings_and_out_of_range_actions_are_rejected() -> None:
+    with pytest.raises(ValueError, match="hidden_dim"):
+        IQLConfig.from_mapping({"action_count": 2, "hidden_dim": 50}, observation_dim=2)
+    dataset = _synthetic_dataset()
     trainer = IQLTrainer(
-        config,
+        IQLConfig(observation_dim=2, action_count=2, batch_size=16, device="cpu"),
         normalization=fit_normalization(dataset.observations),
         observation_names=dataset.observation_names,
     )
-    trainer.train(dataset, n_steps=1, log_interval=1)
-    checkpoint = trainer.save(tmp_path / "sampled_model.pt")
-
-    loaded = IQLTrainer.load(checkpoint, device="cpu")
-    assert loaded.config.hidden_activations == ("silu", "tanh")
-    assert loaded.config.hidden_layer_norms == (True, False)
-    np.testing.assert_array_equal(loaded.predict(dataset.observations[:4]), trainer.predict(dataset.observations[:4]))
+    object.__setattr__(dataset, "actions", np.full_like(dataset.actions, 2))
+    with pytest.raises(ValueError, match="action_count"):
+        trainer.train(dataset, n_steps=1)
 
 
 def test_discrete_iql_configuration_and_parameter_groups() -> None:
@@ -145,15 +176,9 @@ def test_independent_architectures_train_and_reload(tmp_path: Path) -> None:
     config = IQLConfig.from_mapping(
         {
             "action_count": 2,
-            "actor_hidden_dims": [50],
-            "actor_hidden_activations": ["silu"],
-            "actor_hidden_layer_norms": [True],
-            "critic_hidden_dims": [100, 100, 100],
-            "critic_hidden_activations": ["relu"] * 3,
-            "critic_hidden_layer_norms": [False] * 3,
-            "value_hidden_dims": [50, 50],
-            "value_hidden_activations": ["tanh"] * 2,
-            "value_hidden_layer_norms": [True] * 2,
+            "actor": {"hidden_dims": [64, 32], "activations": ["relu", "tanh"], "layer_norms": [True, False]},
+            "critic": {"hidden_dims": [128, 128, 64], "activations": ["tanh"] * 3, "layer_norms": [False, False, True]},
+            "value": {"hidden_dims": [50, 50], "activations": ["silu", "tanh"], "layer_norms": [True, True]},
             "batch_size": 16,
             "device": "cpu",
         },
@@ -170,7 +195,7 @@ def test_independent_architectures_train_and_reload(tmp_path: Path) -> None:
         ("value", trainer.loss_module.value_network),
     ):
         widths = [layer.out_features for layer in module.modules() if isinstance(layer, nn.Linear)]
-        assert tuple(widths[:-1]) == config.network_architecture(network)[0]
+        assert tuple(widths[:-1]) == getattr(config, network).hidden_dims
 
     history = trainer.train(dataset, n_steps=2, log_interval=1)
     assert all(np.isfinite(value) for row in history for value in row.values())
@@ -186,14 +211,15 @@ def test_independent_architectures_train_and_reload(tmp_path: Path) -> None:
     "settings",
     [
         {"hidden_dims": [-1]},
-        {"hidden_dims": [8], "hidden_activations": ["relu", "tanh"]},
-        {"hidden_dims": [8], "hidden_activations": ["invalid"]},
-        {"hidden_dims": [8], "hidden_layer_norms": [1]},
+        {"hidden_dims": [8], "activations": ["relu", "tanh"]},
+        {"hidden_dims": [8], "activations": ["invalid"]},
+        {"hidden_dims": [8], "layer_norms": [1]},
+        {"activations": ["relu"]},
     ],
 )
 def test_invalid_network_architectures_are_rejected(network: str, settings: dict) -> None:
-    with pytest.raises(ValueError, match=network):
-        IQLConfig.from_mapping({f"{network}_{key}": value for key, value in settings.items()}, observation_dim=2)
+    with pytest.raises(ValueError, match=f"Invalid {network} network"):
+        IQLConfig.from_mapping({"action_count": 2, network: settings}, observation_dim=2)
 
 
 def test_torchrl_loss_matches_discrete_iql_equations() -> None:
@@ -273,6 +299,7 @@ def test_q_diagnostics_match_recorded_action_predictions_and_targets() -> None:
     ).squeeze(-1)
     absolute_td_error = (predicted_q - target_q.unsqueeze(0)).abs()
 
+    diagnostics = {name: float(value) for name, value in diagnostics.items()}
     assert diagnostics["q/predicted_mean"] == pytest.approx(float(predicted_q.mean().detach()))
     assert diagnostics["q/predicted_std"] == pytest.approx(float(predicted_q.std(unbiased=False).detach()))
     assert diagnostics["q/target_mean"] == pytest.approx(float(target_q.mean().detach()))

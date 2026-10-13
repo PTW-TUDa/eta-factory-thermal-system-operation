@@ -4,13 +4,43 @@ EFTSO implements discrete Implicit Q-Learning to learn an HNHT control policy fr
 
 ## Implementation
 
-The reusable algorithm is implemented in `eta_factory_thermal_system_operation/agents/offline_rl/iql/`. `trainer.py` builds the actor, Q-networks, and value network and uses TorchRL's `DiscreteIQLLoss` for training. `dataset.py` defines the offline transition format and observation normalization. `policy.py` loads a checkpoint and exposes a `predict()` method compatible with ETA Ctrl's agent interface.
+The reusable algorithm is implemented in `eta_factory_thermal_system_operation/agents/offline_rl/iql/`; building blocks shared with future offline agents are in `agents/offline_rl/common/`:
 
-The trainer applies optimizer updates without gradient clipping.
+| Module | Content |
+| --- | --- |
+| `common/dataset.py` | Offline transition format (`OfflineDataset`) and observation normalization. |
+| `common/networks.py` | `NetworkSpec` (width, activation, and layer norm per hidden layer) and network factories. |
+| `common/checkpoint.py` | Versioned checkpoint files. |
+| `iql/trainer.py` | `IQLConfig` and `IQLTrainer`, which uses TorchRL's `DiscreteIQLLoss`. |
+| `iql/training.py` | `train_iql()` and `save_model()`. |
+| `iql/callbacks.py` | Training hooks and `IQLWandbLogger`, which only logs to a run created by the caller. |
+| `iql/sweep_runner.py` | `IQLSweepRunner` for W&B random-search sweeps. |
+| `iql/policy.py` | `IQLPolicy` and `IQLEtaCtrl`, which load a checkpoint for ETA Ctrl evaluation and live operation. |
 
-IQL sweeps train offline and periodically evaluate checkpoints in simulation, logging training and evaluation metrics to one W&B run per trial. Actor, critic, and value architectures are sampled independently from the shared parameter spaces in `sweeps/sweep.yaml`. Resolved architectures are logged and saved in checkpoints; both Q-networks share the critic architecture.
+`IQLConfig` has one `NetworkSpec` each for `actor`, `critic`, and `value`; both Q-networks share the critic architecture. Checkpoints saved with the former shared `hidden_dims` settings still load. The trainer applies optimizer updates without gradient clipping. Training metrics are averaged on the training device and copied to the CPU once per log interval; a non-finite loss is therefore reported at the end of the log interval in which it occurred.
 
-The HNHT-specific entry points in `eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/iql/` configure standalone training (`train.py`) and sweeps (`sweep.py`), using shared training and evaluation utilities. Training settings, search spaces, and evaluation scenarios are defined in the experiment configuration and entry points. These scripts do not deploy policies to the live system.
+The HNHT-specific entry points in `eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/iql/` are:
+
+- `train.py`: standalone training with a hard-coded configuration, currently the best sweep result (`iql_sweep_v2`, trial `012`, step 150 000). It saves `results/iql_training/model_real_world.pt` and evaluates it on `single_14_day`.
+- `sweep.py` with `sweeps/sweep.yaml`: random search. All fixed and sampled settings are in the YAML file; unknown parameters are rejected before the sweep starts.
+
+These scripts do not deploy policies to the live system.
+
+### Sweeps
+
+W&B samples the scalar hyperparameters. Network architectures are drawn by the sweep runner from the fixed `architecture_space` value in `sweep.yaml`: for each trial, actor, critic, and value networks get an independent layer count, and every hidden layer gets its own width, activation, and layer-norm flag. The draw is seeded by the IQL seed and W&B run ID and is logged as `actor_architecture`, `critic_architecture`, and `value_architecture` (for example `100 relu, 150 tanh+ln`) and in `resolved_iql_config`.
+
+Each trial evaluates a checkpoint every 50 000 updates and at the final update on `randomized_7_day`. Results are stored as:
+
+```text
+results/iql_sweeps/<sweep>/<trial>/
+  training/step_XXXXXX.pt     every evaluated checkpoint
+  model.pt                    copy of the checkpoint with the lowest eval_primary/reward_total
+  training_history.json       interval-averaged training metrics
+  evaluation/                 evaluation reports
+```
+
+`model.pt` is kept outside `training/`, so `analysis/evaluate_checkpoints.py` does not evaluate it twice. Its value and step are logged as `eval_primary/best_reward_total` and `eval_primary/best_step`. `reward_total` is the sum of all cost terms of the reward calculation, so lower is better.
 
 Evaluation uses `HNHTEvaluationRunner` with an explicitly constructed `IQLEtaCtrl`
 experiment. The runner saves an `EvaluationResult`; the IQL entry points log its

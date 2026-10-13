@@ -31,21 +31,30 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from eta_factory_thermal_system_operation.agents.offline_rl.iql.checkpoint import load_checkpoint
-from eta_factory_thermal_system_operation.agents.offline_rl.iql.eta_ctrl_adapter import IQLEtaCtrl
+from eta_factory_thermal_system_operation.agents.offline_rl.common.checkpoint import load_checkpoint
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.policy import IQLEtaCtrl
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
-from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.analysis import (
-    evaluate_scenario_sensitivity as sensitivity,
+from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.analysis.common import (
+    MARKERS,
+    METRIC_LABELS,
+    SCENARIO_NAME,
+    SERIES_NAME,
+    as_values,
+    load_or_evaluate,
+    lower_is_better,
+    metric_rows,
+    plt,
+    run_name,
+    study_settings,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.results import EvaluationResult
 from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationOutput
 
-plt = sensitivity.plt
 CHECKPOINT_DIRECTORY = HNHT_ROOT / "results/iql_sweeps/iql_sweep_v2/012/training"
 OUTPUT_DIRECTORY = HNHT_ROOT / "results/iql_checkpoint_comparison"
 CONFIGURATIONS = ((7, 16), (14, 16))
-SEEDS = sensitivity.SEEDS
+SEEDS = (123, 1123, 2123)  # same seeds as evaluate_scenario_sensitivity.py
 N_ENVIRONMENTS = 16
 logger = logging.getLogger(__name__)
 
@@ -74,9 +83,9 @@ def prepare_checkpoint_directory(output: Path, checkpoint: Path, step: int) -> P
         "size": stat.st_size,
         "mtime_ns": stat.st_mtime_ns,
         "configurations": [list(config) for config in CONFIGURATIONS],
-        "seeds": list(sensitivity.as_values(SEEDS)),
+        "seeds": list(as_values(SEEDS)),
         "n_environments": N_ENVIRONMENTS,
-        "scenario": json.loads((HNHT_ROOT / "evaluation/scenarios/randomized_7_day.json").read_text()),
+        "scenario": json.loads((HNHT_ROOT / f"evaluation/scenarios/{SCENARIO_NAME}.json").read_text()),
         "controller_config": json.loads((HNHT_ROOT / "experiments/rl/iql/config.json").read_text()),
     }
     path = directory / "checkpoint_metadata.json"
@@ -90,34 +99,23 @@ def prepare_checkpoint_directory(output: Path, checkpoint: Path, step: int) -> P
 
 def evaluate_checkpoint(directory: Path, checkpoint: Path, days: int, episodes: int, seed: int) -> EvaluationResult:
     """Apply the existing sweep scenario, overriding only study settings."""
-    name = sensitivity.run_name(days, episodes, seed, "iql")
-    report = directory / sensitivity.SERIES_NAME / f"{name}_evaluation.json"
-    settings = {
-        "episode_duration": days * sensitivity.SECONDS_PER_DAY,
-        "n_episodes_play": episodes,
-        "n_environments": N_ENVIRONMENTS,
-        "seed": seed,
-    }
-    if report.exists():
-        result = EvaluationResult.load(report)
-    else:
-        evaluation = HNHTEvaluationRunner("randomized_7_day", output=EvaluationOutput(plots=False, episode_csv=False))
+    name = run_name(days, episodes, seed, "iql")
+    settings = study_settings(days, episodes, seed, N_ENVIRONMENTS)
+
+    def evaluate() -> EvaluationResult:
+        evaluation = HNHTEvaluationRunner(SCENARIO_NAME, output=EvaluationOutput(plots=False, episode_csv=False))
         experiment = IQLEtaCtrl(
             root_path=HNHT_ROOT,
             config_name="config",
             config_relpath="experiments/rl/iql",
             checkpoint_path=checkpoint,
             config_overwrite=evaluation.config_overwrite(
-                {
-                    "paths": {"results_relpath": str(directory)},
-                    "settings": settings,
-                }
+                {"paths": {"results_relpath": str(directory)}, "settings": settings}
             ),
         )
-        result = evaluation.evaluate(experiment, series_name=sensitivity.SERIES_NAME, run_name=name)
-    if any(result.settings.get(key) != value for key, value in settings.items()) or len(result.episodes) != episodes:
-        raise ValueError(f"Report does not match the requested evaluation: {report}")
-    return result
+        return evaluation.evaluate(experiment, series_name=SERIES_NAME, run_name=name)
+
+    return load_or_evaluate(directory / SERIES_NAME / f"{name}_evaluation.json", settings, evaluate)
 
 
 def save_rankings(frame: pd.DataFrame, output: Path) -> None:
@@ -131,15 +129,15 @@ def save_rankings(frame: pd.DataFrame, output: Path) -> None:
         )
         .reset_index()
     )
-    # Arrows in the existing metric labels define the preferred direction.
+    # Rank 1 is the best checkpoint in the metric's preferred direction.
     summary["rank"] = summary.groupby(["days", "episodes", "metric"])["mean"].transform(
-        lambda values: values.rank(ascending="↓" in sensitivity.METRIC_LABELS[summary.loc[values.index[0], "metric"]])
+        lambda values: values.rank(ascending=lower_is_better(summary.loc[values.index[0], "metric"]))
     )
     summary.to_csv(output / "checkpoint_summary.csv", index=False)
     agreement = []
     configurations = frame[["days", "episodes"]].drop_duplicates().itertuples(index=False, name=None)
     configurations = list(configurations)
-    for metric in sensitivity.METRIC_LABELS:
+    for metric in METRIC_LABELS:
         ranks = summary.loc[summary["metric"] == metric]
         for index, left in enumerate(configurations):
             for right in configurations[index + 1 :]:
@@ -181,14 +179,14 @@ def plot_checkpoints(frame: pd.DataFrame, output: Path) -> None:
     seeds = sorted(frame["seed"].unique())
     with plt.rc_context({"font.family": "DejaVu Sans", "font.size": 10}):
         fig, axes = plt.subplots(
-            len(sensitivity.METRIC_LABELS),
+            len(METRIC_LABELS),
             len(configs),
             figsize=(max(8, 7 * len(configs)), 20),
             sharey="row",
             squeeze=False,
         )
         for column, (days, episodes) in enumerate(configs):
-            for row, metric in enumerate(sensitivity.METRIC_LABELS):
+            for row, metric in enumerate(METRIC_LABELS):
                 ax = axes[row, column]
                 selected = frame.loc[
                     (frame["days"] == days) & (frame["episodes"] == episodes) & (frame["metric"] == metric)
@@ -202,7 +200,7 @@ def plot_checkpoints(frame: pd.DataFrame, output: Path) -> None:
                         range(len(names)),
                         means,
                         color=colors[seed_index],
-                        marker=sensitivity.MARKERS[seed_index % len(sensitivity.MARKERS)],
+                        marker=MARKERS[seed_index % len(MARKERS)],
                         linewidth=1.5,
                         markersize=4,
                         label=f"Seed {seed}",
@@ -210,16 +208,16 @@ def plot_checkpoints(frame: pd.DataFrame, output: Path) -> None:
                     ax.fill_between(
                         range(len(names)), means - spread, means + spread, color=colors[seed_index], alpha=0.08
                     )
-                title = sensitivity.METRIC_LABELS[metric]
+                title = METRIC_LABELS[metric]
                 ax.set_title(
                     f"{days} days x {episodes} episodes\n{title}" if row == 0 else title, loc="left", fontsize=11
                 )
                 ax.grid(axis="y", alpha=0.2)
                 ax.spines[["top", "right"]].set_visible(False)
-                ax.set_xticks(range(len(names)), labels if row == len(sensitivity.METRIC_LABELS) - 1 else [])
+                ax.set_xticks(range(len(names)), labels if row == len(METRIC_LABELS) - 1 else [])
                 ax.tick_params(axis="x", labelsize=7, labelrotation=45)
                 ax.ticklabel_format(axis="y", style="sci", scilimits=(-3, 4), useOffset=False)
-                if row == len(sensitivity.METRIC_LABELS) - 1:
+                if row == len(METRIC_LABELS) - 1:
                     ax.set_xlabel("Checkpoint (training step / filename)")
         fig.suptitle("IQL checkpoint comparison", fontsize=17)
         handles, legend_labels = axes[0, 0].get_legend_handles_labels()
@@ -259,7 +257,7 @@ def main() -> None:
         for index, (step, checkpoint) in enumerate(checkpoints, start=1):
             directory = prepare_checkpoint_directory(output, checkpoint, step)
             for days, episodes in CONFIGURATIONS:
-                for seed in sensitivity.as_values(SEEDS):
+                for seed in as_values(SEEDS):
                     logger.info(
                         "Checkpoint %s/%s: %s, %sd x %s episodes, seed %s",
                         index,
@@ -272,9 +270,7 @@ def main() -> None:
                     result = evaluate_checkpoint(directory, checkpoint, days, episodes, seed)
                     rows.extend(
                         {**row, "checkpoint": checkpoint.name, "checkpoint_path": str(checkpoint), "step": step}
-                        for row in sensitivity.metric_rows(
-                            result, days=days, episodes=episodes, seed=seed, policy="iql"
-                        )
+                        for row in metric_rows(result, days=days, episodes=episodes, seed=seed, policy="iql")
                     )
                     pd.DataFrame(rows).to_csv(csv_path, index=False)
         frame = pd.DataFrame(rows)

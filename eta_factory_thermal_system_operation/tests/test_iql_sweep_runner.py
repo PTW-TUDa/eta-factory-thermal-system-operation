@@ -3,8 +3,11 @@ from __future__ import annotations
 import math
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Self
 
-from eta_factory_thermal_system_operation.agents.offline_rl.iql import sweep_runner
+import yaml
+
+from eta_factory_thermal_system_operation.agents.offline_rl.iql import callbacks, sweep_runner
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation import iql_checkpoint
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import sweep
 
@@ -40,59 +43,132 @@ def test_iql_checkpoint_metrics_use_requested_categories() -> None:
     }
 
 
-def test_sweep_runner_evaluates_four_checkpoints_on_one_run(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(
-        sweep_runner,
-        "load_config",
-        lambda path: {"settings": {"agent": {"n_steps": 200_000, "log_interval": 100}}},
-    )
-    evaluated: list[tuple[Path, int]] = []
+class _FakeRun:
+    def __init__(self, config: dict) -> None:
+        self.id = "fake-run-id"
+        self.config = config
+        self.summary: dict = {}
+        self.logged: list[dict] = []
+        self.exit_code: int | None = None
 
-    class _Trainer:
-        def save(self, path: Path) -> None:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"checkpoint")
+    def define_metric(self, *args, **kwargs) -> None:
+        del args, kwargs
 
-    def fake_train_iql(**kwargs) -> None:
-        assert kwargs["n_steps"] == 200_000
-        assert kwargs["evaluation_interval"] == 50_000
-        trainer = _Trainer()
-        for step in (50_000, 100_000, 150_000, 200_000):
-            kwargs["on_evaluation"](trainer, step)
+    def log(self, values: dict) -> None:
+        self.logged.append(values)
 
-    def evaluate_checkpoint(checkpoint: Path, trial_results: Path, step: int) -> dict[str, float]:
-        assert checkpoint.is_file()
-        assert checkpoint.parent == trial_results / "training"
-        evaluated.append((checkpoint, step))
-        return {"eval_primary/reward_total": float(len(evaluated))}
+    def log_artifact(self, artifact) -> None:
+        del artifact
 
-    monkeypatch.setattr(sweep_runner, "train_iql", fake_train_iql)
-    runner = sweep_runner.IQLSweepRunner(
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, exc_type, exc, traceback) -> bool:
+        self.exit_code = 0 if exc_type is None else 1
+        return False
+
+
+class _FakeWandb:
+    def __init__(self, run_config: dict) -> None:
+        self.run_config = run_config
+        self.runs: list[_FakeRun] = []
+        self.init_kwargs: list[dict] = []
+
+    def init(self, **kwargs) -> _FakeRun:
+        self.init_kwargs.append(kwargs)
+        self.runs.append(_FakeRun(dict(self.run_config)))
+        return self.runs[-1]
+
+    def sweep(self, sweep_config: dict, **kwargs) -> str:
+        del sweep_config, kwargs
+        return "fake-sweep-id"
+
+    def agent(self, sweep_id: str, *, function, count: int, **kwargs) -> None:
+        del sweep_id, kwargs
+        for _ in range(count):
+            function()
+
+    class Artifact:
+        def __init__(self, **kwargs) -> None:
+            self.files: list[str] = []
+
+        def add_file(self, path: str) -> None:
+            self.files.append(path)
+
+
+def _runner(tmp_path: Path, evaluate_checkpoint) -> sweep_runner.IQLSweepRunner:
+    sweep_path = tmp_path / "sweep.yaml"
+    sweep_path.write_text(yaml.safe_dump(yaml.safe_load(sweep.IQL_ROOT.joinpath("sweeps/sweep.yaml").read_text())))
+    return sweep_runner.IQLSweepRunner(
         dataset_path=tmp_path / "dataset.npz",
-        training_config_path=tmp_path / "config.json",
-        sweep_config_path=tmp_path / "sweep.yaml",
+        sweep_config_path=sweep_path,
         results_root=tmp_path / "results",
         sweep_name="test_sweep",
-        project="test",
-        entity=None,
-        wandb_directory=tmp_path,
+        wandb_destination=sweep_runner.WandbDestination(project="test", entity=None, directory=tmp_path),
         evaluate_checkpoint=evaluate_checkpoint,
         evaluation_interval=50_000,
-    )
-    logged: list[tuple[int, dict]] = []
-    callback = SimpleNamespace(
-        run_name="test_sweep/000",
-        on_evaluation_end=lambda metrics, *, step: logged.append((step, dict(metrics))),
-        finish=lambda error: None,
+        objective_metric="eval_primary/reward_total",
+        evaluation_prefixes=("eval_primary",),
     )
 
-    runner._run_trial(callback)
 
-    assert [path.name for path, _ in evaluated] == [
+def test_sweep_trial_keeps_best_checkpoint_outside_training_folder(monkeypatch, tmp_path: Path) -> None:
+    run_config = {
+        "n_steps": 200_000,
+        "log_interval": 100,
+        "seed": 123,
+        "architecture_space": {
+            "layer_count": [2],
+            "hidden_dim": [50, 100],
+            "activation": ["relu", "tanh"],
+            "layer_norm": [True, False],
+        },
+    }
+    fake_wandb = _FakeWandb(run_config)
+    monkeypatch.setattr(sweep_runner, "wandb", fake_wandb)
+    monkeypatch.setattr(callbacks, "wandb", fake_wandb)
+    observed: dict = {}
+
+    class _Trainer:
+        def save(self, path: Path) -> Path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(path.name)
+            return path
+
+    def fake_train_iql(**kwargs) -> tuple:
+        observed.update(kwargs)
+        for step in (50_000, 100_000, 150_000, 200_000):
+            kwargs["on_evaluation"](_Trainer(), step)
+        return _Trainer(), [{"step": 200_000.0}]
+
+    costs = iter([5.0, 3.0, float("nan"), 4.0])
+
+    def evaluate_checkpoint(checkpoint: Path, trial_results: Path, step: int) -> dict[str, float]:
+        assert checkpoint.parent == trial_results / "training"
+        return {"eval_primary/reward_total": next(costs)}
+
+    monkeypatch.setattr(sweep_runner, "train_iql", fake_train_iql)
+    runner = _runner(tmp_path, evaluate_checkpoint)
+    (tmp_path / "results" / "test_sweep" / "004").mkdir(parents=True)
+
+    runner.run_sweep(sweep_id="fake-sweep-id", count=1)
+
+    trial = tmp_path / "results" / "test_sweep" / "005"
+    assert fake_wandb.init_kwargs[0]["name"] == "test_sweep/005"
+    assert fake_wandb.runs[0].exit_code == 0
+    assert observed["n_steps"] == 200_000
+    assert observed["config_values"]["actor"].hidden_dims[0] in (50, 100)
+    assert sorted(path.name for path in (trial / "training").iterdir()) == [
         f"step_{step:06d}.pt" for step in (50_000, 100_000, 150_000, 200_000)
     ]
-    assert [step for step, _ in logged] == [50_000, 100_000, 150_000, 200_000]
-    assert logged[-1][1] == {"eval_primary/reward_total": 4.0}
+    assert (trial / "model.pt").read_text() == "step_100000.pt"
+    assert (trial / "training_history.json").is_file()
+    best = [row for row in fake_wandb.runs[0].logged if "eval_primary/best_reward_total" in row]
+    assert [(row["eval_primary/best_reward_total"], row["eval_primary/best_step"]) for row in best] == [
+        (5.0, 50_000),
+        (3.0, 100_000),
+    ]
+    assert fake_wandb.runs[0].summary["eval_primary/best_reward_total"] == 3.0
 
 
 def test_hnht_sweep_evaluator_uses_randomized_scenario(monkeypatch, tmp_path: Path) -> None:

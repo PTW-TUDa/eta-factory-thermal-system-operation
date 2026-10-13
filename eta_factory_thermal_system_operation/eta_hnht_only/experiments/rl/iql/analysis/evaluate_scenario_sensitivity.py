@@ -25,25 +25,32 @@ from __future__ import annotations
 
 import argparse
 import logging
-from collections.abc import Sequence
+from functools import partial
 from itertools import product
 from pathlib import Path
 
-import matplotlib
 import numpy as np
 import pandas as pd
 from eta_ctrl import EtaCtrl
+from matplotlib.lines import Line2D
 
-from eta_factory_thermal_system_operation.agents.offline_rl.iql.eta_ctrl_adapter import IQLEtaCtrl
-from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.iql_checkpoint import PRIMARY_METRICS
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.policy import IQLEtaCtrl
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
+from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.analysis.common import (
+    MARKERS,
+    METRIC_LABELS,
+    SCENARIO_NAME,
+    SERIES_NAME,
+    as_values,
+    load_or_evaluate,
+    metric_rows,
+    plt,
+    run_name,
+    study_settings,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.results import EvaluationResult
 from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationOutput
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
 
 CHECKPOINT_PATH = HNHT_ROOT / "results/iql_sweeps/iql_sweep_v2/012/training/step_150000.pt"
 OUTPUT_DIRECTORY = HNHT_ROOT / "results/iql_scenario_sensitivity"
@@ -52,48 +59,16 @@ EPISODE_COUNTS = (16, 32, 64)
 SEEDS = (123, 1123, 2123)  # large distance between seeds due to eta ctrl seeding strategy
 N_ENVIRONMENTS = 16
 POLICIES = ("automatic", "iql")
-SECONDS_PER_DAY = 86400
-SERIES_NAME = "evaluation"
-METRIC_LABELS = {
-    "reward_total": "Total episode reward ↑",
-    "reward_per_day": "Reward per simulated day ↑",
-    "wear_and_tear/chp_mean_runtime": "CHP mean runtime [h] ↑",
-    "security_of_supply/rmse": "Supply temperature RMSE [K] ↓",
-    "security_of_supply/exceeded_temperature_limits_abs": "Temperature limit exceedances [h] ↓",
-    "energy_efficiency/overall_energy_efficiency": "Overall energy efficiency [%] ↑",
-    "costs/costs_of_thermal_energy": "Cost of thermal energy [€/kWh] ↓",
-    "CO2_emissions/CO2_of_thermal_energy": "CO₂ of thermal energy [kg/kWh] ↓",
-}
 COLOR_MAPS = {"automatic": "Oranges", "iql": "Blues"}
-MARKERS = ("o", "s", "^")
 logger = logging.getLogger(__name__)
 
 
-def as_values(values: int | Sequence[int]) -> tuple[int, ...]:
-    """Accept scalar study settings, including parenthesized integers like (32)."""
-    return (values,) if isinstance(values, int) else tuple(values)
-
-
-def run_name(days: int, episodes: int, seed: int, policy: str) -> str:
-    return f"{policy}_{days}d_{episodes}episodes_seed{seed}"
-
-
 def evaluate_configuration(
-    directory: Path, checkpoint: Path, days: int, episodes: int, seed: int, policy: str
+    directory: Path, checkpoint: Path, settings: dict[str, int], name: str, policy: str
 ) -> EvaluationResult:
     """Construct either controller explicitly, overriding only study settings."""
-    evaluation = HNHTEvaluationRunner("randomized_7_day", output=EvaluationOutput(plots=False, episode_csv=False))
-    overrides = evaluation.config_overwrite(
-        {
-            "paths": {"results_relpath": str(directory)},
-            "settings": {
-                "episode_duration": days * SECONDS_PER_DAY,
-                "n_episodes_play": episodes,
-                "n_environments": N_ENVIRONMENTS,
-                "seed": seed,
-            },
-        }
-    )
+    evaluation = HNHTEvaluationRunner(SCENARIO_NAME, output=EvaluationOutput(plots=False, episode_csv=False))
+    overrides = evaluation.config_overwrite({"paths": {"results_relpath": str(directory)}, "settings": settings})
     if policy == "iql":
         experiment = IQLEtaCtrl(
             root_path=HNHT_ROOT,
@@ -109,60 +84,7 @@ def evaluate_configuration(
             config_relpath="experiments/automatic",
             config_overwrite=overrides,
         )
-    return evaluation.evaluate(experiment, series_name=SERIES_NAME, run_name=run_name(days, episodes, seed, policy))
-
-
-def metric_rows(result: EvaluationResult, *, days: int, episodes: int, seed: int, policy: str) -> list[dict]:
-    """Retain excluded KPI counts and normalize reward using actual episode time."""
-    actual_days = np.array(
-        [
-            episode.context["episode_steps"] * result.settings["sampling_time"] / SECONDS_PER_DAY
-            for episode in result.episodes
-        ]
-    )
-    rewards = np.array([episode.numeric_metrics.get("reward_total", np.nan) for episode in result.episodes])
-    normalized = rewards / np.where(actual_days > 0, actual_days, np.nan)
-    valid = normalized[np.isfinite(normalized)]
-    base = {
-        "days": days,
-        "episodes": episodes,
-        "seed": seed,
-        "policy": policy,
-        "episodes_completed": len(result.episodes),
-        "early_termination_fraction": float(np.mean(actual_days < days)),
-        "mean_simulated_days": float(np.mean(actual_days)),
-        "report_path": str(result.report_path),
-    }
-    rows = []
-    for metric in ("reward_total", *PRIMARY_METRICS):
-        summary = result.summary.get(metric)
-        rows.append(
-            {
-                **base,
-                "metric": metric,
-                "mean": summary.mean if summary else None,
-                "episode_std": summary.std if summary else None,
-                "episode_sample_std": (
-                    summary.std * np.sqrt(summary.count / (summary.count - 1))
-                    if summary and summary.std is not None and summary.count > 1
-                    else None
-                ),
-                "valid_episodes": summary.count if summary else 0,
-                "excluded_episodes": len(result.episodes) - (summary.count if summary else 0),
-            }
-        )
-    rows.append(
-        {
-            **base,
-            "metric": "reward_per_day",
-            "mean": float(valid.mean()) if valid.size else None,
-            "episode_std": float(valid.std()) if valid.size else None,
-            "episode_sample_std": float(valid.std(ddof=1)) if valid.size > 1 else None,
-            "valid_episodes": int(valid.size),
-            "excluded_episodes": len(result.episodes) - int(valid.size),
-        }
-    )
-    return rows
+    return evaluation.evaluate(experiment, series_name=SERIES_NAME, run_name=name)
 
 
 def seed_colors(policy: str) -> np.ndarray:
@@ -310,24 +232,13 @@ def main() -> None:
     configurations = list(product(as_values(EPISODE_DAYS), as_values(EPISODE_COUNTS), as_values(SEEDS), POLICIES))
     for index, (days, episodes, seed, policy) in enumerate(configurations, start=1):
         name = run_name(days, episodes, seed, policy)
-        report = directory / SERIES_NAME / f"{name}_evaluation.json"
+        settings = study_settings(days, episodes, seed, N_ENVIRONMENTS)
         logger.info("[%s/%s] %s", index, len(configurations), name)
-        if report.exists():
-            result = EvaluationResult.load(report)
-        elif args.plot_only:
-            raise FileNotFoundError(f"Missing evaluation report: {report}")
-        else:
-            result = evaluate_configuration(directory, checkpoint, days, episodes, seed, policy)
-        expected_settings = {
-            "episode_duration": days * SECONDS_PER_DAY,
-            "n_episodes_play": episodes,
-            "n_environments": N_ENVIRONMENTS,
-            "seed": seed,
-        }
-        if any(result.settings.get(key) != value for key, value in expected_settings.items()):
-            raise ValueError(f"Report settings do not match this study: {report}. Use a fresh output directory.")
-        if len(result.episodes) != episodes:
-            raise ValueError(f"Expected exactly {episodes} completed episodes in {report}.")
+        result = load_or_evaluate(
+            directory / SERIES_NAME / f"{name}_evaluation.json",
+            settings,
+            None if args.plot_only else partial(evaluate_configuration, directory, checkpoint, settings, name, policy),
+        )
         rows.extend(metric_rows(result, days=days, episodes=episodes, seed=seed, policy=policy))
         # Save intermediate statistics so long studies retain useful partial output.
         pd.DataFrame(rows).to_csv(directory / "seed_metrics.csv", index=False)

@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from eta_factory_thermal_system_operation.agents.offline_rl.iql.dataset import (
+from eta_factory_thermal_system_operation.agents.offline_rl.common.dataset import (
     OfflineDataset,
     build_dataset_from_trajectory_files,
     dataset_sha256,

@@ -13,7 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 
-from eta_factory_thermal_system_operation.agents.offline_rl.iql.dataset import (
+from eta_factory_thermal_system_operation.agents.offline_rl.common.dataset import (
     OfflineDataset,
     dataset_sha256,
 )

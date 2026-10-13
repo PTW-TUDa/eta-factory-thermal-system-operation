@@ -115,6 +115,8 @@ ignore = [
 [tool.ruff.lint.isort]
 combine-as-imports = true
 force-wrap-aliases = true
+# A local W&B run directory named wandb/ would otherwise make wandb look first-party.
+known-third-party = ["wandb"]
 
 [tool.ruff.lint.pylint]
 # Configure these as wanted

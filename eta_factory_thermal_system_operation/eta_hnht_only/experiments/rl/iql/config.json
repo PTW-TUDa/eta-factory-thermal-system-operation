@@ -60,24 +60,7 @@
                 "temperature_costs": 0.004
             }
         },
-        "agent": {
-            "n_steps": 400000,
-            "log_interval": 100,
-            "hidden_dims": [
-                256,
-                256
-            ],
-            "actor_learning_rate": 0.0003,
-            "critic_learning_rate": 0.0003,
-            "value_learning_rate": 0.0003,
-            "batch_size": 256,
-            "gamma": 0.99,
-            "target_update_rate": 0.005,
-            "expectile": 0.7,
-            "temperature": 3,
-            "seed": 123,
-            "device": "auto"
-        },
+        "agent": {},
         "scenario_files": [
             {
                 "path": "ETAFactory_HNHT_ScenarioData.csv",

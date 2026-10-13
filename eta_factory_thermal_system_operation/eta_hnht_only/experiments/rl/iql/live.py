@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from eta_factory_thermal_system_operation.agents.offline_rl.iql.eta_ctrl_adapter import IQLEtaCtrl
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.policy import IQLEtaCtrl
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import load_evaluation_scenario
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.utils.live_utils.live_safety import live_system_confirmation

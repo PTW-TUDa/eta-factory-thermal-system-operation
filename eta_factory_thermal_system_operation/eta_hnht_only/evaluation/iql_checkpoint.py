@@ -5,11 +5,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 
-from eta_factory_thermal_system_operation.agents.offline_rl.iql.eta_ctrl_adapter import IQLEtaCtrl
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.policy import IQLEtaCtrl
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationOutput
 
+# Metric groups produced by categorize_iql_metrics, plotted against trainer/step in W&B.
+EVALUATION_PREFIXES = ("eval_primary", "eval_reward", "eval_secondary")
+# reward_total is the sum of all reward-calculation cost terms: positive costs, lower is better.
+OBJECTIVE_METRIC = "eval_primary/reward_total"
 PRIMARY_METRICS = {
     "wear_and_tear/chp_mean_runtime": "chp_mean_runtime",
     "security_of_supply/rmse": "rmse",
