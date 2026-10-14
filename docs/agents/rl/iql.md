@@ -23,6 +23,7 @@ The HNHT-specific entry points in `eta_factory_thermal_system_operation/eta_hnht
 
 - `train.py`: standalone training with a hard-coded configuration, currently the best sweep result (`iql_sweep_v2`, trial `012`, step 150 000). It saves `results/iql_training/model_real_world.pt` and evaluates it on `single_14_day`.
 - `sweep.py` with `sweeps/sweep.yaml`: random search. All fixed and sampled settings are in the YAML file; unknown parameters are rejected before the sweep starts.
+- `automatic_baseline.py`: evaluates the automatic controller on the sweep scenario and logs it as a standalone W&B run at `trainer/step` 0 with the same metric names as the sweep.
 
 These scripts do not deploy policies to the live system.
 
@@ -30,7 +31,7 @@ These scripts do not deploy policies to the live system.
 
 W&B samples the scalar hyperparameters. Network architectures are drawn by the sweep runner from the fixed `architecture_space` value in `sweep.yaml`: for each trial, actor, critic, and value networks get an independent layer count, and every hidden layer gets its own width, activation, and layer-norm flag. The draw is seeded by the IQL seed and W&B run ID and is logged as `actor_architecture`, `critic_architecture`, and `value_architecture` (for example `100 relu, 150 tanh+ln`) and in `resolved_iql_config`.
 
-Each trial evaluates a checkpoint every 50 000 updates and at the final update on `randomized_7_day`. Results are stored as:
+Each trial evaluates a checkpoint every 50 000 updates and at the final update on `sequential_14_day`: 21 consecutive, non-overlapping 14-day episodes from 10 August 2024 to 31 May 2025, one per environment, with sampled storage profiles and FMU parameters. Evaluation means are logged against `trainer/step` in three groups: `eval_primary/` contains total reward, CHP mean runtime, temperature RMSE and absolute limit exceedance, overall energy efficiency, cost of thermal energy, and CO2 per unit of thermal energy; `eval_reward/` contains total reward and every `reward_*` term; `eval_secondary/` contains the remaining KPIs with their original category paths. Results are stored as:
 
 ```text
 results/iql_sweeps/<sweep>/<trial>/
