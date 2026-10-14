@@ -50,8 +50,10 @@ simulation or real-world experiment uses the configuration for that controller.
 
 For comparisons in simulation, select a shared
 [evaluation scenario](evaluation-scenarios.md): `single_14_day` provides one
-fixed 14-day run, while `randomized_7_day` samples 32 seven-day episodes with
-measured storage temperatures and varied FMU parameters. The
+fixed 14-day run, `randomized_7_day` samples 32 seven-day episodes, and
+`sequential_14_day` covers 10 August 2024 to 31 May 2025 with 21 consecutive
+14-day episodes; both randomized scenarios use measured storage temperatures and
+varied FMU parameters. The
 [HNHT metrics](metrics.md) page defines the reported performance measures.
 Results are collected and plotted by the shared evaluation workflow.
 

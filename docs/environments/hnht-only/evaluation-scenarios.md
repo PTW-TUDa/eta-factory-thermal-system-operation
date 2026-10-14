@@ -10,7 +10,8 @@ Scenarios are stored in `eta_hnht_only/evaluation/scenarios/`.
 | Scenario | Conditions |
 | --- | --- |
 | `single_14_day` | 14 days from 26 September 2025; 180-second sampling; fixed storage temperatures and identified FMU parameters. |
-| `randomized_7_day` | 32 seven-day episodes across 16 workers; measured storage profiles and selected FMU parameters varied by -10% to +10%. Used by the IQL sweep. |
+| `randomized_7_day` | 32 seven-day episodes across 16 workers; measured storage profiles and selected FMU parameters varied by -10% to +10%. |
+| `sequential_14_day` | 21 consecutive, non-overlapping 14-day episodes from 10 August 2024 to 31 May 2025, one per worker; storage profiles and FMU parameters sampled as in `randomized_7_day`. Used by the IQL sweep and its automatic baseline. |
 | `classic_3_day_live` | 72 hours from 1 January 2026 in the replay clock; uses `ETAFactory_HNHT_ScenarioData_LiveScenario.csv`. |
 | `classic_3_day_simulation` | The same period and CSV; one episode, 180-second sampling, fixed storage temperatures and identified FMU parameters. |
 
@@ -53,6 +54,23 @@ Automatic and masked PPO retain their existing settings. Automatic's JSON says
 extending its previous 24-hour run while retaining 180-second sampling and its
 controller settings. Its episode totals consequently differ from the one-day setup.
 MPC remains unchanged.
+
+## Sequential episode windows
+
+`sequential_14_day` evaluates every day of the scenario window exactly once
+instead of drawing random start times. Set
+`settings.environment.episode_starts` to `{"method": "sequential"}` together
+with `use_random_time_slice: false`. Episode windows then start at
+`scenario_time_begin` and follow each other without overlap; worker `k`
+(1-based) plays windows `k - 1`, `k - 1 + n_environments`, and so on. The
+evaluation scenario passes the effective `n_environments` to the environment.
+
+The windows fit while `scenario_time_end` leaves one sampling step of data after
+the last window, as ETA Ctrl requires. With 10 August 2024 to 1 June 2025 there
+are exactly 21 windows; the last one ends on 31 May 2025. Use one worker per
+window, or a worker count that divides the window count. The seed then only
+affects storage profiles and FMU parameters, so controllers see the same
+seasonal mix. Results are not directly comparable with `randomized_7_day`.
 
 ## Outputs and metrics
 
@@ -111,7 +129,9 @@ Configuration accepts `temperature_unit: "degC"` or `"Kelvin"`. The sampler retu
 Celsius values; the FMU interface converts them to Kelvin. CSV profiles use
 semicolon separators and decimal commas. Profiles with missing or nonfinite
 temperatures are excluded. Storage-profile selection is independent of the
-scenario's episode start time.
+scenario's episode start time. The randomized scenarios sample from
+`evaluation/scenarios/storage_initial_temperatures.csv`, which contains measured
+storage profiles recorded every five minutes from 24 to 27 March 2026.
 
 ## FMU parameters
 

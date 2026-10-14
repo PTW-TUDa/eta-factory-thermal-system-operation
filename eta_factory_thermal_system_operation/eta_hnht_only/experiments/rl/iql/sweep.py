@@ -16,10 +16,10 @@ from eta_factory_thermal_system_operation.utils.rl_utils.iql.sweep_runner import
 
 
 def evaluate_sweep_checkpoint(checkpoint_path: Path, trial_results: Path, step: int) -> dict[str, float]:
-    """Evaluate a sweep checkpoint on the randomized HNHT scenario."""
+    """Evaluate a sweep checkpoint on 21 sequential 14-day HNHT windows with randomized plant parameters."""
     return evaluate_iql_checkpoint(
         checkpoint_path,
-        scenario_name="randomized_7_day",
+        scenario_name="sequential_14_day",
         results_relpath=trial_results.relative_to(HNHT_ROOT).as_posix(),
         run_name=f"step_{step:06d}",
         output=EvaluationOutput(plots=False, episode_csv=False),

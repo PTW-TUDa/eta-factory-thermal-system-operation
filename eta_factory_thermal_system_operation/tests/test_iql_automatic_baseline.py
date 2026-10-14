@@ -18,11 +18,11 @@ def test_baseline_uses_automatic_config_and_sweep_scenario(monkeypatch) -> None:
 
     def evaluate(self, experiment, **kwargs) -> None:
         assert experiment == "experiment"
-        assert self.scenario.name == "randomized_7_day"
+        assert self.scenario.name == "sequential_14_day"
         assert self.output.plots is False
         assert self.output.episode_csv is False
         assert kwargs["series_name"] == "iql_automatic_baseline"
-        assert kwargs["run_name"] == "randomized_7_day"
+        assert kwargs["run_name"] == "sequential_14_day"
         callback = kwargs["callbacks"][0]
         assert callback.project == "iql_hnht_only"
         assert callback.entity == "ETA-Research-Factory"
@@ -33,10 +33,12 @@ def test_baseline_uses_automatic_config_and_sweep_scenario(monkeypatch) -> None:
     automatic_baseline.main()
     assert captured["config_relpath"] == "experiments/automatic"
     settings = captured["config_overwrite"]["settings"]
-    assert settings["n_environments"] == 16
-    assert settings["n_episodes_play"] == 32
+    assert settings["n_environments"] == 21
+    assert settings["n_episodes_play"] == 21
     assert settings["sampling_time"] == 180
-    assert settings["episode_duration"] == 604800
+    assert settings["episode_duration"] == 1209600
+    assert settings["use_random_time_slice"] is False
+    assert settings["environment"]["episode_starts"] == {"method": "sequential", "n_environments": 21}
     assert settings["seed"] == 123
     assert settings["environment"]["storage_initialization"]["method"] == "sample_csv_row"
     assert settings["environment"]["fmu_parameters"]["distribution"] == "uniform"

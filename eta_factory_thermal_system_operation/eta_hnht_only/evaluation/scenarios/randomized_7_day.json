@@ -23,7 +23,7 @@
       "consider_algorithm_permission": false,
       "storage_initialization": {
         "method": "sample_csv_row",
-        "path": "evaluation/scenarios/randomized_14_day.csv",
+        "path": "evaluation/scenarios/storage_initial_temperatures.csv",
         "temperature_unit": "degC",
         "columns_to_storage": {
           "HNHT_localState_fLowerTemperature": "buffer_lower",
