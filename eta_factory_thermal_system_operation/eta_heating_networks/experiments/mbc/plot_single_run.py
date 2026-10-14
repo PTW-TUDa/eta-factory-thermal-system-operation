@@ -31,7 +31,7 @@ def generate_single_report(data, *, recipe_id, window_s, supplied_root: Path, pl
     window = window_s or (0, data.duration_s)
     if not 0 <= window[0] < window[1] <= data.duration_s:
         raise ValueError(f"Single-run window must be within recorded duration {data.duration_s / 3600:g} h")
-    style = PlotStyle({variant: variant}, {variant: "#0072B2"})
+    style = PlotStyle({variant: "Saved coupled MBC run"}, {variant: "#0072B2"})
     views = data.views
     metadata = {
         "recipe_version": 2,
@@ -71,7 +71,7 @@ def generate_single_report(data, *, recipe_id, window_s, supplied_root: Path, pl
                         line.set_markersize(4)
         exporter.export(figure, name, details={"variant": variant, "display_window_s": list(window)} | details)
 
-    _plot_market(data, export, skip, style)
+    _plot_market(data, export, skip, style, window)
     _plot_physical(data, export, skip, style)
     _plot_kpis(data, export, skip, style)
     _plot_forecasts(data, export, skip, style)
@@ -99,7 +99,7 @@ def generate_single_report(data, *, recipe_id, window_s, supplied_root: Path, pl
     return exporter.finish(report)
 
 
-def _plot_market(data, export, skip, style):
+def _plot_market(data, export, skip, style, window):
     views, variant = data.views, data.context.variant
     if "clearing" in views and not views["clearing"].frame.empty:
         clearing = views["clearing"]
@@ -107,7 +107,9 @@ def _plot_market(data, export, skip, style):
             products = sorted(set(zip(rows.duration_s, rows.lead_s, strict=True)))
             duration, lead = (900, 0) if (900, 0) in products else products[0]
             export(
-                plot_market_timeline(clearing, network=network, variant=variant, duration_s=duration, lead_s=lead),
+                plot_market_timeline(
+                    clearing, network=network, variant=variant, duration_s=duration, lead_s=lead, style=style
+                ),
                 f"market/timeline_{network}",
                 network=network,
                 duration_s=duration,
@@ -118,7 +120,13 @@ def _plot_market(data, export, skip, style):
             consumers = consumers or list(sorted(rows.agent.unique())[:2])
             export(
                 plot_agent_bids(
-                    clearing, network=network, variant=variant, agents=consumers, duration_s=duration, lead_s=lead
+                    clearing,
+                    network=network,
+                    variant=variant,
+                    agents=consumers,
+                    duration_s=duration,
+                    lead_s=lead,
+                    style=style,
                 ),
                 f"market/agent_bids_{network}",
                 network=network,
@@ -139,12 +147,12 @@ def _plot_market(data, export, skip, style):
         skip("market/timelines_bids_products", data.missing.get("market", "No saved clearing events"))
     if "settlements" in views and not views["settlements"].frame.empty:
         settlement = views["settlements"]
-        export(plot_market_balance(settlement, style=style), "market/cohort_balance")
+        export(plot_market_balance(settlement, style=style), "market/cohort_balance", time_axis=False)
         for network, rows in settlement.frame.groupby("network", sort=True):
             agents = [name for name in data.provenance["selected_consumers"] if name in set(rows.agent)]
             agents = agents or list(sorted(rows.agent.unique())[:2])
             export(
-                plot_agent_allocation(settlement, network=network, variant=variant, agents=agents),
+                plot_agent_allocation(settlement, network=network, variant=variant, agents=agents, style=style),
                 f"market/allocations_{network}",
                 network=network,
                 agents=agents,
@@ -152,7 +160,9 @@ def _plot_market(data, export, skip, style):
             )
             for side in ("buy", "sell"):
                 export(
-                    plot_allocation_stack(settlement, network=network, variant=variant, side=side),
+                    plot_allocation_stack(
+                        settlement, network=network, variant=variant, side=side, window_s=window, style=style
+                    ),
                     f"market/stack_{side}_{network}",
                     network=network,
                     side=side,
@@ -185,7 +195,7 @@ def _plot_physical(data, export, skip, style):
         for network, rows in temperature.frame.groupby("network", sort=True):
             if rows[["upper_c", "middle_c", "lower_c"]].notna().any().any():
                 export(
-                    plot_network_temperatures(temperature, network=network, variant=variant),
+                    plot_network_temperatures(temperature, network=network, variant=variant, style=style),
                     f"network/temperatures_{network}",
                     network=network,
                 )

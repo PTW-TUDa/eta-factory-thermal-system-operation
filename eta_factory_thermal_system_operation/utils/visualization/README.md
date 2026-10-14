@@ -175,6 +175,74 @@ V2 includes 18 figures / 54 exports. Its overviews and transfer relations use
 the full 24 h evidence; the window options remain for V1 and are explicitly
 recorded as not filtering V2. Missing products/prices/states remain unavailable.
 
+## Scientific Clarity (V2.1)
+
+V2.1 preserves normalized evidence and official evaluator semantics. Only the
+offline renderers and recipes change; no controller, model or simulator is run.
+Provider display names are Current heuristic (B0), Persistence (F1), Ridge (F2)
+and Oracle (F3). B0 is future-informed, F1 is the causal reference, and F3 is
+non-deployable perfect foresight. These caveats remain in report metadata.
+
+- Timelines show one matched quantity when cleared BUY/SELL agree; inconsistent
+  ledgers retain both sides with a warning. Open circles distinguish valid zero
+  prices from NaN gaps. Submitted and unmatched BUY/SELL remain separate.
+- Single-run categorical balancing bars are explicitly excluded from the time
+  window filter; applying hour bounds to their category axis clipped bar widths.
+  This PLOT/FILTER correction changes no values. KPI names use explicit display
+  mappings while original metric keys, origins, units and formulas are retained.
+- Issue plots retain full product energy; delivery plots separate BUY and SELL
+  slot energy. Deltas require exact identities against Persistence. These views
+  are not additive. Supplier legends omit zero-only components in the displayed
+  window. Consumer allocations are not decomposed by product: saved origin
+  evidence covers structural components, not the selected consumers.
+- Gross balancing has a common logarithmic magnitude overview, in addition to
+  signed/gross engineering panels. Signed values are never logarithmized.
+  Selected-consumer cumulative values combine HNHT/HNLT only where explicitly
+  selected, and end labels are computed from saved component-period balances.
+- Collapse uses percentages within three separate denominators (504 consumer
+  products, 3840 component steps, 768 delivery decisions per historical
+  comparison). Native D includes binary local-request loss and fixed-temperature
+  adapter loss. Requests in the audit remain explicitly REPLAYED.
+- Boiler references are y=x for energy and, when verified, P=4E for a 900 s
+  allocation. HP1's saved fixed 65 degC mapping is annotated, not fitted.
+  Paired observations are not causal attribution; C0/C1 remains an independent
+  adapter intervention. No missing SELECTED evidence is filled.
+- Dispatch states retain their recorded evidence boundaries: Boiler system ON
+  in ordinary runs is not burner ON; HP1 uses compressor status; storage uses
+  loading direction. ON is not proof of thermal transfer. Power keeps native
+  signs and meter sides, with zero lines and optional split publication panels.
+- HNLT active requirements/errors are strong, inactive ones light/dashed. Both
+  evaluator arrays remain unchanged. HNHT's historical startup transient is
+  shaded and retained in KPIs: first endpoint 180 s, recovery by 540 s. Legacy
+  `hour` is an interval-start label, not the physical endpoint clock.
+
+The historical HNLT 60 min / lead 60 min zero clearing is SOURCE BEHAVIOR:
+BUY bids exist but SELL bids are zero. HEX hourly allocation `[1,0,0]` disables
+future leads and HVFA does not offer hourly SELL. At lead 120 min, Compressor
+residual injection contributes about 8.56 kWh over the Ridge run. Product
+filters match saved duration/lead identities; no market change is made.
+
+The V2.1 recipe records a publication figure shortlist in `figure_profiles` and
+retains all engineering outputs. Regenerate without overwriting older exports:
+
+```powershell
+poetry run python -B -m eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.plot_results --recipe-version 2 --input-mode cohort --recipe-id v2-1-review
+```
+
+Changed renderer entry points are `plot_market_timeline`, `plot_agent_bids`,
+`plot_agent_allocation`, `plot_allocation_stack`, `plot_market_products`,
+`plot_market_balance`, `_plot_balance_series`, `plot_chain_collapse`,
+`plot_transfer_relations`, `plot_component_dispatch`, `plot_component_power`,
+`_temperature_errors`, `plot_network_temperatures`, `plot_forecast_timeline`,
+`plot_forecast_horizon_heatmap`, `plot_bid_to_action_timeline`,
+`plot_component_mechanism`, `plot_requested_vs_delivered` and
+`plot_kpi_comparison`. Existing component/cumulative balance and temperature
+error wrappers inherit these changes. Added helpers are `display_label`,
+`provider_label`, `plot_balancing_magnitude`, `_transfer_references`,
+`_mode_series` and the coupled recipe's `scientific_review`. Recipes update
+`generate_v2_report`, `generate_single_report`, `_plot_market` and
+`_plot_physical`. Contracts and both native adapters are unchanged.
+
 ## Native Single-Run Input
 
 `--input-mode auto` (default) recognizes the complete historical cohort;

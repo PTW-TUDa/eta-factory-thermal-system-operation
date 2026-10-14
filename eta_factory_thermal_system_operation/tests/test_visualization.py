@@ -296,7 +296,7 @@ def test_long_oracle_provider_label_wraps(forecast):
     )
     text = figure.legends[0].get_texts()[0].get_text()
     assert "\n" in text
-    assert text.replace("\n", " ") == "C0: Oracle: non-deployable perfect foresight: requested (fixture)"
+    assert text.replace("\n", " ") == "C0: Oracle: non-deployable perfect foresight: requested"
 
 
 def test_kpi_units_origins_and_variant_filter():

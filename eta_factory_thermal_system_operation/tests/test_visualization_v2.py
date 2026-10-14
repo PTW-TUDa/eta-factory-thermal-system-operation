@@ -8,7 +8,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.plot_results import generate_v2_report
+from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.plot_results import (
+    generate_v2_report,
+    scientific_review,
+)
 from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.visualization_adapter import (
     FORECAST_SERIES,
     CoupledArtifactReader,
@@ -20,6 +23,7 @@ from eta_factory_thermal_system_operation.utils.visualization.contracts import (
     ActionTraceView,
     ClearingView,
     DispatchView,
+    PeriodEnergyView,
     RunContext,
     SettlementView,
     SignalSpec,
@@ -33,6 +37,7 @@ from eta_factory_thermal_system_operation.utils.visualization.market import (
     plot_agent_allocation,
     plot_agent_bids,
     plot_allocation_stack,
+    plot_balancing_magnitude,
     plot_component_balance,
     plot_cumulative_balance,
     plot_market_products,
@@ -44,6 +49,7 @@ from eta_factory_thermal_system_operation.utils.visualization.physical import (
     plot_network_temperatures,
     plot_temperature_error,
 )
+from eta_factory_thermal_system_operation.utils.visualization.style import provider_label
 
 
 def signal(unit="kWh", kind="interval_energy", stage=Stage.DERIVED):
@@ -203,19 +209,20 @@ def test_agent_bids_and_slot_allocation_are_separate(clearing, settlements):
     slot = plot_agent_allocation(settlements, network="HNHT", variant="F2", agents=("load",))
     assert bid.axes[0].lines[0].get_ydata()[0] == 10
     assert slot.axes[0].lines[0].get_ydata()[0] == 1
-    assert "Issue-time product" in bid.axes[0].get_ylabel()
-    assert "delivery slot" in slot.axes[0].get_ylabel()
+    assert "Issue-time\nproduct" in bid.axes[0].get_ylabel()
+    assert "Allocated slot" in slot.axes[0].get_ylabel()
+    assert "Delivery time" in slot.axes[0].get_xlabel()
 
 
 def test_product_and_delivery_comparison_do_not_double_count(clearing, settlements):
     issue = plot_market_products(clearing, network="HNHT", variants=("F2",), time_view="issue")
     delivery = plot_market_products(settlements, network="HNHT", variants=("F2",), time_view="delivery")
     assert len(issue.axes) == 4
-    assert len(delivery.axes) == 1
+    assert len(delivery.axes) == 2
     assert delivery.axes[0].lines[0].get_ydata()[0] == 1
-    assert "views must not be added" in delivery.axes[0].get_xlabel()
+    assert "views must not be added" in delivery.axes[-1].get_xlabel()
     stack = plot_allocation_stack(settlements, network="HNHT", variant="F2", side="sell")
-    assert len(stack.axes[0].collections) == 2
+    assert len(stack.axes[0].collections) == 1  # zero-only BUY agent excluded from SELL legend
 
 
 def test_balance_gross_before_net_and_cohort_filter(settlements):
@@ -332,12 +339,16 @@ def test_collapse_separate_denominators_filters_and_replay(collapse):
     before = collapse.frame.copy(deep=True)
     fig = plot_chain_collapse(collapse, variants=("F2",))
     denominators = sorted(sum(p.get_height() for p in axis.patches) for axis in fig.axes)
-    assert denominators == [2, 3, 10]
+    assert denominators == [100, 100, 100]
+    assert any("n=10" in axis.get_title() for axis in fig.axes)
+    consumer = next(axis for axis in fig.axes if "Consumer forecast/product decisions" in axis.get_title())
+    np.testing.assert_allclose([patch.get_height() for patch in consumer.patches], [100 / 3] * 3)
     assert all("separate denominator" in axis.get_title() for axis in fig.axes)
     assert "REPLAYED" in fig.axes[-1].get_xlabel()
     assert set(collapse.frame[collapse.frame.cohort == "consumer_product"].native_stage) == {"A", "B", "continues"}
     component = plot_chain_collapse(collapse, variants=("F3",), cohorts=("component_period",), subjects=("asset",))
-    assert sum(p.get_height() for p in component.axes[0].patches) == 2
+    assert sum(p.get_height() for p in component.axes[0].patches) == 100
+    assert "n=2" in component.axes[0].get_title()
     pd.testing.assert_frame_equal(before, collapse.frame)
 
 
@@ -427,7 +438,7 @@ def test_transfer_meter_side_and_allocation_market_are_explicit(transfer):
     frame["allocation_network"] = "hot"
     fig = plot_transfer_relations(replace(transfer, frame=frame), component="asset", variants=("C1_F2",))
     assert "hot" in fig.axes[0].get_xlabel()
-    assert fig.axes[2].get_title() == "hot network measured sink"
+    assert "hot network measured sink" in fig.axes[2].get_title()
     frame.loc[frame.index[-1], "allocation_network"] = "cold"
     with pytest.raises(ValueError, match="one declared"):
         plot_transfer_relations(replace(transfer, frame=frame), component="asset", variants=("C1_F2",))
@@ -465,3 +476,143 @@ def test_saved_v2_evidence_cohorts_native_sources_and_energy(monkeypatch):
     assert all("plots" not in path.parts for path in data.sources)
     for row in data.checks["collapse_cohort_counts"]:
         assert row["count"] == {"consumer_product": 504, "component_step": 3840, "component_period": 768}[row["cohort"]]
+
+
+@pytest.mark.parametrize(
+    ("key", "expected"),
+    [("B0", "Current heuristic (B0)"), ("F1", "Persistence (F1)"), ("F2", "Ridge (F2)"), ("F3", "Oracle (F3)")],
+)
+def test_publication_provider_labels(key, expected):
+    assert provider_label(key) == expected
+
+
+def test_zero_price_is_not_missing_and_matched_is_single(clearing):
+    frame = clearing.frame.copy()
+    frame.loc[frame.issue_s == 0, "clearing_price"] = 0
+    fig = plot_market_timeline(replace(clearing, frame=frame), network="HNHT", variant="F2", duration_s=900, lead_s=0)
+    assert len(fig.axes[1].lines) == 1
+    assert fig.axes[1].lines[0].get_label() == "Matched quantity"
+    assert fig.axes[3].lines[0].get_ydata()[0] == 0
+    assert np.isnan(fig.axes[3].lines[0].get_ydata()[1])
+    assert len(fig.axes[3].collections[0].get_offsets()) == 1
+    assert "valid zero price" in fig.axes[3].texts[0].get_text()
+    assert "Ridge (F2)" in fig.axes[0].get_title()
+
+
+def test_supplier_legend_filters_only_display_window(settlements):
+    frame = settlements.frame.copy()
+    frame.loc[(frame.agent == "load") & (frame.start_s == 2700), "sell_kwh"] = 1
+    view = replace(settlements, frame=frame)
+    full = plot_allocation_stack(view, network="HNHT", variant="F2", side="sell")
+    window = plot_allocation_stack(view, network="HNHT", variant="F2", side="sell", window_s=(0, 900))
+    assert "load" in full.axes[0].get_legend_handles_labels()[1]
+    assert "load" not in window.axes[0].get_legend_handles_labels()[1]
+    assert "Ridge (F2)" in window.axes[0].get_title()
+
+
+@pytest.mark.parametrize("time_view", ["issue", "delivery"])
+def test_product_deltas_preserve_exact_identity(clearing, settlements, time_view):
+    source = clearing if time_view == "issue" else settlements
+    frame = source.frame[source.frame.variant == "F2"].copy()
+    reference = frame.copy()
+    reference["variant"] = "F1"
+    columns = ["cleared_buy_kwh", "cleared_sell_kwh"] if time_view == "issue" else ["buy_kwh", "sell_kwh"]
+    frame[columns] *= 0.5
+    view = replace(source, frame=pd.concat([frame, reference]).sort_values(list(source.identity)))
+    before = view.frame.copy(deep=True)
+    fig = plot_market_products(view, network="HNHT", variants=("F1", "F2"), time_view=time_view)
+    assert len(fig.axes) == (8 if time_view == "issue" else 4)
+    np.testing.assert_allclose(fig.axes[1].lines[0].get_ydata()[0], -3 if time_view == "issue" else -0.5)
+    assert "delta vs Persistence (F1)" in fig.axes[1].get_title()
+    pd.testing.assert_frame_equal(view.frame, before)
+    bad = view.frame.drop(view.frame[(view.frame.variant == "F1") & (view.frame.agent == "load")].index[:1])
+    # Remove an entire reference event, not merely one agent contributing to its total.
+    clock = "issue_s" if time_view == "issue" else "start_s"
+    bad = bad[~((bad.variant == "F1") & (bad[clock] == 0))]
+    with pytest.raises(ValueError, match="exact Persistence"):
+        plot_market_products(replace(view, frame=bad), network="HNHT", variants=("F1", "F2"), time_view=time_view)
+
+
+def test_balancing_magnitude_names_and_exact_end_labels(settlements):
+    fig = plot_balancing_magnitude(settlements)
+    assert fig.axes[0].get_yscale() == "log"
+    assert any("forecast-selected consumers" in tick.get_text() for tick in fig.axes[0].get_xticklabels())
+    cumulative = plot_cumulative_balance(
+        settlements, network=("HNHT", "HNLT"), variants=("F2",), cohorts=("selected_consumer",)
+    )
+    assert "('" not in cumulative.axes[0].get_title()
+    assert "selected_consumer" not in cumulative.axes[0].get_title()
+    assert "16.00 kWh" in cumulative.axes[1].texts[0].get_text()
+    assert cumulative.axes[0].get_yscale() == "linear"
+
+
+def test_transfer_reference_contract_and_fixed_annotation(transfer):
+    fig = plot_transfer_relations(transfer, component="asset", variants=("C1_F2",), allocation_period_s=900)
+    ref = fig.axes[0].lines[0]
+    np.testing.assert_allclose(ref.get_ydata(), np.asarray(ref.get_xdata()) * 4)
+    assert "900 s conversion reference" in ref.get_label()
+    hp = plot_transfer_relations(transfer, component="asset", variants=("C0_F2",), annotate_fixed_setpoint=True)
+    assert "65 degC" in hp.axes[1].texts[0].get_text()
+    assert "REPLAYED" in hp._suptitle.get_text()
+    frame = transfer.frame.copy()
+    frame["requested_power_kw"] += 1
+    with pytest.raises(ValueError, match="reference"):
+        plot_transfer_relations(
+            replace(transfer, frame=frame), component="asset", variants=("C0_F2",), allocation_period_s=900
+        )
+
+
+def test_energy_perfect_reference_equal_axes():
+    frame = pd.DataFrame(
+        {
+            "variant": ["C1_F2"],
+            "component": ["asset"],
+            "start_s": [0],
+            "end_s": [900],
+            "requested_kwh": [2],
+            "delivered_kwh": [3],
+        }
+    )
+    view = PeriodEnergyView(
+        frame, {"requested_kwh": signal(stage=Stage.REQUESTED), "delivered_kwh": signal(stage=Stage.PHYSICAL)}
+    )
+    fig = plot_transfer_relations(
+        view, component="asset", variants=("C1_F2",), relations=(("requested_kwh", "delivered_kwh"),)
+    )
+    axis = fig.axes[0]
+    np.testing.assert_array_equal(axis.lines[0].get_xdata(), axis.lines[0].get_ydata())
+    assert axis.get_xlim() == axis.get_ylim()
+    assert axis.get_aspect() == 1
+
+
+def test_dispatch_evidence_power_zero_and_hnlt_mode_hierarchy(episode, context):
+    dispatch, powers, temps = episode_views(episode, context)
+    fig = plot_component_dispatch(dispatch, variant="F2")
+    assert any("physical CHP status" in tick.get_text() for tick in fig.axes[0].get_yticklabels())
+    assert any("storage direction" in tick.get_text() for tick in fig.axes[0].get_yticklabels())
+    power = plot_component_power(powers, variants=("F2",))
+    assert all(any(np.asarray(line.get_ydata()).tolist() == [0, 0] for line in axis.lines) for axis in power.axes)
+    before = temps.frame.copy(deep=True)
+    temp = plot_network_temperatures(temps, network="HNLT", variant="F2")
+    active = next(line for line in temp.axes[0].lines if line.get_label() == "Heating requirement (active)")
+    inactive = next(line for line in temp.axes[0].lines if line.get_label() == "Cooling requirement (inactive)")
+    assert active.get_alpha() > inactive.get_alpha()
+    assert inactive.get_linestyle() == "--"
+    assert any("inactive" in line.get_label() for line in temp.axes[1].lines)
+    pd.testing.assert_frame_equal(before, temps.frame)
+
+
+def test_saved_product_behavior_and_initial_endpoint():
+    root = Path(__file__).parents[1] / "eta_heating_networks/results"
+    if not (root / FORECAST_SERIES / "manifest.json").exists():
+        pytest.skip("Validated native artifacts are external")
+    review = scientific_review(CoupledArtifactReader(root).load_v2())
+    assert review["hnlt_hourly_product_classification"] == "SOURCE BEHAVIOR"
+    assert review["hnlt_hourly_totals_kwh"]["3600"]["bid_sell_kwh"] == 0
+    assert review["hnlt_hourly_totals_kwh"]["3600"]["bid_buy_kwh"] > 0
+    assert review["hnlt_hourly_totals_kwh"]["7200"]["cleared_sell_kwh"] > 8
+    assert review["initial_hnht"][0]["endpoint_s"] == 180
+    assert review["initial_hnht"][0]["heating_error_k"] == pytest.approx(7.76827, abs=1e-5)
+    assert review["selected_consumer_gross_kwh_both_networks"] == pytest.approx(
+        {"B0": 24.179865, "F1": 27.624719, "F2": 16.145446, "F3": 4.680294}, abs=1e-6
+    )

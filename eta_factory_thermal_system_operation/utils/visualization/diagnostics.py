@@ -2,7 +2,17 @@
 
 import numpy as np
 
-from .style import COLORS, DEFAULT_STYLE, finish_axis, finish_figure, make_figure, publication_style, variant_identity
+from .style import (
+    COLORS,
+    DEFAULT_STYLE,
+    display_label,
+    finish_axis,
+    finish_figure,
+    make_figure,
+    provider_label,
+    publication_style,
+    variant_identity,
+)
 from .validation import require_spec, select
 
 
@@ -15,16 +25,26 @@ def plot_chain_collapse(view, *, variants, cohorts=None, subjects=None, split_su
         for (cohort, group), axis in zip(groups, axes, strict=False):
             names = sorted(group.variant.unique())
             stages = sorted(group.first_stage.unique())
+            denominators = np.array([len(group[group.variant == name]) for name in names])
             bottom = np.zeros(len(names))
             for stage in stages:
                 counts = [len(group[(group.variant == name) & (group.first_stage == stage)]) for name in names]
-                axis.bar(range(len(names)), counts, bottom=bottom, label=stage, color=stage_colors[stage])
-                bottom += counts
-            axis.set_xticks(range(len(names)), names)
-            totals = ", ".join(f"{name}: n={int(count)}" for name, count in zip(names, bottom, strict=True))
-            cohort_label = " / ".join(cohort) if isinstance(cohort, tuple) else cohort
+                percentages = np.asarray(counts) * 100 / denominators
+                axis.bar(
+                    range(len(names)), percentages, bottom=bottom, label=display_label(stage), color=stage_colors[stage]
+                )
+                bottom += percentages
+            axis.set_xticks(range(len(names)), [provider_label(name, style) for name in names])
+            axis.set_ylim(0, 105)
+            totals = ", ".join(
+                f"{provider_label(name, style)}: n={int(count)}"
+                for name, count in zip(names, denominators, strict=True)
+            )
+            cohort_label = (
+                " / ".join(display_label(c) for c in cohort) if isinstance(cohort, tuple) else display_label(cohort)
+            )
             axis.set_title(f"{cohort_label}: separate denominator ({totals})", fontsize=9)
-            finish_axis(axis, "First-collapse count")
+            finish_axis(axis, "Share [%]")
         if not groups:
             axes[0].text(0.5, 0.5, "No collapse evidence", transform=axes[0].transAxes, ha="center")
         axes[-1].set_xlabel("Compared against saved baseline; component requests are offline REPLAYED")
@@ -32,7 +52,16 @@ def plot_chain_collapse(view, *, variants, cohorts=None, subjects=None, split_su
         return figure
 
 
-def plot_transfer_relations(view, *, component, variants, relations=None, style=DEFAULT_STYLE):
+def plot_transfer_relations(  # noqa: PLR0912 -- independently validated evidence stages and scientific annotations
+    view,
+    *,
+    component,
+    variants,
+    relations=None,
+    allocation_period_s=None,
+    annotate_fixed_setpoint=False,
+    style=DEFAULT_STYLE,
+):
     relations = relations or (
         ("allocated_sell_kwh", "requested_power_kw"),
         ("requested_power_kw", "written_temperature_c"),
@@ -41,6 +70,9 @@ def plot_transfer_relations(view, *, component, variants, relations=None, style=
     data = select(view.frame, component=component, variant=variants)
     with publication_style():
         figure, axes = make_figure(len(relations), sharex=False)
+        energy_relation = tuple(relations) == (("requested_kwh", "delivered_kwh"),)
+        if energy_relation:
+            figure.set_size_inches(5, 4.5)
         for (x, y), axis in zip(relations, axes, strict=True):
             for column in (x, y):
                 if column not in view.specs:
@@ -64,8 +96,16 @@ def plot_transfer_relations(view, *, component, variants, relations=None, style=
                 modes = group.groupby("status", dropna=False) if "status" in group else [(None, group)]
                 for mode, points in modes:
                     pairs = points[[x, y]].notna().all(axis=1)
-                    marker = "x" if mode is not None and "clipped" in str(mode) else "s" if mode == "fallback" else "."
-                    mode_label = f"{label}: {mode}" if mode is not None else label
+                    marker = (
+                        "x"
+                        if mode is not None and "clipped" in str(mode)
+                        else "s"
+                        if mode == "fallback"
+                        else "v"
+                        if mode == "off"
+                        else "."
+                    )
+                    mode_label = f"{label}: {display_label(mode)}" if mode is not None else label
                     axis.scatter(
                         points.loc[pairs, x],
                         points.loc[pairs, y],
@@ -91,17 +131,73 @@ def plot_transfer_relations(view, *, component, variants, relations=None, style=
             axis.set_xlabel(f"{labels[x].replace(chr(10), ' ')} [{view.specs[x].unit}]")
             finish_axis(axis, f"{labels[y]} [{view.specs[y].unit}]")
             _transfer_boundaries(axis, data, x, y, view.specs[x].unit)
+            _transfer_references(axis, data, x, y, allocation_period_s, annotate_fixed_setpoint)
         notes = []
         for column in ("request_origin", "transfer_flags"):
             if column in data:
                 notes.extend(str(value) for value in data[column].dropna().unique())
         if "status" in data:
             notes.append("Recorded modes: x = clipped, square = fallback")
-        axes[0].set_title(f"{component}: paired observations, not causal attribution", fontsize=10)
+        axes[0].set_title(
+            "A - Market allocation to requested power"
+            if len(relations) == 3
+            else "Requested vs delivered interval energy"
+            if energy_relation
+            else "Stage-paired transfer",
+            fontsize=9,
+        )
+        if len(relations) == 3:
+            axes[1].set_title("B - Requested power to written temperature", fontsize=9)
+            axes[2].set_title(
+                "C - Written temperature to physical heat"
+                + (f"; {data.heat_meter_side.iloc[0]}" if "heat_meter_side" in data and not data.empty else ""),
+                fontsize=9,
+            )
+        notes.insert(0, f"{display_label(component)}: paired observations, not causal attribution")
+        if annotate_fixed_setpoint:
+            notes.insert(0, "Quantity information at fixed-temperature mapping")
         if notes:
-            figure.suptitle("; ".join(notes), fontsize=8, wrap=True)
+            figure.suptitle("\n".join(notes), fontsize=8)
         finish_figure(figure)
         return figure
+
+
+def _transfer_references(axis, data, x, y, allocation_period_s, annotate_fixed_setpoint):
+    """Draw contracts and observed constants only, never fitted relationships."""
+    if x == "requested_kwh" and y == "delivered_kwh" and not data.empty:
+        pairs = data[[x, y]].dropna()
+        if not pairs.empty:
+            low = min(0.0, pairs.min().min())
+            high = max(1e-9, pairs.max().max()) * 1.05
+            axis.plot(
+                [low, high], [low, high], "--", color="black", linewidth=0.8, label="1:1 request/delivery reference"
+            )
+            axis.set_xlim(low, high)
+            axis.set_ylim(low, high)
+            axis.set_aspect("equal", adjustable="box")
+    if x == "allocated_sell_kwh" and y == "requested_power_kw" and allocation_period_s is not None:
+        pairs = data[[x, y]].dropna()
+        if allocation_period_s <= 0:
+            raise ValueError("Allocation-period reference requires a positive duration")
+        factor = 3600 / allocation_period_s
+        if not np.allclose(pairs[y], pairs[x] * factor, atol=1e-9, rtol=1e-12):
+            raise ValueError("Allocation-period reference does not match saved requests")
+        upper = max(float(pairs[x].max()), 1e-9) if not pairs.empty else 1
+        axis.plot(
+            [0, upper],
+            [0, upper * factor],
+            "--",
+            color="black",
+            linewidth=0.8,
+            label=f"{allocation_period_s:g} s conversion reference (not fitted)",
+        )
+    if annotate_fixed_setpoint and y == "written_temperature_c":
+        values = data[y].dropna().unique()
+        if len(values) != 1:
+            raise ValueError("Fixed-setpoint annotation requires one saved finite written temperature")
+        axis.annotate(
+            f"Fixed adapter setpoint: {values[0]:g} degC", (0.99, 0.1), xycoords="axes fraction", ha="right", fontsize=8
+        )
 
 
 def _transfer_boundaries(axis, data, x, y, unit):

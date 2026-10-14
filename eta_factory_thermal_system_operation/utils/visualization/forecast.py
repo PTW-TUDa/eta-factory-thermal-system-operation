@@ -6,9 +6,12 @@ import pandas as pd
 from .contracts import ForecastView
 from .style import (
     DEFAULT_STYLE,
+    PROVIDER_LABELS,
+    display_label,
     finish_axis,
     finish_figure,
     make_figure,
+    provider_label,
     publication_style,
     variant_identity,
     window_series,
@@ -43,14 +46,15 @@ def plot_forecast_timeline(view, *, network, agent, duration_s, lead_s, variants
         axis = axes[0]
         for name, label, color in variant_identity(data, style):
             group = data[data.variant == name]
-            window_series(axis, group, "prediction_kw", f"{label} ({group.provider.iloc[0]})", color)
+            display = label if name in PROVIDER_LABELS else f"{label}: {display_label(group.provider.iloc[0])}"
+            window_series(axis, group, "prediction_kw", display, color)
         if not data.empty:
             window_series(
                 axis, data[data.variant == sorted(data.variant.unique())[0]], "actual_kw", "Actual target mean", "black"
             )
         else:
             axis.text(0.5, 0.5, "No forecast evidence", transform=axis.transAxes, ha="center")
-        axis.set_title(f"{network}: {agent}; product {duration_s / 60:g} min, lead {lead_s / 60:g} min")
+        axis.set_title(f"{network}: {display_label(agent)}; product {duration_s / 60:g} min, lead {lead_s / 60:g} min")
         finish_axis(axis, "Signed demand [kW]")
         axis.set_xlabel("Delivery window [h from evaluation start, UTC]")
         finish_figure(figure)
@@ -82,9 +86,9 @@ def plot_forecast_horizon_heatmap(view, *, metric="mae_kw", variants=None, style
             ]
             values = values.reindex(columns=horizons)
             image = axis.imshow(values.to_numpy(), aspect="auto", cmap="cividis", vmin=0, vmax=vmax)
-            axis.set_yticks(range(len(values)), [f"{n}: {a}" for n, a in values.index], fontsize=7)
+            axis.set_yticks(range(len(values)), [f"{n}: {display_label(a)}" for n, a in values.index], fontsize=7)
             axis.set_xticks(range(len(values.columns)), values.columns)
             axis.set_xlabel("Product / lead [min]")
-            axis.set_title(style.labels.get(name, name))
+            axis.set_title(provider_label(name, style))
             figure.colorbar(image, ax=axis, label=f"{metric.split('_')[0].upper()} [kW]")
         return figure

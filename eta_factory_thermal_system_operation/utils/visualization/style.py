@@ -12,6 +12,79 @@ from .contracts import PlotStyle
 COLORS = ("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#444444")
 DEFAULT_STYLE = PlotStyle()
 
+PROVIDER_LABELS = {
+    "B0": "Current heuristic (B0)",
+    "F1": "Persistence (F1)",
+    "F2": "Ridge (F2)",
+    "F3": "Oracle (F3)",
+}
+DISPLAY_LABELS = {
+    "CHP1System": "CHP1",
+    "CHP2System": "CHP2",
+    "CondensingBoilerSystem": "Condensing Boiler",
+    "HeatPump1System": "HP1",
+    "HeatExchanger1System": "HEX1",
+    "VSIStorageSystem": "VSI",
+    "HVFAStorageSystem": "HVFA",
+    "OuterCapillaryTubeMatsSystem": "OCTM",
+    "StaticHeatingSystem": "Static Heating",
+    "UnderfloorHeatingSystem": "Underfloor Heating",
+    "InnerCapillaryTubeMatsSystem": "Inner Capillary Tube Mats",
+    "CentralMachineHeatingSystem": "Central Machine Heating",
+    "CentralMachineSupplySystem": "Central Machine Supply",
+    "CompressorSystem": "Compressor",
+    "selected_consumer": "forecast-selected consumers",
+    "unchanged_consumer": "unchanged consumers",
+    "structural": "structural components",
+    "consumer_product": "Consumer forecast/product decisions",
+    "component_step": "Component control steps",
+    "component_period": "Component delivery decisions",
+    "A: forecast -> bid": "Forecast difference lost before bid (A)",
+    "B: bid -> clearing": "Bid difference lost at clearing (B)",
+    "C: allocation -> local request": "Allocation difference lost before local request (C)",
+    "D: local request / written adapter": "Information lost at local request / action adapter (D)",
+    "unchanged allocation": "Allocation unchanged",
+    "continues beyond clearing": "Difference propagates beyond clearing",
+    "no forecast difference": "No forecast difference",
+    "continues beyond written (not causal)": "Difference propagates beyond written action (not causal)",
+    "lower_bound_clipped": "lower-bound clipped",
+    "fixed_temperature": "fixed temperature",
+    "legacy_scenario_window": "Future-informed scenario heuristic",
+    "persistence": "Persistence",
+    "ridge": "Ridge",
+    "di3_ridge": "Ridge",
+    "oracle": "Oracle (non-deployable)",
+    "costs/costs_total": "Total energy costs",
+    "costs/total": "Total energy costs",
+    "CO2_emissions/CO2_emissions_sum": "CO2 emissions",
+    "energy_efficiency/energy_gas_consumption": "Gas energy consumption",
+    "energy_efficiency/energy_electrical_consumption": "Electrical energy consumption",
+    "security_of_supply/hnht_rmse": "HNHT temperature RMSE",
+    "security_of_supply/hnlt_heating_rmse": "HNLT heating temperature RMSE",
+    "balancing/HNHT/selected_consumer": "HNHT selected-consumer gross balancing",
+    "balancing/HNLT/selected_consumer": "HNLT selected-consumer gross balancing",
+    "boiler/absolute_delivery_error": "Boiler absolute interval delivery error",
+}
+DISPLAY_LABELS.update(
+    {
+        f"{network}: {key}": f"{network}: {label}"
+        for network in ("HNHT", "HNLT")
+        for key, label in tuple(DISPLAY_LABELS.items())
+        if key.endswith("System")
+    }
+)
+
+
+def display_label(value):
+    """Map explicit identities, including selections, without rewriting evidence keys."""
+    if isinstance(value, (tuple, list)):
+        return ", ".join(display_label(item) for item in value)
+    return DISPLAY_LABELS.get(value, value)
+
+
+def provider_label(name, style=DEFAULT_STYLE):
+    return style.labels.get(name, PROVIDER_LABELS.get(name, name))
+
 
 @contextmanager
 def publication_style():
@@ -42,7 +115,7 @@ def variant_identity(frame, style: PlotStyle):
     return [
         (
             name,
-            style.labels.get(name, name),
+            provider_label(name, style),
             style.colors.get(name, COLORS[sha256(name.encode()).digest()[0] % len(COLORS)]),
         )
         for name in sorted(frame.variant.unique())

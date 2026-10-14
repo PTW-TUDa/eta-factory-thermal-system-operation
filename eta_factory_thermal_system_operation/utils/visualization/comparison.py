@@ -3,7 +3,15 @@
 import pandas as pd
 
 from .contracts import KPIView
-from .style import DEFAULT_STYLE, finish_axis, finish_figure, make_figure, publication_style, variant_identity
+from .style import (
+    DEFAULT_STYLE,
+    display_label,
+    finish_axis,
+    finish_figure,
+    make_figure,
+    publication_style,
+    variant_identity,
+)
 from .validation import select
 
 
@@ -50,8 +58,8 @@ def plot_kpi_comparison(view, *, metrics, variants=None, style=DEFAULT_STYLE):
                 raise ValueError(f"Incompatible KPI unit/origin/scope: {metric}")
             for i, (name, label, color) in enumerate(variant_identity(data, style)):
                 axis.bar(i, data[data.variant == name].value.iloc[0], color=color, label=label)
-            axis.set_xticks(range(len(data)), sorted(data.variant))
-            axis.set_title(f"{metric.replace('_', ' ')} ({data.origin.iloc[0]})")
+            axis.set_xticks(range(len(data)), [label for _, label, _ in variant_identity(data, style)])
+            axis.set_title(f"{style.labels.get(metric, display_label(metric))} ({data.origin.iloc[0]})")
             finish_axis(axis, f"Metric [{data.unit.iloc[0]}]")
         finish_figure(figure)
         return figure

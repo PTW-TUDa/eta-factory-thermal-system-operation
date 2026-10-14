@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.plot_results import generate_report
+from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.plot_single_run import _plot_market
 from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.visualization_adapter import (
     AUDIT_SERIES,
     BOILER_SERIES,
@@ -22,6 +23,23 @@ from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_u
     discover_runs,
 )
 from eta_factory_thermal_system_operation.utils.visualization.artifacts import data_hash
+from eta_factory_thermal_system_operation.utils.visualization.contracts import PlotStyle
+
+
+def test_single_categorical_balance_is_not_clipped_as_time(run_root):
+    data = CoupledArtifactReader(run_root).load_single_run()
+    figures = {}
+
+    def capture(figure, name, **details):
+        figures[name] = (figure, details)
+
+    _plot_market(data, capture, lambda *args: None, PlotStyle(), (0, 3600))
+    figure, details = figures["market/cohort_balance"]
+    assert details["time_axis"] is False
+    for axis in figure.axes:
+        for bar in axis.patches:
+            assert axis.get_xlim()[0] <= bar.get_x()
+            assert axis.get_xlim()[1] >= bar.get_x() + bar.get_width()
 
 
 def write_run(root, name="sample", *, market=True, evaluation=True, forecasts=True, info=True):

@@ -40,6 +40,7 @@ from eta_factory_thermal_system_operation.utils.visualization.market import (
     plot_agent_allocation,
     plot_agent_bids,
     plot_allocation_stack,
+    plot_balancing_magnitude,
     plot_component_balance,
     plot_cumulative_balance,
     plot_market_balance,
@@ -51,13 +52,9 @@ from eta_factory_thermal_system_operation.utils.visualization.physical import (
     plot_component_power,
     plot_network_temperatures,
 )
+from eta_factory_thermal_system_operation.utils.visualization.style import PROVIDER_LABELS
 
-LABELS = {
-    "B0": "Current: future-informed heuristic",
-    "F1": "Persistence",
-    "F2": "Ridge",
-    "F3": "Oracle: non-deployable perfect foresight",
-}
+LABELS = dict(PROVIDER_LABELS)
 COLORS = {"B0": "#444444", "F1": "#0072B2", "F2": "#009E73", "F3": "#D55E00"}
 
 
@@ -306,6 +303,54 @@ def generate_report(
     return exporter.finish(report)
 
 
+def scientific_review(data):
+    """Summarize saved evidence checks, not new simulation/KPI definitions."""
+    clearing = data.baseline.clearing.frame
+    hourly = clearing[(clearing.network == "HNLT") & (clearing.variant == "F2") & (clearing.duration_s == 3600)]
+    products = hourly.groupby("lead_s")[["bid_buy_kwh", "bid_sell_kwh", "cleared_buy_kwh", "cleared_sell_kwh"]].sum()
+    settlement = data.baseline.settlements.frame
+    selected = settlement[settlement.cohort == "selected_consumer"].copy()
+    selected["gross_kwh"] = selected.balance_kwh.abs()
+    temperatures = data.temperatures.frame
+    initial = temperatures[(temperatures.variant == "F2") & (temperatures.network == "HNHT")].iloc[:3]
+    return {
+        "classification": (
+            "LABEL/PRESENTATION BUG; PLOT/FILTER BUG fixed: "
+            "standalone categorical balances excluded from time-axis clipping; "
+            "no DATA or ADAPTER defect demonstrated"
+        ),
+        "hnlt_hourly_product_classification": "SOURCE BEHAVIOR",
+        "hnlt_hourly_totals_kwh": {str(int(lead)): row.to_dict() for lead, row in products.iterrows()},
+        "hnlt_hourly_explanation": (
+            "60/60 has BUY bids but no SELL bids; 60/120 SELL is Compressor residual injection. "
+            "Saved HEX hourly allocations [1,0,0] disable both future leads; HVFA hourly SELL allocations are zero. "
+            "Signed residual-demand coverage accounts for overlapping previously cleared products. "
+            "Labels and filters match the native product_type/lead_time; no market change."
+        ),
+        "selected_consumer_gross_kwh_both_networks": selected.groupby("variant").gross_kwh.sum().to_dict(),
+        "initial_hnht": initial[["time_s", "endpoint_s", "upper_c", "heating_target_c", "heating_error_k"]].to_dict(
+            "records"
+        ),
+        "initial_hnht_explanation": (
+            "Reset 60 degC excluded; first physical endpoint at 180 s is 47.231730 degC, error 7.768270 K. "
+            "Second endpoint error 2.784174 K; first recovery at 540 s. Startup transient retained in KPIs. "
+            "Legacy hour labels the interval start; the plot uses actual endpoint, not legacy hour."
+        ),
+        "hnlt_mode_rule": "Active mode emphasized in display; both existing evaluator error arrays retained unchanged",
+        "provider_caveats": "B0 future-informed, not causal; F1 causal reference; F3 non-deployable perfect foresight",
+        "allocation_origin": (
+            "Consumer delivery slots remain un-decomposed: saved origin table covers structural components only"
+        ),
+        "collapse_D": (
+            "Native D includes binary local-request loss as well as fixed-temperature adapter loss; "
+            "not all D is adapter-only"
+        ),
+        "physical_boundary": (
+            "HP source not independently metered; HEX one-sided meter does not measure losses; ON is not heat transfer"
+        ),
+    }
+
+
 def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
     _validate_recipe_args(recipe_id, window_s)
     data = CoupledArtifactReader(results_root).load_v2()
@@ -337,6 +382,7 @@ def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
     ]
     metadata = {
         "recipe_version": 2,
+        "scientific_revision": "2.1",
         "recipe_id": recipe_id,
         "experiment_id": FORECAST_SERIES,
         "source_experiment_provenance": base.provenance,
@@ -361,6 +407,26 @@ def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
         "plot_data_hashes": {name: data_hash(view) for name, view in view_map.items()},
         "validation": data.checks,
         "missing_capabilities": missing,
+        "scientific_review": scientific_review(data),
+        "figure_profiles": {
+            "publication": [
+                "market/timeline_HNHT",
+                "market/timeline_HNLT",
+                "market/supplier_stack",
+                "market/balancing_magnitude",
+                "market/cumulative_consumer_balance",
+                "actions/collapse",
+                "actions/hp_transfer",
+                "actions/boiler_transfer",
+                "actions/boiler_energy_transfer",
+                "physical/dispatch",
+                "network/temperatures_HNHT",
+                "network/temperatures_HNLT",
+            ],
+            "engineering": (
+                "All generated figures retained; products, per-agent allocation and full power/balance details"
+            ),
+        },
         "evidence_kinds": {
             "dispatch": "recorded component/system status and storage loading, not selected backfill",
             "collapse": "saved consumer products and separate component-step/period cohorts",
@@ -379,7 +445,7 @@ def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
 
     for network in ("HNHT", "HNLT"):
         export(
-            plot_market_timeline(base.clearing, network=network, variant="F2", duration_s=900, lead_s=0),
+            plot_market_timeline(base.clearing, network=network, variant="F2", duration_s=900, lead_s=0, style=style),
             f"market/timeline_{network}",
             network=network,
             variant="F2",
@@ -389,7 +455,9 @@ def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
         )
     agents = ("UnderfloorHeatingSystem", "InnerCapillaryTubeMatsSystem")
     export(
-        plot_agent_bids(base.clearing, network="HNLT", variant="F2", agents=agents, duration_s=900, lead_s=0),
+        plot_agent_bids(
+            base.clearing, network="HNLT", variant="F2", agents=agents, duration_s=900, lead_s=0, style=style
+        ),
         "market/agent_bids",
         network="HNLT",
         variant="F2",
@@ -398,7 +466,7 @@ def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
         lead_s=0,
     )
     export(
-        plot_agent_allocation(base.settlements, network="HNLT", variant="F2", agents=agents),
+        plot_agent_allocation(base.settlements, network="HNLT", variant="F2", agents=agents, style=style),
         "market/agent_allocations",
         network="HNLT",
         variant="F2",
@@ -406,7 +474,7 @@ def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
         time_view="delivery",
     )
     export(
-        plot_allocation_stack(base.settlements, network="HNHT", variant="F2", side="sell"),
+        plot_allocation_stack(base.settlements, network="HNHT", variant="F2", side="sell", style=style),
         "market/supplier_stack",
         network="HNHT",
         side="sell",
@@ -430,6 +498,9 @@ def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
         )
     export(plot_market_balance(base.settlements, style=style), "market/cohort_balance", networks=["HNHT", "HNLT"])
     export(
+        plot_balancing_magnitude(base.settlements, style=style), "market/balancing_magnitude", networks=["HNHT", "HNLT"]
+    )
+    export(
         plot_component_balance(base.settlements, network="HNLT", variants=("F2", "F3"), agents=(HP,), style=style),
         "market/component_balance",
         network="HNLT",
@@ -438,10 +509,14 @@ def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
     )
     export(
         plot_cumulative_balance(
-            base.settlements, network="HNLT", variants=tuple(LABELS), cohorts=("selected_consumer",), style=style
+            base.settlements,
+            network=("HNHT", "HNLT"),
+            variants=tuple(LABELS),
+            cohorts=("selected_consumer",),
+            style=style,
         ),
         "market/cumulative_consumer_balance",
-        network="HNLT",
+        networks=["HNHT", "HNLT"],
         cohort="selected_consumer",
         variants=list(LABELS),
     )
@@ -452,28 +527,48 @@ def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
         variant="F2",
         signal="thermal",
     )
+    for name, components in (
+        ("hnht_power", ("CHP1System", "CHP2System", BOILER, "VSIStorageSystem")),
+        ("coupling_hnlt_power", (HP, "HeatExchanger1System", "HVFAStorageSystem", "OuterCapillaryTubeMatsSystem")),
+    ):
+        export(
+            plot_component_power(data.powers, variants=("F2",), components=components, style=style),
+            f"physical/{name}",
+            components=components,
+            variant="F2",
+        )
     for network in ("HNHT", "HNLT"):
         export(
-            plot_network_temperatures(data.temperatures, network=network, variant="F2"),
+            plot_network_temperatures(
+                data.temperatures,
+                network=network,
+                variant="F2",
+                style=style,
+                initialization_window_s=(0, 540) if network == "HNHT" else None,
+            ),
             f"network/temperatures_{network}",
             network=network,
             variant="F2",
         )
     export(
-        plot_chain_collapse(data.collapse, variants=("F2", "F3")),
+        plot_chain_collapse(data.collapse, variants=("F2", "F3"), style=style),
         "actions/collapse",
         variants=["F2", "F3"],
         separate_cohort_denominators=True,
     )
     export(
-        plot_transfer_relations(base.actions, component=HP, variants=("F2", "F3"), style=style),
+        plot_transfer_relations(
+            base.actions, component=HP, variants=("F2", "F3"), annotate_fixed_setpoint=True, style=style
+        ),
         "actions/hp_transfer",
         variants=["F2", "F3"],
         requested="REPLAYED",
         no_causal_fit=True,
     )
     export(
-        plot_transfer_relations(base.boiler_actions, component=BOILER, variants=("C0_F2", "C1_F2"), style=style),
+        plot_transfer_relations(
+            base.boiler_actions, component=BOILER, variants=("C0_F2", "C1_F2"), allocation_period_s=900, style=style
+        ),
         "actions/boiler_transfer",
         variants=["C0_F2", "C1_F2"],
         requested="recorded",
@@ -493,13 +588,14 @@ def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
         no_causal_fit=True,
     )
     report = (
-        "# Coupled market/dispatch visualization V2\n\nOffline only; no simulation or controller execution.\n\n"
+        "# Coupled market/dispatch visualization V2.1\n\nOffline only; no simulation or controller execution.\n\n"
         "Issue-time quantities are full products; delivery slots already distribute all products once.\n"
         "Dispatch uses recorded status/loading, not a proof of physical transfer. "
         "Power is signed native kW with explicit meter sides.\n"
         "Temperature requirements/errors follow the existing evaluator. "
         "Collapse cohorts retain their separate denominators and REPLAYED request origin.\n"
         "C0/C1 is a separate adapter intervention. Relations are observations, not causal fits.\n\n"
+        "## Scientific review\n\n" + json.dumps(metadata["scientific_review"], indent=2) + "\n\n"
         "## Validation\n\n"
         + json.dumps({k: v for k, v in data.checks.items() if k != "forecast_counts"}, indent=2)
         + "\n\n## Figures\n\n"

@@ -2,6 +2,7 @@
 
 from .style import (
     DEFAULT_STYLE,
+    display_label,
     finish_axis,
     finish_figure,
     make_figure,
@@ -116,7 +117,8 @@ def plot_bid_to_action_timeline(  # noqa: PLR0913 -- explicit independent view/f
         _missing_panel(axes[3], "Settlement")
         _action_panels(axes[4:], actions, data, style, window_s)
         axes[0].set_title(
-            f"{network}: {agent} / {component}\nNetwork/delivery-period association only; no bilateral matching",
+            f"{network}: {display_label(agent)} / {display_label(component)}\n"
+            "Network/delivery-period association only; no bilateral matching",
             fontsize=10,
         )
         axes[-1].set_xlabel("Evaluation time [h, UTC]; commands at t, response at t + sampling time")
@@ -138,7 +140,7 @@ def plot_component_mechanism(actions, *, component, variants=None, window_s=None
         finish_axis(axes[0], "Allocated SELL slot [kWh]")
         _missing_panel(axes[0], "Allocation")
         _action_panels(axes[1:], actions, data, style, window_s)
-        axes[0].set_title(f"{component}: allocation to physical response")
+        axes[0].set_title(f"{display_label(component)}: allocation to physical response")
         axes[-1].set_xlabel("Evaluation time [h, UTC]; response sampled at interval endpoint")
         finish_figure(figure)
         return figure
@@ -162,7 +164,7 @@ def plot_requested_vs_delivered(view, *, component, variants=None, style=DEFAULT
             axes, ("Interval energy [kWh]", "Absolute error [kWh]", "Cumulative energy [kWh]"), strict=True
         ):
             finish_axis(axis, label)
-        axes[0].set_title(f"{component}: interval request vs delivered energy (not exact tracking)")
+        axes[0].set_title(f"{display_label(component)}: interval request vs delivered energy (not exact tracking)")
         axes[-1].set_xlabel("Delivery period end [h from evaluation start, UTC]")
         finish_figure(figure)
         return figure
