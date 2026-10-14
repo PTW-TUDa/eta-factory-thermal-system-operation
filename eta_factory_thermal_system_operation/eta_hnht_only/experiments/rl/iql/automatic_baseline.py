@@ -1,6 +1,6 @@
 """Evaluate automatic control alongside the IQL sweep in a standalone W&B run.
 
-Run this module with Poetry from the repository root. It uses randomized_7_day
+Run this module with Poetry from the repository root. It uses sequential_14_day
 and saves episode results under results/iql_automatic_baseline before uploading.
 The baseline is logged at trainer/step=0 because it has no optimizer updates.
 """
@@ -37,7 +37,7 @@ class AutomaticBaselineWandbCallback(WandbEvaluationCallback):
 
 def main() -> None:
     """Run the automatic controller on the sweep scenario and upload a baseline run."""
-    scenario_name = "randomized_7_day"
+    scenario_name = "sequential_14_day"
     series_name = "iql_automatic_baseline"
     evaluation = HNHTEvaluationRunner(scenario_name, output=EvaluationOutput(plots=False, episode_csv=False))
     experiment = EtaCtrl(

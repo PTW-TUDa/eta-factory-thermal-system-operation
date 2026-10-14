@@ -18,7 +18,8 @@ class EvaluationScenario:
 
     Both initialization blocks live under ``settings.environment``. Omitting a
     block inherits the experiment settings. ETA Ctrl owns time selection through
-    ``use_random_time_slice`` and seeds the environment through ``settings.seed``.
+    ``use_random_time_slice`` unless ``environment.episode_starts`` selects
+    ``sequential`` windows, and seeds the environment through ``settings.seed``.
     """
 
     name: str
@@ -54,4 +55,8 @@ class EvaluationScenario:
             environment["storage_initialization"] = StorageInitialization.from_dict(storage).resolved(self.root_path)
         if fmu is not None:
             environment["fmu_parameters"] = FmuParameters(**fmu).resolved(self.root_path)
+        starts = environment.get("episode_starts")
+        if starts is not None and starts.get("method") == "sequential":
+            # Workers map to window indices, so the environment needs the effective worker count.
+            environment["episode_starts"] = {**starts, "n_environments": settings.get("n_environments", 1)}
         return {"settings": settings}

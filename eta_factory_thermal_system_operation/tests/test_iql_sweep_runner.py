@@ -171,7 +171,7 @@ def test_sweep_trial_keeps_best_checkpoint_outside_training_folder(monkeypatch, 
     assert fake_wandb.runs[0].summary["eval_primary/best_reward_total"] == 3.0
 
 
-def test_hnht_sweep_evaluator_uses_randomized_scenario(monkeypatch, tmp_path: Path) -> None:
+def test_hnht_sweep_evaluator_uses_sequential_scenario(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(sweep, "HNHT_ROOT", tmp_path)
     observed: dict = {}
 
@@ -185,7 +185,7 @@ def test_hnht_sweep_evaluator_uses_randomized_scenario(monkeypatch, tmp_path: Pa
     metrics = sweep.evaluate_sweep_checkpoint(checkpoint, tmp_path / "results", 50_000)
 
     assert metrics == {"eval_primary/reward_total": 42.0}
-    assert observed["scenario_name"] == "randomized_7_day"
+    assert observed["scenario_name"] == "sequential_14_day"
     assert observed["results_relpath"] == "results"
     assert observed["run_name"] == "step_050000"
     assert observed["output"].plots is False

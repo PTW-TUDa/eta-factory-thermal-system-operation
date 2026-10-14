@@ -72,6 +72,87 @@ def test_randomized_scenario_disables_plots_without_disabling_summaries() -> Non
     assert environment["save_evaluation_summary"] is True
 
 
+def test_sequential_scenario_fits_exactly_twenty_one_fourteen_day_windows() -> None:
+    scenario = load_evaluation_scenario("sequential_14_day")
+    settings = runner.EvaluationRunner(scenario).config_overwrite()["settings"]
+    assert settings["episode_duration"] == 14 * 24 * 3600
+    assert settings["use_random_time_slice"] is False
+    assert settings["n_episodes_play"] == settings["n_environments"] == 21
+    assert settings["environment"]["episode_starts"] == {"method": "sequential", "n_environments": 21}
+    assert settings["environment"]["storage_initialization"]["path"].endswith("storage_initial_temperatures.csv")
+    # ETA Ctrl requires one sampling step of scenario data beyond each episode.
+    span = pd.Timestamp(settings["scenario_time_end"]) - pd.Timestamp(settings["scenario_time_begin"])
+    required = pd.Timedelta(seconds=settings["episode_duration"] + settings["sampling_time"])
+    assert (span - required) // pd.Timedelta(seconds=settings["episode_duration"]) + 1 == 21
+
+    overridden = runner.EvaluationRunner(scenario).config_overwrite({"settings": {"n_environments": 7}})["settings"]
+    assert overridden["environment"]["episode_starts"]["n_environments"] == 7
+
+
+@pytest.mark.parametrize("n_environments", [21, 7])
+@pytest.mark.parametrize("total_length", [295 * 480, 295 * 480 + 1])
+def test_sequential_episode_starts_cover_non_overlapping_windows(n_environments: int, total_length: int) -> None:
+    env = object.__new__(eta_hnht_only_sim.HeatingNetworkHighTemperature)
+    env.n_episode_steps = 14 * 480
+    env.sampling_time = 180
+    env.scenario_manager = SimpleNamespace(
+        total_df_length=total_length,
+        scenario_steps=env.n_episode_steps + 1,
+        use_random_time_slice=False,
+        start_time=datetime(2024, 8, 10, tzinfo=UTC),
+    )
+    env.sequential_n_environments = env._sequential_start_workers(
+        {"method": "sequential", "n_environments": n_environments}
+    )
+    offsets = []
+    for episode in range(21 // n_environments):
+        for env_id in range(1, n_environments + 1):
+            env.env_id, env.n_episodes = env_id, episode
+            offsets.append(env._sequential_episode_offset())
+    assert sorted(offsets) == [window * env.n_episode_steps for window in range(21)]
+    assert max(offsets) + env.scenario_manager.scenario_steps <= total_length
+
+    env._scenario_offset = max(offsets)
+    env.evaluation_episode_context = {}
+    env.n_steps = env.n_steps_longtime = 0
+    assert env._episode_context()["episode_start_time"] == "2025-05-17T00:00:00+00:00"
+
+    # The vectorizer's reset after the final episode wraps instead of reading beyond the data.
+    env.env_id, env.n_episodes = 1, 21 // n_environments
+    assert env._sequential_episode_offset() == 0
+
+
+def test_sequential_episode_starts_replace_eta_ctrl_offset(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+    monkeypatch.setattr(eta_hnht_only_sim.SimEnv, "set_scenario_state", lambda self, reset=False: calls.append(reset))
+    env = object.__new__(eta_hnht_only_sim.HeatingNetworkHighTemperature)
+    env.sequential_n_environments = 21
+    env._sequential_episode_offset = lambda: 6720
+    env.set_scenario_state(reset=True)
+    assert env._scenario_offset == 6720
+    assert calls == [False]
+
+    env.sequential_n_environments = None
+    env.set_scenario_state(reset=True)
+    assert calls == [False, True]
+
+
+@pytest.mark.parametrize(
+    ("episode_starts", "random_slice", "match"),
+    [
+        ({"method": "sequential", "n_environments": 21}, True, "use_random_time_slice"),
+        ({"method": "sequential"}, False, "positive n_environments"),
+        ({"method": "shuffled"}, False, "Unknown episode start method"),
+    ],
+)
+def test_invalid_sequential_episode_starts_are_rejected(episode_starts: dict, random_slice: bool, match: str) -> None:
+    env = object.__new__(eta_hnht_only_sim.HeatingNetworkHighTemperature)
+    env.scenario_manager = SimpleNamespace(use_random_time_slice=random_slice)
+    with pytest.raises(ValueError, match=match):
+        env._sequential_start_workers(episode_starts)
+    assert env._sequential_start_workers(None) is None
+
+
 def test_launcher_applies_selected_scenario_after_script_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     captured: dict[str, Any] = {}
 
