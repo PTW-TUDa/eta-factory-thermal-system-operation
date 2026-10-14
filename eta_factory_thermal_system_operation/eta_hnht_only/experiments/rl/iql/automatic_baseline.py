@@ -7,7 +7,11 @@ The baseline is logged at trainer/step=0 because it has no optimizer updates.
 
 from eta_ctrl import EtaCtrl
 
-from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.iql_checkpoint import categorize_iql_metrics
+from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.iql_checkpoint import (
+    EVALUATION_PREFIXES,
+    OBJECTIVE_METRIC,
+    categorize_iql_metrics,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.results import EvaluationResult
@@ -22,11 +26,11 @@ class AutomaticBaselineWandbCallback(WandbEvaluationCallback):
         super()._upload(result)
         self.run.config.update({"controller": "automatic", "baseline": True}, allow_val_change=True)
         self.run.define_metric("trainer/step")
-        for prefix in ("eval_primary", "eval_reward", "eval_secondary"):
+        for prefix in EVALUATION_PREFIXES:
             self.run.define_metric(f"{prefix}/*", step_metric="trainer/step")
         metrics = categorize_iql_metrics({name: summary.mean for name, summary in result.summary.items()})
-        if "eval_primary/reward_total" in metrics:
-            metrics["eval_primary/best_reward_total"] = metrics["eval_primary/reward_total"]
+        if OBJECTIVE_METRIC in metrics:
+            metrics["eval_primary/best_reward_total"] = metrics[OBJECTIVE_METRIC]
         self.run.log({"trainer/step": 0, **metrics})
         self.run.summary.update(metrics)
 

@@ -13,13 +13,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 
+from eta_factory_thermal_system_operation.agents.offline_rl.common.dataset import (
+    OfflineDataset,
+    dataset_sha256,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import IQL_ROOT
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
     DRLAgentDiscreteActionMap,
-)
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import (
-    OfflineDataset,
-    dataset_sha256,
 )
 
 logger = logging.getLogger(__name__)

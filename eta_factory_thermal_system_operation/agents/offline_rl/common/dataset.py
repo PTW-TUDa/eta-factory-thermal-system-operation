@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
 import torch
-from torch.utils.data import Dataset
 
 from eta_factory_thermal_system_operation.utils.rl_utils.trajectory_recorder import (
     NEXT_OBSERVATION_PREFIX,
@@ -57,7 +56,7 @@ class ActionConverter(Protocol):
 
 @dataclass(frozen=True)
 class NormalizationStats:
-    """Store feature-wise mean and standard deviation for IQL observations.
+    """Store feature-wise mean and standard deviation for policy observations.
 
     Statistics are fitted on the transitions used for training and persisted
     inside the checkpoint. Using this object during both batch construction and
@@ -163,7 +162,7 @@ class OfflineDataset:
         """Fail fast when arrays or metadata violate the canonical contract.
 
         Validation covers schema version, shapes, lengths, numerical finiteness,
-        the configured discrete action interface, mutually exclusive terminal flags, and
+        non-negative action IDs, mutually exclusive terminal flags, and
         contiguous timesteps within every episode.
         """
 
@@ -197,8 +196,9 @@ class OfflineDataset:
             raise ValueError("Observations contain NaN or infinity.")
         if not np.all(np.isfinite(self.rewards)):
             raise ValueError("Rewards contain NaN or infinity.")
-        if np.any((self.actions < 0) | (self.actions >= 81)):
-            raise ValueError("Canonical IQL actions must be integers in [0, 80].")
+        # The upper bound depends on the agent's action space and is checked by the trainer.
+        if np.any(self.actions < 0):
+            raise ValueError("Canonical actions must be non-negative integer IDs.")
         if np.any(self.terminated & self.truncated):
             raise ValueError("A transition cannot be both terminated and truncated.")
         if np.any(self.episode_id < 0) or np.any(self.timestep < 0):
@@ -261,74 +261,12 @@ class OfflineDataset:
                 metadata=json.loads(str(data["metadata"].item())),
             )
 
-    def select_episodes(self, episode_ids: Iterable[int]) -> OfflineDataset:
-        """Create a validated subset containing complete requested episodes.
 
-        Args:
-            episode_ids: IDs to retain. Their order does not reorder rows.
-
-        Returns:
-            A new dataset containing every transition whose episode ID was
-            requested.
-        """
-
-        selected = np.isin(self.episode_id, np.asarray(list(episode_ids), dtype=np.int64))
-        if not np.any(selected):
-            raise ValueError("Episode selection is empty.")
-        return OfflineDataset(
-            observations=self.observations[selected],
-            actions=self.actions[selected],
-            rewards=self.rewards[selected],
-            next_observations=self.next_observations[selected],
-            terminated=self.terminated[selected],
-            truncated=self.truncated[selected],
-            episode_id=self.episode_id[selected],
-            timestep=self.timestep[selected],
-            metadata=self.metadata,
-        )
-
-    def split_by_episode(
-        self,
-        *,
-        validation_fraction: float,
-        seed: int,
-    ) -> tuple[OfflineDataset, OfflineDataset | None]:
-        """Split complete episodes into training and held-out offline subsets.
-
-        Individual transitions are never shuffled across the boundary. This
-        prevents adjacent states from one rollout leaking into both subsets.
-        A zero validation fraction returns the dataset and ``None``.
-
-        Args:
-            validation_fraction: Fraction of episode IDs assigned to the held-
-                out subset. Rounding always leaves at least one training episode.
-            seed: NumPy random seed used only to shuffle episode IDs.
-
-        Returns:
-            Training dataset and optional held-out dataset.
-        """
-
-        if validation_fraction == 0:
-            return self, None
-        if not 0 < validation_fraction < 1:
-            raise ValueError("validation_fraction must be in [0, 1).")
-        episode_ids = self.episode_ids.copy()
-        if episode_ids.size < 2:
-            raise ValueError("At least two episodes are required for a train/validation split.")
-        rng = np.random.default_rng(seed)
-        rng.shuffle(episode_ids)
-        validation_count = max(1, round(episode_ids.size * validation_fraction))
-        validation_count = min(validation_count, episode_ids.size - 1)
-        validation_ids = episode_ids[:validation_count]
-        training_ids = episode_ids[validation_count:]
-        return self.select_episodes(training_ids), self.select_episodes(validation_ids)
-
-
-class TorchTransitionDataset(Dataset[dict[str, torch.Tensor]]):
+class TorchTransitionDataset:
     """Materialize normalized canonical arrays as CPU Torch tensors.
 
-    Sampling remains the responsibility of :class:`IQLTrainer`; this class only
-    performs preprocessing once and provides aligned tensor indexing.
+    Sampling remains the responsibility of the trainer; this class only
+    performs preprocessing once.
     """
 
     def __init__(self, dataset: OfflineDataset, normalization: NormalizationStats) -> None:
@@ -351,21 +289,6 @@ class TorchTransitionDataset(Dataset[dict[str, torch.Tensor]]):
         """Return the number of available offline transitions."""
 
         return int(self.actions.shape[0])
-
-    def __getitem__(self, index: int) -> dict[str, torch.Tensor]:
-        """Return one aligned transition using descriptive tensor keys.
-
-        The returned dictionary is a convenient indexed view; training gathers
-        batches directly from the materialized tensors for efficiency.
-        """
-
-        return {
-            "observation": self.observations[index],
-            "action": self.actions[index],
-            "reward": self.rewards[index],
-            "next_observation": self.next_observations[index],
-            "terminated": self.terminated[index],
-        }
 
 
 def fit_normalization(observations: np.ndarray, *, minimum_std: float = 1e-6) -> NormalizationStats:

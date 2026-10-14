@@ -50,8 +50,14 @@ def test_rankings_respect_metric_direction_and_measure_agreement(tmp_path: Path)
     study.save_rankings(pd.DataFrame(rows), tmp_path)
     summary = pd.read_csv(tmp_path / "checkpoint_summary.csv")
     seven_day = summary.loc[(summary["days"] == 7) & (summary["step"] == 30)].set_index("metric")
-    assert seven_day.loc["reward_per_day", "rank"] == 1
+    # reward_per_day is a cost (lower is better), like costs_of_thermal_energy.
+    assert seven_day.loc["reward_per_day", "rank"] == 3
     assert seven_day.loc["costs/costs_of_thermal_energy", "rank"] == 3
+    runtime_rows = [{**row, "metric": "wear_and_tear/chp_mean_runtime"} for row in rows]
+    (tmp_path / "runtime").mkdir()
+    study.save_rankings(pd.DataFrame(runtime_rows), tmp_path / "runtime")
+    runtime = pd.read_csv(tmp_path / "runtime" / "checkpoint_summary.csv")
+    assert runtime.loc[(runtime["days"] == 7) & (runtime["step"] == 30), "rank"].tolist() == [1]
     agreement = pd.read_csv(tmp_path / "ranking_agreement.csv").dropna(subset=["spearman_rank_correlation"])
     assert len(agreement) == 2
     assert agreement["spearman_rank_correlation"].tolist() == pytest.approx([-1, -1])

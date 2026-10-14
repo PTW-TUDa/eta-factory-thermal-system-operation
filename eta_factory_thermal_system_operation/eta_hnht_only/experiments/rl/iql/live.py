@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.policy import IQLEtaCtrl
 from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import load_evaluation_scenario
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.utils.live_utils.live_safety import live_system_confirmation
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.eta_ctrl_adapter import IQLEtaCtrl
 
 CHECKPOINT_PATH = HNHT_ROOT / "results/iql_sweeps/iql_sweep_v2/012/training/step_150000.pt"
 SERIES_NAME = "iql_classic_3_day_live"

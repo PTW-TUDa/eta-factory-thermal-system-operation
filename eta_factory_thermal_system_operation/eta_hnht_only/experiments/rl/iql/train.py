@@ -1,69 +1,85 @@
 from __future__ import annotations
 
 import logging
-from functools import partial
 from pathlib import Path
+from typing import Any
 
-from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.iql_checkpoint import evaluate_iql_checkpoint
+import wandb
+
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.callbacks import IQLWandbLogger
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.training import save_model, train_iql
+from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.iql_checkpoint import (
+    EVALUATION_PREFIXES,
+    evaluate_iql_checkpoint,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql import IQL_ROOT
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.paths import WANDB_ROOT
 from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationOutput
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.callbacks import IQLWandbCallback
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.trainer import IQLTrainer
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.training import run_training
+
+DATASET_PATH = IQL_ROOT / "data_sources" / "real_world" / "data" / "04_eneffco_dataset.npz"
+CHECKPOINT_PATH = HNHT_ROOT / "results" / "iql_training" / "model_real_world.pt"
+N_STEPS = 150_000
+LOG_INTERVAL = 100
+
+# Best configuration found so far: sweep iql_sweep_v2, trial 012, checkpoint step_150000.
+# Copied from that checkpoint's stored config; all three networks used the same architecture.
+_BEST_NETWORK = {"hidden_dims": [200, 200, 200], "activations": ["silu"] * 3, "layer_norms": [False] * 3}
+CONFIG_VALUES: dict[str, Any] = {
+    "action_count": 81,
+    "actor": _BEST_NETWORK,
+    "critic": _BEST_NETWORK,
+    "value": _BEST_NETWORK,
+    "actor_learning_rate": 4.6592770795865906e-05,
+    "critic_learning_rate": 0.00012821204021346244,
+    "value_learning_rate": 6.405279810934984e-05,
+    "batch_size": 128,
+    "gamma": 0.999,
+    "target_update_rate": 0.005,
+    "expectile": 0.8,
+    "temperature": 0.5043151333580984,
+    "seed": 123,
+    "device": "auto",
+}
 
 
-def evaluate_final_checkpoint(trainer: IQLTrainer, *, checkpoint_path: Path, callback: IQLWandbCallback) -> None:
-    """Evaluate the saved policy and log mean KPIs to its training run."""
-    metrics = evaluate_iql_checkpoint(
+def evaluate_final_checkpoint(checkpoint_path: Path, *, run_id: str) -> dict[str, float]:
+    """Evaluate the saved policy on the deterministic 14-day scenario."""
+    return evaluate_iql_checkpoint(
         checkpoint_path,
         scenario_name="single_14_day",
         results_relpath="results/iql_training",
-        run_name=f"model_real_world_{callback.wandb_run.id}",
+        run_name=f"model_real_world_{run_id}",
         output=EvaluationOutput(plots=False, episode_csv=True),
     )
-    callback.on_evaluation_end(metrics, step=trainer.step)
 
 
 def main() -> None:
-    """Train IQL and evaluate its final checkpoint in the HNHT simulation."""
+    """Train IQL with the hard-coded configuration and evaluate the final checkpoint."""
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    checkpoint_path = (HNHT_ROOT / "results" / "iql_training" / "model_real_world.pt").resolve()
-    callback = IQLWandbCallback(
-        project="eta_hnht_only",
+    with wandb.init(
+        project="iql_hnht_only",
         entity="ETA-Research-Factory",
-        run_name="iql_real_world_training",
+        name="iql_real_world_training",
         tags=["iql", "offline_rl", "real_world_data"],
-        directory=WANDB_ROOT,
-    )
-
-    run_training(
-        dataset_path=(IQL_ROOT / "data_sources" / "real_world" / "data" / "04_eneffco_dataset.npz").resolve(),
-        checkpoint_path=checkpoint_path,
-        config_values={
-            "hidden_dims": [512, 512],
-            "actor_learning_rate": 0.000143,
-            "critic_learning_rate": 0.000131,
-            "value_learning_rate": 0.000816,
-            "batch_size": 512,
-            "gamma": 0.997,
-            "target_update_rate": 0.001,
-            "expectile": 0.9,
-            "temperature": 5.1,
-            "seed": 123,
-            "device": "auto",
-        },
-        n_steps=50_000,
-        log_interval=100,
-        callback=callback,
-        on_training_end=partial(
-            evaluate_final_checkpoint,
-            checkpoint_path=checkpoint_path,
-            callback=callback,
-        ),
-    )
+        job_type="iql-training",
+        dir=str(WANDB_ROOT),
+        config={**CONFIG_VALUES, "n_steps": N_STEPS, "log_interval": LOG_INTERVAL},
+        save_code=True,
+        reinit="finish_previous",
+    ) as run:
+        logger = IQLWandbLogger(run, evaluation_prefixes=EVALUATION_PREFIXES)
+        trainer, history = train_iql(
+            dataset_path=DATASET_PATH.resolve(),
+            config_values=CONFIG_VALUES,
+            n_steps=N_STEPS,
+            log_interval=LOG_INTERVAL,
+            callback=logger,
+        )
+        checkpoint_path = save_model(trainer, history, CHECKPOINT_PATH.resolve(), callback=logger)
+        metrics = evaluate_final_checkpoint(checkpoint_path, run_id=run.id)
+        logger.on_evaluation_end(metrics, step=trainer.step)
 
 
 if __name__ == "__main__":

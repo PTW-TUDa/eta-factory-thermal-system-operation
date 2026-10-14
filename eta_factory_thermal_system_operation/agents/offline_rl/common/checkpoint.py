@@ -1,4 +1,4 @@
-"""Versioned persistence helpers for complete IQL training state."""
+"""Versioned persistence helpers for complete offline-RL training state."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def save_checkpoint(path: Path, payload: dict[str, Any]) -> Path:
 
 
 def load_checkpoint(path: Path, *, map_location: str | torch.device = "cpu") -> dict[str, Any]:
-    """Load and validate an IQL checkpoint before reconstructing a trainer.
+    """Load and validate a checkpoint before reconstructing a trainer.
 
     Loading on CPU by default makes checkpoints portable between CPU-only
     machines and CUDA training hosts. The caller can move reconstructed modules
@@ -49,8 +49,8 @@ def load_checkpoint(path: Path, *, map_location: str | torch.device = "cpu") -> 
 
     path = Path(path)
     if not path.is_file():
-        raise FileNotFoundError(f"IQL checkpoint not found: {path}")
+        raise FileNotFoundError(f"Checkpoint not found: {path}")
     payload = torch.load(path, map_location=map_location, weights_only=False)
     if not isinstance(payload, dict) or payload.get("checkpoint_version") != CHECKPOINT_VERSION:
-        raise ValueError(f"Unsupported IQL checkpoint: {path}")
+        raise ValueError(f"Unsupported checkpoint: {path}")
     return payload
