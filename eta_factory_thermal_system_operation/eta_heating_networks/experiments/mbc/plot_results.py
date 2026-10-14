@@ -8,11 +8,17 @@ import subprocess
 from dataclasses import asdict
 from pathlib import Path
 
+from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.plot_single_run import (
+    generate_single_report,
+)
 from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.visualization_adapter import (
     BOILER,
     FORECAST_SERIES,
     HP,
     CoupledArtifactReader,
+)
+from eta_factory_thermal_system_operation.eta_heating_networks.heating_network_utils.visualization_run_adapter import (
+    detect_input_mode,
 )
 from eta_factory_thermal_system_operation.utils.visualization.actions import (
     plot_bid_to_action_timeline,
@@ -65,6 +71,8 @@ def code_provenance():
     sources = [
         *(package / "utils/visualization").glob("*.py"),
         package / "eta_heating_networks/heating_network_utils/visualization_adapter.py",
+        package / "eta_heating_networks/heating_network_utils/visualization_run_adapter.py",
+        package / "eta_heating_networks/experiments/mbc/plot_single_run.py",
         Path(__file__),
     ]
     return {
@@ -74,18 +82,39 @@ def code_provenance():
     }
 
 
-def _validate_recipe_args(recipe_id, window_s):
+def _validate_recipe_args(recipe_id, window_s, *, duration_s=86400):
     if not recipe_id or any(
         char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for char in recipe_id
     ):
         raise ValueError("Recipe ID must be a single safe path component")
-    if not 0 <= window_s[0] < window_s[1] <= 86400:
-        raise ValueError("Window must be ordered and within the 24 h evaluation")
+    if not 0 <= window_s[0] < window_s[1] <= duration_s:
+        raise ValueError("Window must be ordered and within the recorded evaluation")
 
 
 def generate_report(
-    results_root: Path, *, recipe_id="coupled-scientific-v1", window_s=(21600, 43200), recipe_version=1
+    results_root: Path,
+    *,
+    recipe_id="coupled-scientific-v1",
+    window_s=None,
+    recipe_version=1,
+    input_mode="auto",
+    run_name=None,
 ) -> Path:
+    mode = detect_input_mode(results_root, input_mode=input_mode, run_name=run_name)
+    if mode == "single-run":
+        if recipe_version != 2:
+            raise ValueError("Native single-run input requires --recipe-version 2")
+        # Validate ID before input loading; actual window bounds come from saved run timing.
+        _validate_recipe_args(recipe_id, (0, 1))
+        data = CoupledArtifactReader(results_root).load_single_run(run_name=run_name)
+        window = window_s or (0, data.duration_s)
+        _validate_recipe_args(recipe_id, window, duration_s=data.duration_s)
+        return generate_single_report(
+            data, recipe_id=recipe_id, window_s=window, supplied_root=results_root, plotting_code=code_provenance()
+        )
+    if run_name is not None:
+        raise ValueError("--run-name is for single-run input, not historical cohort selection")
+    window_s = window_s or (21600, 43200)
     _validate_recipe_args(recipe_id, window_s)
     if recipe_version == 2:
         return generate_v2_report(results_root, recipe_id=recipe_id, window_s=window_s)
@@ -486,15 +515,24 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results-root", type=Path, default=Path(__file__).resolve().parents[2] / "results")
     parser.add_argument("--recipe-id", default="coupled-scientific-v1")
-    parser.add_argument("--window-start-hour", type=float, default=6)
-    parser.add_argument("--window-end-hour", type=float, default=12)
+    parser.add_argument("--window-start-hour", type=float)
+    parser.add_argument("--window-end-hour", type=float)
     parser.add_argument("--recipe-version", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--input-mode", choices=("auto", "cohort", "single-run"), default="auto")
+    parser.add_argument("--run-name", help="Native run prefix or episode stem; ambiguity is never resolved arbitrarily")
     args = parser.parse_args()
     path = generate_report(
         args.results_root,
         recipe_id=args.recipe_id,
-        window_s=(args.window_start_hour * 3600, args.window_end_hour * 3600),
+        window_s=(
+            (args.window_start_hour if args.window_start_hour is not None else 0) * 3600,
+            (args.window_end_hour if args.window_end_hour is not None else 12) * 3600,
+        )
+        if args.window_start_hour is not None or args.window_end_hour is not None
+        else None,
         recipe_version=args.recipe_version,
+        input_mode=args.input_mode,
+        run_name=args.run_name,
     )
     print(path)  # noqa: T201 -- explicit offline CLI result path
 

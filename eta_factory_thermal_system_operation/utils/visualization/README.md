@@ -175,6 +175,29 @@ V2 includes 18 figures / 54 exports. Its overviews and transfer relations use
 the full 24 h evidence; the window options remain for V1 and are explicitly
 recorded as not filtering V2. Missing products/prices/states remain unavailable.
 
+## Native Single-Run Input
+
+`--input-mode auto` (default) recognizes the complete historical cohort;
+otherwise it discovers native `<run>_<episode>_episode.csv` files recursively,
+excluding `plots/`. Explicit `cohort`/`single-run` modes are also available.
+Multiple candidates require a narrower root or `--run-name` (run prefix or episode
+stem); no arbitrary selection occurs. Native `<run>_info.json` must provide
+start/sampling metadata. Legacy `hour` is never used to guess the clock.
+
+For an ordinary completed MBC run, from repository root:
+
+```powershell
+poetry run python -B -m eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.plot_results --results-root eta_factory_thermal_system_operation/eta_heating_networks/results/SMOKE-2026-10-14-mbc-viz --recipe-version 2 --recipe-id smoke-v2 --window-start-hour 0 --window-end-hour 1
+```
+
+Single-run V2 reuses the same contracts/renderers and derives interval counts
+from saved timing, not a fixed 24 h/96-period assumption. Default display window
+is the full recorded run. Outputs stay under the native series `plots/<recipe>/`.
+Forecasts/truth can be read from saved market diagnostics; post-hoc target windows
+may extend beyond the physical run. No forecast provider or replay is executed.
+Missing audit, cross-provider or paired C0/C1 evidence produces explicit
+generated/skipped entries with reasons in the manifest/report.
+
 ## Output
 
 The current recipe exports 14 figures in PDF/SVG/PNG (42 files), plus
@@ -221,5 +244,6 @@ unit/clock mapping, saved-artifact checks and deterministic exports.
 - Runtime selected/physical collapse beyond identical written actions is not
   identifiable from this audit. HP source-side heat is not an independent meter;
   the single-sided HEX meter cannot establish measured losses.
-- The initial coupled reader supports the three named evidence sets; it is not a
-  universal parser for every controller or historical result format.
+- Native input uses saved run agent config when present, otherwise the explicitly
+  declared coupled topology (recorded as such). Unknown trader mappings and
+  random slices without a saved actual start are rejected, not guessed.

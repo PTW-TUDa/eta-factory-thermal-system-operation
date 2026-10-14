@@ -110,7 +110,7 @@ def forecast_view(native: pd.DataFrame, context: RunContext, *, scenario_offset_
     )
 
 
-def market_views(native, context, agents, selected_agents):  # noqa: PLR0912 -- explicit artifact/side validation
+def market_views(native, context, agents, selected_agents, *, duration_s=86400, require_complete=True):  # noqa: PLR0912 -- explicit artifact/side validation
     require_columns(
         native,
         (
@@ -133,12 +133,21 @@ def market_views(native, context, agents, selected_agents):  # noqa: PLR0912 -- 
     settled = native[native.settlement_start_s.notna()]
     for network in ("HNHT", "HNLT"):
         group = settled[settled.market_id == network].sort_values("settlement_start_s")
-        if len(group) != 96 or not np.array_equal(group.settlement_start_s.to_numpy(), np.arange(96) * 900):
-            raise ValueError("Expected 96 unique contiguous settlements per network")
-        if not np.array_equal(group.settlement_end_s.to_numpy(), np.arange(1, 97) * 900):
+        expected = int(duration_s // 900)
+        if (
+            (require_complete and len(group) != expected)
+            or len(group) > expected
+            or not np.array_equal(group.settlement_start_s.to_numpy(), np.arange(len(group)) * 900)
+        ):
+            raise ValueError(f"Expected {expected} unique contiguous settlements per network")
+        if not np.array_equal(group.settlement_end_s.to_numpy(), np.arange(1, len(group) + 1) * 900):
             raise ValueError("Invalid settlement duration")
         terminal = group[group.record_type == "terminal_reconstruction"]
-        if len(terminal) != 1 or terminal.settlement_end_s.iloc[0] != 86400:
+        if (
+            (require_complete and len(terminal) != 1)
+            or len(terminal) > 1
+            or (len(terminal) and terminal.settlement_end_s.iloc[0] != expected * 900)
+        ):
             raise ValueError("Expected exactly one final terminal settlement per network")
     clearing_rows, settlement_rows = [], []
     for agent in agents:
@@ -216,7 +225,16 @@ def market_views(native, context, agents, selected_agents):  # noqa: PLR0912 -- 
             clear_specs,
             (context,),
         ),
-        SettlementView(ordered(pd.DataFrame(settlement_rows), SettlementView), settlement_specs, (context,)),
+        SettlementView(
+            ordered(
+                pd.DataFrame(settlement_rows)
+                if settlement_rows
+                else pd.DataFrame(columns=(*SettlementView.required, "balance_price")),
+                SettlementView,
+            ),
+            settlement_specs,
+            (context,),
+        ),
     )
 
 
@@ -350,6 +368,12 @@ class CoupledArtifactReader:
     def __init__(self, root: Path):
         self.root = root
         self.sources: list[Path] = []
+
+    def load_single_run(self, *, run_name=None):
+        # Imported lazily because the normal-run adapter reuses this module's pure mappings.
+        from .visualization_run_adapter import load_single_run  # noqa: PLC0415
+
+        return load_single_run(self, run_name=run_name)
 
     def read(self, path: Path, *, episode=False):
         self.sources.append(path)
@@ -641,8 +665,8 @@ ELECTRIC_METERS = {
 }
 
 
-def episode_views(native, context):
-    intervals = episode_intervals(native, context.sampling_time_s, 86400)
+def episode_views(native, context, *, duration_s=86400, include_temperatures=True):
+    intervals = episode_intervals(native, context.sampling_time_s, duration_s)
     dispatch, powers = [], []
     for component, (network, prefix, meter, status, loading, side) in COMPONENT_SIGNALS.items():
         status_column = "diagnostic_HP_internal_physical_bStatusOn" if component == HP else f"{prefix}_{status}"
@@ -725,7 +749,7 @@ def episode_views(native, context):
             },
             (context,),
         ),
-        temperature_view(intervals, context),
+        temperature_view(intervals, context) if include_temperatures else None,
     )
 
 
