@@ -1,0 +1,188 @@
+# Visualization
+
+## Purpose
+
+Reusable offline Matplotlib utilities for publication figures and engineering
+analysis of saved EFTSO results. The shared layer accepts explicit plotting
+views, so additional use cases and controllers can supply their own adapters.
+V1 includes one coupled HNHT/HNLT MBC adapter and report recipe.
+
+Plotting saved artifacts requires no simulator, FMU startup, live connection,
+controller execution, forecast fitting, network access or W&B session.
+NumPy, pandas and Matplotlib provide the numerical and rendering dependencies.
+
+## Architecture
+
+```text
+native result artifacts (read-only)
+    -> use-case adapter
+    -> validated visualization contracts
+    -> generic plotting functions
+    -> offline artifact export
+```
+
+Views own copies of their DataFrames. Adapters declare signal meanings;
+renderers do not infer physical sides or controller semantics from column names.
+Official KPIs are adapted from saved evaluation data rather than recomputed.
+
+## Package boundaries
+
+- `utils/visualization/`: generic contracts, validation, styles, renderers and
+  artifact export; no use-case, ETA-Ctrl, controller or FMU-runtime imports.
+- `eta_heating_networks/heating_network_utils/visualization_adapter.py`: coupled
+  signal names, units, physical sides, clocks, cohorts and saved-artifact gates.
+- `eta_heating_networks/experiments/mbc/plot_results.py`: explicit offline recipe.
+- A future `eta_hnht_only` adapter would own legacy HNHT mappings. It is not
+  implemented by V1; shared code must not import it.
+
+Paths above are relative to `eta_factory_thermal_system_operation/`.
+
+## Contracts
+
+`contracts.py` defines:
+
+- `RunContext`: experiment, scenario, variant, run, use case, timezone-aware
+  start, sampling time and optional seed.
+- `SignalSpec`: unit, quantity kind, evidence stage, timestamp phase, evidence
+  origin, source column and optional network/component/agent/polarity.
+- `ForecastView`, `ClearingView`, `SettlementView`, `ActionTraceView`,
+  `PeriodEnergyView` and `KPIView`: narrow views with explicit identities.
+- `PlotStyle`: caller-supplied variant labels and colors.
+
+View validation rejects missing required columns, duplicate/unsorted identities,
+invalid clock relationships and incompatible signal metadata.
+Select network, agent, product duration and lead explicitly where applicable.
+Do not combine incompatible horizons or network boundaries implicitly.
+
+## Evidence stages
+
+| Stage | Meaning |
+|---|---|
+| `REQUESTED` | Controller request, distinct from physical delivery |
+| `WRITTEN` | Command written at the interface |
+| `SELECTED` | Readback of the command actually selected |
+| `PHYSICAL` | Observed physical response or status |
+| `DERIVED` | Explicitly derived diagnostic quantity |
+| `REPLAYED` | Offline reconstruction, not recorded controller telemetry |
+| `EXOGENOUS` | External input or reference information |
+
+Stage and evidence origin are separate metadata: a reconstructed request has
+`REQUESTED` stage and `REPLAYED` evidence origin.
+`SELECTED` requires a measured readback or verified alias.
+Missing SELECTED evidence remains missing; never backfill it from WRITTEN,
+REQUESTED or physical status.
+
+## Time semantics
+
+The coupled adapter applies these recorded conventions, not universal assumptions:
+
+- Episode row 0 is reset, not an operating interval.
+- Command interval `[t, t + dt)` is paired with the subsequent physical/readback
+  endpoint `t + dt`; plotting must retain this phase distinction.
+- Forecast issue time differs from its delivery window
+  `[issue + lead, issue + lead + duration)`.
+- Scenario and evaluation clocks use the recorded, validated offset.
+- Settlements use 900 s delivery slots. Full-product clearing quantities are not
+  added again to the allocated delivery-slot quantities.
+- The final terminal reconstruction closes the last settlement period once;
+  it is not another clearing event.
+- Legacy `hour` is not an implicit join key.
+
+Adapters for other saved formats must verify their own reset and clock rules.
+
+## Units
+
+Keep instantaneous power `kW`, interval/cumulative energy `kWh`, temperature
+`degC`/`K`, temperature error `K`, cost `EUR`, price `EUR/kWh` and Boolean
+status `1` distinct. Unit conversions belong in the adapter and provenance.
+Saved official KPI unit strings are retained.
+
+The coupled adapter retains positive BUY/SELL magnitudes and signed balancing
+energy. Gross balance sums absolute component-period values, not the absolute
+network net. Network sides and consumer/structural cohorts remain distinct.
+The HP zero-K OFF sentinel is a display gap, not a measured temperature; native
+values remain unchanged. Binary storage modes are not temperature setpoints.
+
+## Supported V1 Plots
+
+| Module | Implemented API |
+|---|---|
+| `forecast.py` | `plot_forecast_timeline`, `plot_forecast_horizon_heatmap`, `forecast_scores` |
+| `market.py` | `plot_market_balance`, `balancing_summary` |
+| `actions.py` | `plot_bid_to_action_timeline`, `plot_component_mechanism`, `plot_requested_vs_delivered` |
+| `comparison.py` | `plot_kpi_comparison`, `metrics_from_evaluation`, `metrics_from_result` |
+| `artifacts.py` | `ArtifactExporter.export`, `ArtifactExporter.finish`, `file_hash`, `data_hash` |
+
+Renderers return Matplotlib Figures for explicit export. Styles are scoped with
+`rc_context`; they do not leave global `rcParams` changes.
+Aligned decision-chain panels show network/delivery-period association, not
+unrecorded bilateral matching.
+
+## Coupled HNHT/HNLT Recipe
+
+From the repository root, with dependencies and these completed artifacts present:
+
+- `eta_heating_networks/results/EXP-2026-10-09-coupled-forecast-v3/`
+- `eta_heating_networks/results/bid_to_action_audit_20261009_v4/`
+- `eta_heating_networks/results/EXP-2026-10-09-coupled-boiler-mechanism-v2/`
+
+These paths are beneath `eta_factory_thermal_system_operation/`.
+The reader validates saved gates, source compatibility, clocks and known totals.
+
+```powershell
+poetry run python -B -m eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.plot_results --help
+poetry run python -B -m eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.plot_results --recipe-id v1-local
+```
+
+Use a fresh recipe ID for each generation; existing directories are rejected,
+not overwritten. Keep IDs short on Windows for external PDF-tool path limits.
+`--results-root` selects a saved-results archive.
+`--window-start-hour` and `--window-end-hour` select the synchronized window
+(default 06:00-12:00 UTC); the choice is recorded.
+This CLI performs no simulation, replay generation or provider execution.
+
+## Output
+
+The current recipe exports 14 figures in PDF/SVG/PNG (42 files), plus
+`plot_manifest.json` and `report.md`, under:
+
+```text
+eta_factory_thermal_system_operation/eta_heating_networks/results/
+  EXP-2026-10-09-coupled-forecast-v3/plots/<recipe-id>/
+```
+
+The manifest records source SHA256 hashes, code provenance, contexts, specs,
+filters, clock/unit rules, missing capabilities and validation.
+Sources are rehashed at completion and never rewritten.
+PDF/SVG omit volatile dates; deterministic output is supported within the same
+installed Matplotlib/font environment, not promised across platforms.
+PNG previews are 300 dpi. Generated plots are runtime artifacts, not source files.
+Keep them ignored and out of commits; do not treat old plot exports as native inputs.
+
+## Adding a New Use Case
+
+1. Implement a read-only adapter outside the shared visualization package.
+2. Define `SignalSpec` metadata and `RunContext` for each view.
+3. Map and validate clock, unit, physical-side and evidence-stage semantics.
+4. Reuse the shared renderers and explicit exporter in an offline recipe.
+5. Add semantic tests for identities, signs, missing evidence and source integrity.
+
+## Validation
+
+From the repository root:
+
+```powershell
+poetry run python -B -m pytest -p no:cacheprovider eta_factory_thermal_system_operation/tests/test_visualization.py eta_factory_thermal_system_operation/tests/test_coupled_visualization.py -q
+```
+
+Tests cover contracts, no mutation/backfill, offline imports, source preservation,
+unit/clock mapping, saved-artifact checks and deterministic exports.
+
+## Limitations
+
+- SELECTED readbacks are not available for every component.
+- No individual order-price/order-book or bilateral-matching visualization.
+- No calibrated storage SOC or predictive quantile plots.
+- Coupled RL visualization and paired sim-to-real recipes are outside V1.
+- The initial coupled reader supports the three named evidence sets; it is not a
+  universal parser for every controller or historical result format.

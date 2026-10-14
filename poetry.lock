@@ -6574,4 +6574,4 @@ gpu = ["torch"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11.2,<3.13"
-content-hash = "f3b6284815cc574f4ba0168b5c978a0409ac8c379d014e3da09d4684e7b7e4f5"
+content-hash = "a5fca7934764a89838de0ef1b887f38a4ba54f752037d0ebd75f92bed1dddd24"
