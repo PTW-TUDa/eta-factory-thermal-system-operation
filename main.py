@@ -231,8 +231,10 @@ def available_scenarios() -> list[str]:
     scenarios = []
     for path in sorted(SCENARIO_DIRECTORY.glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
-        if data.get("name") != path.stem or data.get("mode") != "simulation":
+        if data.get("name") != path.stem or data.get("mode") not in ("simulation", "live"):
             raise ValueError(f"Invalid evaluation scenario: {path}")
+        if data["mode"] == "live":
+            continue
         scenarios.append(path.stem)
     return scenarios
 

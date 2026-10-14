@@ -1,0 +1,60 @@
+{
+  "name": "sequential_14_day",
+  "mode": "simulation",
+  "settings": {
+    "scenario_time_begin": "2024-08-10 00:00",
+    "scenario_time_end": "2025-06-01 00:00",
+    "use_random_time_slice": false,
+    "episode_duration": 1209600,
+    "sampling_time": 180,
+    "n_episodes_play": 21,
+    "n_environments": 21,
+    "seed": 123,
+    "scenario_files": [
+      {
+        "path": "ETAFactory_HNHT_ScenarioData.csv",
+        "interpolation_method": "ffill",
+        "infer_datetime_cols": "string",
+        "time_conversion_str": "%Y-%m-%d %H:%M:%S",
+        "scale_factors": {}
+      }
+    ],
+    "environment": {
+      "consider_algorithm_permission": false,
+      "episode_starts": {
+        "method": "sequential"
+      },
+      "storage_initialization": {
+        "method": "sample_csv_row",
+        "path": "evaluation/scenarios/storage_initial_temperatures.csv",
+        "temperature_unit": "degC",
+        "columns_to_storage": {
+          "HNHT_localState_fLowerTemperature": "buffer_lower",
+          "HNHT_localState_fMidTemperature": "buffer_mid",
+          "HNHT_localState_fUpperTemperature": "buffer_upper",
+          "HNHT_VSIStorageSystem_VSIStorage_localState_fLowerTemperature": "vsi_lower",
+          "HNHT_VSIStorageSystem_VSIStorage_localState_fMidTemperature": "vsi_mid",
+          "HNHT_VSIStorageSystem_VSIStorage_localState_fUpperTemperature": "vsi_upper"
+        }
+      },
+      "fmu_parameters": {
+        "baseline_path": "environment/fmu_parameters/fmu_params_identified.json",
+        "distribution": "uniform",
+        "percent_change_range": {
+          "CHP1System_P_el_nominal": [-10, 10],
+          "CHP1System_P_gas_nominal": [-10, 10],
+          "CHP1System_P_gas_calibration_factor": [-10, 10],
+          "CHP1System_dp_nominal": [-10, 10],
+          "CHP2System_P_el_nominal": [-10, 10],
+          "CHP2System_P_gas_nominal": [-10, 10],
+          "CHP2System_P_gas_calibration_factor": [-10, 10],
+          "CHP2System_dp_nominal": [-10, 10],
+          "CondensingBoilerSystem_P_gas_nominal": [-10, 10],
+          "CondensingBoilerSystem_P_gas_calibration_factor": [-10, 10],
+          "CondensingBoilerSystem_dp_nominal": [-10, 10],
+          "VSIStorageSystem_dp_nominal": [-10, 10]
+        }
+      }
+    }
+  }
+}

@@ -10,10 +10,10 @@
     },
     "settings": {
         "sampling_time": 180,
-        "episode_duration": 86400,
+        "episode_duration": 259200,
         "n_episodes_play": 1,
         "scenario_time_begin": "2026-01-01 00:00",
-        "scenario_time_end": "2026-01-04 00:00",
+        "scenario_time_end": "2026-01-04 23:00",
         "environment": {
             "action_space_map": "DRLAgentMultiDiscreteActionMap",
             "scenario_time_begin": "2026-01-01 00:00",

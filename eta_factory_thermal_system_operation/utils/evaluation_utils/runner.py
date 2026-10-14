@@ -52,6 +52,10 @@ class EvaluationRunner:
     output: EvaluationOutput = field(default_factory=EvaluationOutput)
     invalid_metric_values: Mapping[str, tuple[float, ...]] = field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        if self.scenario is not None and self.scenario.mode != "simulation":
+            raise ValueError("The evaluation runner requires a simulation scenario; use a confirmed live entry point.")
+
     def config_overwrite(self, overrides: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Return ETA Ctrl overrides; explicit overrides take precedence over the scenario.
 

@@ -29,14 +29,14 @@ def test_iql_config_uses_project_owned_policy_and_state_variables() -> None:
     assert config["setup"]["agent_import"].endswith(".utils.rl_utils.iql.policy.IQLPolicy")
     assert issubclass(IQLPolicy, BaseAlgorithm)
     assert "qrdqn" not in json.dumps(config).lower()
-    assert config["paths"]["state_file_relpath"] == ("experiments/rl/iql/data_sources/simulation/state_variables.csv")
+    assert config["paths"]["state_file_relpath"] == "experiments/rl/iql/state_variables_simulation.csv"
 
 
 def test_iql_collection_and_evaluation_state_interfaces_are_explicit() -> None:
     collection = _read_state_roles(
         IQL_ROOT / "data_sources" / "simulation" / "state_variables_automatic_transition_recording.csv"
     )
-    evaluation = _read_state_roles(IQL_ROOT / "data_sources" / "simulation" / "state_variables.csv")
+    evaluation = _read_state_roles(IQL_ROOT / "state_variables_simulation.csv")
 
     assert len(collection["actions"]) == 0
     assert len(collection["observations"]) == 22
