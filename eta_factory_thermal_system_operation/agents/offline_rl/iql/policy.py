@@ -1,3 +1,5 @@
+"""ETA Ctrl inference adapters for trained IQL checkpoints."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -5,9 +7,10 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from eta_ctrl.core import EtaCtrl
 from stable_baselines3.common.base_class import BaseAlgorithm
 
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.trainer import IQLTrainer
+from eta_factory_thermal_system_operation.agents.offline_rl.iql.trainer import IQLTrainer
 
 
 class IQLPolicy(BaseAlgorithm):
@@ -16,7 +19,8 @@ class IQLPolicy(BaseAlgorithm):
     The adapter deliberately implements only inference. It loads the complete
     trainer so observation ordering and normalization come from the checkpoint,
     then presents the familiar ``predict`` method consumed by ETA Ctrl. The
-    ``BaseAlgorithm`` inheritance satisfies ETA Ctrl's setup validation.
+    ``BaseAlgorithm`` inheritance satisfies ETA Ctrl's setup validation; ETA
+    Ctrl cannot construct it itself, so experiments use :class:`IQLEtaCtrl`.
     """
 
     def __init__(self, checkpoint_path: Path, *, device: str = "auto") -> None:
@@ -64,3 +68,31 @@ class IQLPolicy(BaseAlgorithm):
         if not deterministic:
             raise ValueError("IQL simulation evaluation is deterministic.")
         return self.trainer.predict(observation), None
+
+
+class IQLEtaCtrl(EtaCtrl):
+    """Load an explicit IQL checkpoint through ETA Ctrl's model hook."""
+
+    def __init__(
+        self,
+        config_name: str,
+        *,
+        checkpoint_path: Path,
+        root_path: Path | None = None,
+        config_relpath: str | Path | None = None,
+        config_overwrite: Mapping[str, Any] | None = None,
+        device: str = "auto",
+    ) -> None:
+        """Use standard EtaCtrl configuration and load the explicit IQL checkpoint."""
+        self.checkpoint_path = Path(checkpoint_path)
+        self.iql_device = device
+        super().__init__(
+            config_name=config_name,
+            root_path=root_path,
+            config_relpath=config_relpath,
+            config_overwrite=config_overwrite,
+        )
+
+    def _prepare_model(self, *, reset: bool = False) -> None:
+        del reset
+        self.model = IQLPolicy(self.checkpoint_path, device=self.iql_device)

@@ -86,6 +86,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         state_config: StateConfig,
         fmu_parameters: dict[str, Any],
         storage_initialization: dict[str, Any],
+        episode_starts: dict[str, Any] | None = None,
         real_scenario_path: Path | None = None,
         consider_algorithm_permission: bool = False,
         reward_settings,
@@ -122,6 +123,7 @@ class HeatingNetworkHighTemperature(SimEnv):
         )
         self.fmu_sampler = FmuParameterSampler(FmuParameters(**fmu_parameters), HNHT_ROOT)
         self.evaluation_episode_context: dict[str, Any] = {}
+        self.sequential_n_environments = self._sequential_start_workers(episode_starts)
 
         # init episode statistics
         self.episode_df = pd.DataFrame()
@@ -366,6 +368,41 @@ class HeatingNetworkHighTemperature(SimEnv):
         info = super()._reset(seed=seed, options=options)
         self._apply_constant_energy_prices()
         return info
+
+    def _sequential_start_workers(self, episode_starts: dict[str, Any] | None) -> int | None:
+        """Validate optional sequential episode starts; return the worker count used for window indices."""
+        if episode_starts is None or episode_starts.get("method", "eta_ctrl") == "eta_ctrl":
+            return None
+        if episode_starts.get("method") != "sequential":
+            raise ValueError(f"Unknown episode start method: {episode_starts.get('method')!r}.")
+        if self.scenario_manager is None or self.scenario_manager.use_random_time_slice:
+            raise ValueError("Sequential episode starts require scenario data and use_random_time_slice: false.")
+        n_environments = int(episode_starts.get("n_environments", 0))
+        if n_environments < 1:
+            raise ValueError("Sequential episode starts require a positive n_environments.")
+        return n_environments
+
+    def _sequential_episode_offset(self) -> int:
+        """Start row of this episode's non-overlapping window, counted from scenario_time_begin.
+
+        Worker ``env_id`` (1-based) plays windows ``env_id - 1``, ``env_id - 1 + n_environments``, ...
+        The vectorizer's automatic reset after the final episode wraps to an earlier window; that
+        extra episode is not part of the requested evaluation.
+        """
+        manager = self.scenario_manager
+        n_windows = (manager.total_df_length - manager.scenario_steps) // self.n_episode_steps + 1
+        window = self.n_episodes * self.sequential_n_environments + self.env_id - 1
+        if window >= n_windows:
+            logger.debug("Episode window %s exceeds the %s available windows; wrapping.", window, n_windows)
+            window %= n_windows
+        return window * self.n_episode_steps
+
+    def set_scenario_state(self, reset: bool = False) -> None:
+        """Use sequential episode windows when configured; otherwise keep ETA Ctrl's time selection."""
+        if reset and self.sequential_n_environments is not None:
+            self._scenario_offset = self._sequential_episode_offset()
+            reset = False
+        super().set_scenario_state(reset=reset)
 
     def _initialize_derived_state_variables(self) -> None:
         """Make derived observations available before the first environment step."""

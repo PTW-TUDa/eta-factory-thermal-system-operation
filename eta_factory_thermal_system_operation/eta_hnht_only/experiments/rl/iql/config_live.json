@@ -1,0 +1,56 @@
+{
+    "setup": {
+        "environment_import": "eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_live.HeatingNetworkHighTemperatureLive",
+        "agent_import": "eta_factory_thermal_system_operation.agents.offline_rl.iql.policy.IQLPolicy",
+        "tensorboard_log": false,
+        "monitor_wrapper": true,
+        "norm_wrapper_obs": false,
+        "norm_wrapper_reward": false,
+        "vectorizer_import": "stable_baselines3.common.vec_env.DummyVecEnv"
+    },
+    "paths": {
+        "scenarios_relpath": "data/",
+        "results_relpath": "results/",
+        "state_file_relpath": "experiments/rl/iql/state_variables_live.csv"
+    },
+    "settings": {
+        "sampling_time": 180,
+        "episode_duration": 259200,
+        "n_episodes_play": 1,
+        "scenario_time_begin": "2026-01-01 00:00",
+        "scenario_time_end": "2026-01-04 23:00",
+        "n_environments": 1,
+        "plot_interval": 1,
+        "verbose": 2,
+        "seed": 123,
+        "environment": {
+            "action_space_map": "DRLAgentDiscreteActionMap",
+            "config_name": "live_config/glt_hnht_only_actions",
+            "scenario_time_begin": "2026-01-01 00:00",
+            "vol_flow_corr_factor": 1.453,
+            "reward_settings": {
+                "chp1_switching_costs": 0.4,
+                "chp2_switching_costs": 0.4,
+                "chp1_runtime_violation_costs": 25,
+                "chp2_runtime_violation_costs": 25,
+                "CondensingBoiler_switching_costs": 0.1,
+                "vsi_storage_switching_costs": 0.1,
+                "chp1_maintenance_costs": 0.41,
+                "chp2_maintenance_costs": 0.41,
+                "termination_costs": 200,
+                "temperature_costs": 0.004
+            },
+            "consider_algorithm_permission": true
+        },
+        "agent": {},
+        "scenario_files": [
+            {
+                "path": "ETAFactory_HNHT_ScenarioData_LiveScenario.csv",
+                "interpolation_method": "ffill",
+                "time_conversion_str": "%Y-%m-%d %H:%M:%S",
+                "scale_factors": {}
+            }
+        ],
+        "use_random_time_slice": false
+    }
+}

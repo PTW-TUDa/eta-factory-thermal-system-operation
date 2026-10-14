@@ -1,9 +1,23 @@
 program: eta_factory_thermal_system_operation/eta_hnht_only/experiments/rl/iql/sweep.py
 method: random
 metric:
+  # Lowest reward_total (summed costs, lower is better) over the trial's evaluated
+  # checkpoints. The corresponding checkpoint is saved as <trial>/model.pt.
   name: eval_primary/best_reward_total
   goal: minimize
 parameters:
+  # Fixed settings. Unknown keys are rejected by the sweep runner.
+  n_steps:
+    value: 400000
+  log_interval:
+    value: 100
+  action_count:
+    value: 81
+  seed:
+    value: 123
+  device:
+    value: auto
+  # Sampled IQL settings.
   expectile:
     values: [0.5, 0.6, 0.7, 0.8, 0.9]
   temperature:
@@ -26,13 +40,14 @@ parameters:
     values: [0.99, 0.995, 0.997, 0.999]
   batch_size:
     values: [128, 256, 512]
-  hidden_layer_count:
-    values: [1, 2, 3, 4]
-  hidden_dim:
-    values: [50, 100, 200, 500]
-  hidden_activation:
-    values: [relu, silu, tanh]
-  hidden_layer_norm:
-    values: [true, false]
   target_update_rate:
     values: [0.001, 0.003, 0.005, 0.01]
+  # Not sampled by W&B: the sweep runner draws actor, critic, and value networks
+  # independently and picks width, activation, and layer norm per hidden layer
+  # from these lists. Results are logged as actor/critic/value_architecture.
+  architecture_space:
+    value:
+      layer_count: [1, 2, 3, 4]
+      hidden_dim: [50, 100, 200, 500]
+      activation: [relu, silu, tanh]
+      layer_norm: [true, false]

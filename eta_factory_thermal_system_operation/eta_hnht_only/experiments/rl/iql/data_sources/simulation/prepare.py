@@ -10,15 +10,15 @@ from typing import Any
 
 import numpy as np
 
-from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
-    ActionMapConverter,
-)
-from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import (
+from eta_factory_thermal_system_operation.agents.offline_rl.common.dataset import (
     OfflineDataset,
     build_dataset_from_trajectory_files,
     dataset_sha256,
 )
+from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
+    ActionMapConverter,
+)
+from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 
 logger = logging.getLogger(__name__)
 
@@ -208,7 +208,7 @@ def main() -> None:
     # output name. Collection timing and sampling are read from *_info.json.
     source_directory = HNHT_ROOT / "results" / "iql_automatic_dataset"
     output_dataset = HNHT_ROOT / "results" / "iql_datasets" / "automatic_simulation_v0.1.npz"
-    state_variable_file = Path(__file__).with_name("state_variables.csv")
+    state_variable_file = HNHT_ROOT / "experiments/rl/iql/state_variables_simulation.csv"
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     prepare_simulation_dataset(

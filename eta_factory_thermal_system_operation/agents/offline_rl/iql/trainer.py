@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import logging
 import random
 from collections.abc import Callable, Mapping, Sequence
@@ -13,18 +14,18 @@ from tensordict import TensorDict
 from torch.optim import Adam
 from torchrl.objectives import DiscreteIQLLoss, SoftUpdate
 
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.checkpoint import (
+from eta_factory_thermal_system_operation.agents.offline_rl.common.checkpoint import (
     load_checkpoint,
     save_checkpoint,
 )
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import (
+from eta_factory_thermal_system_operation.agents.offline_rl.common.dataset import (
     NormalizationStats,
     OfflineDataset,
     TorchTransitionDataset,
-    dataset_sha256,
     fit_normalization,
 )
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.networks import (
+from eta_factory_thermal_system_operation.agents.offline_rl.common.networks import (
+    NetworkSpec,
     make_actor,
     make_q_network,
     make_value_network,
@@ -32,23 +33,27 @@ from eta_factory_thermal_system_operation.utils.rl_utils.iql.networks import (
 
 logger = logging.getLogger(__name__)
 MetricCallback = Callable[[int, Mapping[str, float]], None]
+NETWORKS = ("actor", "critic", "value")
+DEFAULT_NETWORK = NetworkSpec(hidden_dims=(256, 256))
 
 
 @dataclass(frozen=True)
 class IQLConfig:
     """Collect validated architecture, optimizer, and IQL loss parameters.
 
-    ``temperature`` is the inverse temperature multiplying the advantage in the
-    actor weight. ``expectile`` controls how strongly ``V(s)`` favors dataset
-    actions with high target-Q values. ``target_update_rate`` is Polyak's
-    ``tau`` rather than TorchRL ``SoftUpdate.eps``.
+    ``actor``, ``critic``, and ``value`` describe independent networks; both
+    twin Q-networks share the ``critic`` architecture. ``temperature`` is the
+    inverse temperature multiplying the advantage in the actor weight.
+    ``expectile`` controls how strongly ``V(s)`` favors dataset actions with
+    high target-Q values. ``target_update_rate`` is Polyak's ``tau`` rather
+    than TorchRL ``SoftUpdate.eps``.
     """
 
     observation_dim: int
-    action_count: int = 81
-    hidden_dims: tuple[int, ...] = (256, 256)
-    hidden_activations: tuple[str, ...] = ()
-    hidden_layer_norms: tuple[bool, ...] = ()
+    action_count: int
+    actor: NetworkSpec = DEFAULT_NETWORK
+    critic: NetworkSpec = DEFAULT_NETWORK
+    value: NetworkSpec = DEFAULT_NETWORK
     actor_learning_rate: float = 3e-4
     critic_learning_rate: float = 3e-4
     value_learning_rate: float = 3e-4
@@ -64,21 +69,10 @@ class IQLConfig:
         """Reject invalid dimensions, probabilities, and optimization settings."""
 
         if self.observation_dim <= 0 or self.action_count <= 1:
-            raise ValueError("Observation and action dimensions must be positive.")
-        if not self.hidden_dims or any(width <= 0 for width in self.hidden_dims):
-            raise ValueError("hidden_dims must contain positive layer widths.")
-        if not self.hidden_activations:
-            object.__setattr__(self, "hidden_activations", ("relu",) * len(self.hidden_dims))
-        if not self.hidden_layer_norms:
-            object.__setattr__(self, "hidden_layer_norms", (False,) * len(self.hidden_dims))
-        if len(self.hidden_activations) != len(self.hidden_dims) or len(self.hidden_layer_norms) != len(
-            self.hidden_dims
-        ):
-            raise ValueError("Each hidden layer needs one activation and layer-norm setting.")
-        if any(activation not in {"relu", "silu", "tanh"} for activation in self.hidden_activations):
-            raise ValueError("Hidden activations must be relu, silu, or tanh.")
-        if any(not isinstance(enabled, bool) for enabled in self.hidden_layer_norms):
-            raise ValueError("hidden_layer_norms must contain booleans.")
+            raise ValueError("observation_dim must be positive and action_count greater than one.")
+        for network in NETWORKS:
+            if not isinstance(getattr(self, network), NetworkSpec):
+                raise TypeError(f"{network} must be a NetworkSpec.")
         if self.batch_size <= 0:
             raise ValueError("batch_size must be positive.")
         if not 0 <= self.gamma <= 1:
@@ -91,27 +85,67 @@ class IQLConfig:
             raise ValueError("temperature must be positive.")
 
     @classmethod
-    def from_mapping(cls, values: Mapping[str, Any], *, observation_dim: int) -> IQLConfig:
-        """Create a typed config from JSON or W&B values.
+    def setting_names(cls) -> frozenset[str]:
+        """Return keys accepted by :meth:`from_mapping` besides ``observation_dim``."""
+        return frozenset(field.name for field in dataclasses.fields(cls)) - {"observation_dim"}
+
+    @classmethod
+    def from_mapping(cls, values: Mapping[str, Any], *, observation_dim: int | None = None) -> IQLConfig:
+        """Create a typed config from JSON, W&B, or checkpoint values.
+
+        Networks may be given as :class:`NetworkSpec` or as mappings with
+        ``hidden_dims``, ``activations``, and ``layer_norms``. Checkpoints saved
+        before per-network specifications are converted automatically.
 
         Args:
-            values: Configuration keys matching dataclass fields other than
-                ``observation_dim``.
-            observation_dim: Feature count derived from the dataset rather than
-                trusted from an experiment configuration.
+            values: Configuration keys matching dataclass fields.
+            observation_dim: Feature count derived from the dataset. When
+                omitted, ``values`` must contain it, as checkpoint configs do.
 
         Returns:
             Validated immutable configuration.
         """
 
-        config_values = dict(values)
-        config_values["observation_dim"] = observation_dim
-        if "hidden_dims" in config_values:
-            config_values["hidden_dims"] = tuple(int(width) for width in config_values["hidden_dims"])
-        for name in ("hidden_activations", "hidden_layer_norms"):
-            if name in config_values:
-                config_values[name] = tuple(config_values[name])
+        config_values = _upgrade_legacy_architecture(dict(values))
+        if observation_dim is not None:
+            config_values["observation_dim"] = observation_dim
+        unknown = set(config_values) - cls.setting_names() - {"observation_dim"}
+        if unknown:
+            raise ValueError(f"Unknown IQL settings: {sorted(unknown)}.")
+        for network in NETWORKS:
+            spec = config_values.get(network)
+            if spec is None or isinstance(spec, NetworkSpec):
+                continue
+            try:
+                config_values[network] = NetworkSpec.from_mapping(spec)
+            except (KeyError, ValueError) as error:
+                raise ValueError(f"Invalid {network} network: {error}") from error
         return cls(**config_values)
+
+
+def _upgrade_legacy_architecture(values: dict[str, Any]) -> dict[str, Any]:
+    """Convert pre-``NetworkSpec`` architecture keys to per-network mappings.
+
+    Older checkpoints stored a shared ``hidden_dims``/``hidden_activations``/
+    ``hidden_layer_norms`` architecture and optional ``actor_``/``critic_``/
+    ``value_`` overrides. A network with its own widths used ReLU without
+    layer normalization unless its own settings were given; otherwise it used
+    the shared settings. This reproduces exactly that resolution.
+    """
+
+    suffixes = ("hidden_dims", "hidden_activations", "hidden_layer_norms")
+    legacy_keys = {*suffixes, *(f"{network}_{suffix}" for network in NETWORKS for suffix in suffixes)}
+    if not legacy_keys & values.keys():
+        return values
+    shared_dims, shared_activations, shared_norms = (tuple(values.pop(suffix, None) or ()) for suffix in suffixes)
+    for network in NETWORKS:
+        dims, activations, norms = (tuple(values.pop(f"{network}_{suffix}", None) or ()) for suffix in suffixes)
+        if not dims:
+            dims = shared_dims or DEFAULT_NETWORK.hidden_dims
+            activations = activations or shared_activations
+            norms = norms or shared_norms
+        values[network] = {"hidden_dims": dims, "activations": activations, "layer_norms": norms}
+    return values
 
 
 class IQLTrainer:
@@ -151,10 +185,9 @@ class IQLTrainer:
         self.device = _resolve_device(config.device)
         _seed_everything(config.seed)
 
-        architecture = (config.hidden_dims, config.hidden_activations, config.hidden_layer_norms)
-        actor = make_actor(config.observation_dim, config.action_count, *architecture)
-        q_network = make_q_network(config.observation_dim, config.action_count, *architecture)
-        value_network = make_value_network(config.observation_dim, *architecture)
+        actor = make_actor(config.observation_dim, config.action_count, config.actor)
+        q_network = make_q_network(config.observation_dim, config.action_count, config.critic)
+        value_network = make_value_network(config.observation_dim, config.value)
         self.loss_module = DiscreteIQLLoss(
             actor,
             q_network,
@@ -189,31 +222,25 @@ class IQLTrainer:
         dataset: OfflineDataset,
         config_values: Mapping[str, Any],
         *,
-        dataset_path: Path | None = None,
-        normalization: NormalizationStats | None = None,
+        dataset_hash: str | None = None,
     ) -> IQLTrainer:
-        """Construct a trainer whose interface is derived from a dataset.
+        """Construct a trainer whose interface and normalization come from a dataset.
 
         Args:
-            dataset: Canonical transitions supplying observation dimension and
-                ordered feature names.
-            config_values: Algorithm settings excluding ``observation_dim``,
-                which is derived from ``dataset``.
-            dataset_path: Optional saved NPZ path. When supplied, its SHA-256
-                fingerprint is stored in the eventual checkpoint.
-            normalization: Optional pre-fitted training statistics. If omitted,
-                statistics are fitted to all observations in ``dataset``.
+            dataset: Canonical transitions supplying observation dimension,
+                ordered feature names, and normalization statistics.
+            config_values: Algorithm settings excluding ``observation_dim``.
+            dataset_hash: Optional dataset fingerprint stored in checkpoints.
 
         Returns:
             A fully initialized trainer; no gradient updates have run yet.
         """
 
-        stats = normalization or fit_normalization(dataset.observations)
         return cls(
             IQLConfig.from_mapping(config_values, observation_dim=dataset.observation_dim),
-            normalization=stats,
+            normalization=fit_normalization(dataset.observations),
             observation_names=dataset.observation_names,
-            dataset_hash=dataset_sha256(dataset_path) if dataset_path is not None else None,
+            dataset_hash=dataset_hash,
         )
 
     def train(
@@ -228,13 +255,13 @@ class IQLTrainer:
     ) -> list[dict[str, float]]:
         """Run a fixed number of uniformly sampled offline gradient updates.
 
-        Sampling is with replacement over transitions from complete training
-        episodes. Metrics are averaged over ``log_interval`` updates before
-        being stored and forwarded to the lifecycle callback.
+        Sampling is with replacement over all transitions. Metrics are averaged
+        over ``log_interval`` updates before being stored and forwarded to the
+        callback. They stay on the training device until then, so the CPU does
+        not wait for the GPU after every update.
 
         Args:
-            dataset: Training subset. It should contain only episodes selected
-                for gradient training.
+            dataset: Training transitions.
             n_steps: Number of minibatch gradient updates to perform.
             callback: Optional function receiving the global trainer step and
                 interval-averaged metric mapping.
@@ -254,6 +281,8 @@ class IQLTrainer:
             raise ValueError("evaluation_interval and on_evaluation must be supplied together.")
         if evaluation_interval is not None and evaluation_interval <= 0:
             raise ValueError("evaluation_interval must be positive.")
+        if dataset.actions.max() >= self.config.action_count:
+            raise ValueError(f"Dataset actions exceed the configured action_count {self.config.action_count}.")
         torch_dataset = TorchTransitionDataset(dataset, self.normalization)
         if len(torch_dataset) < self.config.batch_size:
             raise ValueError(
@@ -261,18 +290,21 @@ class IQLTrainer:
             )
         generator = torch.Generator(device="cpu").manual_seed(self.config.seed + self.step)
         history: list[dict[str, float]] = []
-        accumulator: dict[str, float] = {}
+        accumulator: dict[str, torch.Tensor] = {}
 
         for local_step in range(1, n_steps + 1):
             indices = torch.randint(len(torch_dataset), (self.config.batch_size,), generator=generator)
             batch = _batch_from_indices(torch_dataset, indices, self.device)
-            metrics = self.update(batch)
-            for name, value in metrics.items():
-                accumulator[name] = accumulator.get(name, 0.0) + value
+            for name, value in self.update(batch).items():
+                accumulator[name] = accumulator[name] + value if name in accumulator else value
 
             if local_step % log_interval == 0 or local_step == n_steps:
                 interval = log_interval if local_step % log_interval == 0 else local_step % log_interval
-                averaged = {name: value / interval for name, value in accumulator.items()}
+                # One device-to-host copy per log interval instead of one per metric and update.
+                sums = torch.stack(list(accumulator.values())).cpu().tolist()
+                averaged = {name: value / interval for name, value in zip(accumulator, sums, strict=True)}
+                if not all(np.isfinite(averaged[name]) for name in ("loss_actor", "loss_qvalue", "loss_value")):
+                    raise FloatingPointError(f"Non-finite IQL loss before step {self.step}: {averaged}")
                 history.append({"step": float(self.step), **averaged})
                 if callback is not None:
                     callback(self.step, averaged)
@@ -288,7 +320,7 @@ class IQLTrainer:
                 on_evaluation(self, self.step)
         return history
 
-    def update(self, batch: TensorDict) -> dict[str, float]:
+    def update(self, batch: TensorDict) -> dict[str, torch.Tensor]:
         """Apply one joint actor, twin-Q, and value optimization step.
 
         The three losses have disjoint trainable parameter groups. One backward
@@ -301,7 +333,9 @@ class IQLTrainer:
                 nested next observation, reward, done, and terminated keys.
 
         Returns:
-            Scalar actor, Q, and value losses and policy entropy.
+            Detached scalar tensors on the training device: actor, Q, and value
+            losses, policy entropy, and Q diagnostics. Finiteness is checked
+            when :meth:`train` averages them.
         """
 
         self.actor_optimizer.zero_grad(set_to_none=True)
@@ -311,8 +345,6 @@ class IQLTrainer:
         losses = self.loss_module(batch)
         q_diagnostics = self._q_diagnostics(batch)
         total_loss = losses["loss_actor"] + losses["loss_qvalue"] + losses["loss_value"]
-        if not torch.isfinite(total_loss):
-            raise FloatingPointError(f"Non-finite IQL loss at step {self.step}: {losses}")
         total_loss.backward()
 
         self.actor_optimizer.step()
@@ -322,15 +354,15 @@ class IQLTrainer:
         self.step += 1
 
         return {
-            "loss_actor": float(losses["loss_actor"].detach().cpu()),
-            "loss_qvalue": float(losses["loss_qvalue"].detach().cpu()),
-            "loss_value": float(losses["loss_value"].detach().cpu()),
-            "policy_entropy": float(losses["entropy"].detach().cpu()),
+            "loss_actor": losses["loss_actor"].detach(),
+            "loss_qvalue": losses["loss_qvalue"].detach(),
+            "loss_value": losses["loss_value"].detach(),
+            "policy_entropy": losses["entropy"].detach(),
             **q_diagnostics,
         }
 
     @torch.no_grad()
-    def _q_diagnostics(self, batch: TensorDict) -> dict[str, float]:
+    def _q_diagnostics(self, batch: TensorDict) -> dict[str, torch.Tensor]:
         """Summarize recorded-action Q predictions and Bellman targets.
 
         Predictions contain both critics evaluated at each dataset action. The
@@ -361,12 +393,12 @@ class IQLTrainer:
         absolute_td_error = (predicted_q - target_q.unsqueeze(0)).abs()
 
         return {
-            "q/predicted_mean": float(predicted_q.mean().cpu()),
-            "q/predicted_std": float(predicted_q.std(unbiased=False).cpu()),
-            "q/target_mean": float(target_q.mean().cpu()),
-            "q/target_std": float(target_q.std(unbiased=False).cpu()),
-            "q/td_error_mean": float(absolute_td_error.mean().cpu()),
-            "q/td_error_max": float(absolute_td_error.max().cpu()),
+            "q/predicted_mean": predicted_q.mean(),
+            "q/predicted_std": predicted_q.std(unbiased=False),
+            "q/target_mean": target_q.mean(),
+            "q/target_std": target_q.std(unbiased=False),
+            "q/td_error_mean": absolute_td_error.mean(),
+            "q/td_error_max": absolute_td_error.max(),
         }
 
     @torch.no_grad()
@@ -395,7 +427,7 @@ class IQLTrainer:
         return distribution.probs.argmax(dim=-1).detach().cpu().numpy().astype(np.int64)
 
     def save(self, path: Path) -> Path:
-        """Persist complete resumable training and inference state.
+        """Persist network, optimizer, normalization, and interface state.
 
         Args:
             path: Destination ``.pt`` file.
@@ -416,10 +448,6 @@ class IQLTrainer:
                 "actor_optimizer": self.actor_optimizer.state_dict(),
                 "q_optimizer": self.q_optimizer.state_dict(),
                 "value_optimizer": self.value_optimizer.state_dict(),
-                "rng": {
-                    "python": random.getstate(),
-                    "torch": torch.get_rng_state(),
-                },
             },
         )
 
@@ -434,7 +462,8 @@ class IQLTrainer:
         """Reconstruct an inference-only or resumable trainer from a checkpoint.
 
         Args:
-            path: Versioned IQL checkpoint.
+            path: Versioned IQL checkpoint, including checkpoints saved with the
+                former shared-architecture config.
             device: Optional runtime-device override. If omitted, the device
                 stored in the checkpoint configuration is used.
             restore_optimizers: Restore Adam states for continued training.
@@ -448,11 +477,8 @@ class IQLTrainer:
         config_values = dict(payload["config"])
         if device is not None:
             config_values["device"] = device
-        config_values["hidden_dims"] = tuple(config_values["hidden_dims"])
-        config_values["hidden_activations"] = tuple(config_values["hidden_activations"])
-        config_values["hidden_layer_norms"] = tuple(config_values["hidden_layer_norms"])
         trainer = cls(
-            IQLConfig(**config_values),
+            IQLConfig.from_mapping(config_values),
             normalization=NormalizationStats.from_dict(payload["normalization"]),
             observation_names=payload["observation_names"],
             dataset_hash=payload.get("dataset_hash"),

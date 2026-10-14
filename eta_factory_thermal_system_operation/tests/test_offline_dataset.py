@@ -5,18 +5,18 @@ from pathlib import Path
 
 import numpy as np
 
+from eta_factory_thermal_system_operation.agents.offline_rl.common.dataset import (
+    DATASET_SCHEMA_VERSION,
+    OfflineDataset,
+    build_dataset_from_trajectory_files,
+    fit_normalization,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.data_sources.simulation.prepare import (
     calculate_reward_settings_hash,
     read_collection_info,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
     ActionMapConverter,
-)
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import (
-    DATASET_SCHEMA_VERSION,
-    OfflineDataset,
-    build_dataset_from_trajectory_files,
-    fit_normalization,
 )
 from eta_factory_thermal_system_operation.utils.rl_utils.trajectory_recorder import (
     TrajectoryRecorder,
@@ -47,7 +47,7 @@ def _record_episode(path: Path, name: str, offset: float) -> None:
     recorder.reset(name)
 
 
-def test_build_save_load_and_split_dataset(tmp_path: Path) -> None:
+def test_build_save_and_load_dataset(tmp_path: Path) -> None:
     _record_episode(tmp_path, "episode_0.npz", 0)
     _record_episode(tmp_path, "episode_1.npz", 10)
 
@@ -87,11 +87,6 @@ def test_build_save_load_and_split_dataset(tmp_path: Path) -> None:
     loaded = OfflineDataset.load(output_path)
     np.testing.assert_array_equal(loaded.observations, dataset.observations)
     assert json.dumps(loaded.metadata, sort_keys=True) == json.dumps(dataset.metadata, sort_keys=True)
-
-    training, validation = loaded.split_by_episode(validation_fraction=0.5, seed=123)
-    assert validation is not None
-    assert set(training.episode_ids).isdisjoint(validation.episode_ids)
-    assert training.n_transitions == validation.n_transitions == 2
 
 
 def test_normalization_replaces_constant_standard_deviation() -> None:

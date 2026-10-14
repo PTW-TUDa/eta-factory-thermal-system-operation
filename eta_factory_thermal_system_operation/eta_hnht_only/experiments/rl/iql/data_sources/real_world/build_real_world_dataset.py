@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 from collections.abc import Callable, Mapping
@@ -12,7 +11,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from eta_factory_thermal_system_operation.agents.offline_rl.common.dataset import (
+    DATASET_SCHEMA_VERSION,
+    OfflineDataset,
+    dataset_sha256,
+)
 from eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.data_sources.simulation.prepare import (
+    calculate_reward_settings_hash,
     read_agent_observation_names,
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps import (
@@ -20,11 +25,6 @@ from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.action_maps i
 )
 from eta_factory_thermal_system_operation.eta_hnht_only.hnht_utils.reward_calculation import (
     RewardCalculator,
-)
-from eta_factory_thermal_system_operation.utils.rl_utils.iql.dataset import (
-    DATASET_SCHEMA_VERSION,
-    OfflineDataset,
-    dataset_sha256,
 )
 
 logger = logging.getLogger(__name__)
@@ -213,11 +213,6 @@ def select_sampling_boundaries(data: pd.DataFrame, sampling_time_seconds: int) -
     return data.reindex(boundaries)
 
 
-def _reward_config_digest(reward_settings: Mapping[str, Any]) -> str:
-    serialized = json.dumps(dict(reward_settings), sort_keys=True).encode()
-    return hashlib.sha256(serialized).hexdigest()
-
-
 def _validated_sampled_data(
     prepared_data: pd.DataFrame,
     state_file: Path,
@@ -332,7 +327,7 @@ def build_real_world_dataset(
             "begin": str(sampled.index[0]),
             "end": str(sampled.index[-1]),
         },
-        "reward_config_digest": _reward_config_digest(reward_settings),
+        "reward_config_digest": calculate_reward_settings_hash(reward_settings),
         "excluded_unrecoverable_transitions": excluded_unrecoverable_transitions,
     }
     return OfflineDataset(
@@ -354,7 +349,7 @@ def main() -> None:
     iql_directory = directory.parents[1]
     input_path = directory / "data" / "03_eneffco_prepared.csv"
     output_path = directory / "data" / "04_eneffco_dataset.npz"
-    state_file = iql_directory / "data_sources" / "simulation" / "state_variables.csv"
+    state_file = iql_directory / "state_variables_simulation.csv"
     config_path = iql_directory / "config.json"
 
     config = json.loads(config_path.read_text(encoding="utf-8"))

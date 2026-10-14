@@ -1,252 +1,166 @@
 # HNHT evaluation scenarios
 
-Evaluation scenarios define repeatable simulation conditions shared by automatic
-control, IQL, and other agents. Experiment configs still define the controller,
-state interface, rewards, and solver settings.
+An evaluation scenario defines the conditions under which a controller is tested:
+which demand and price data it sees, how long it runs, and how the simulated plant
+starts. Using the same conditions makes controller comparisons more meaningful.
+Controller logic, rewards, and action interfaces remain part of the experiment config.
+
+Scenarios are stored in `eta_hnht_only/evaluation/scenarios/`.
 
 | Scenario | Conditions |
 | --- | --- |
-| `single_14_day` | **Period:** 14 days from 26 September 2025<br>**Sampling:** 180 seconds<br>**Initialization:** fixed storage temperatures; identified FMU baseline |
-| `randomized_7_day` | **Period:** 32 seven-day episodes sampled between 10 August 2024 and 30 May 2025<br>**Execution:** 16 environments<br>**Initialization:** measured storage profiles; independent FMU parameter changes of −10% to +10%<br>Used by the IQL sweep. |
+| `single_14_day` | 14 days from 26 September 2025; 180-second sampling; fixed storage temperatures and identified FMU parameters. |
+| `randomized_7_day` | 32 seven-day episodes across 16 workers; measured storage profiles and selected FMU parameters varied by -10% to +10%. |
+| `sequential_14_day` | 21 consecutive, non-overlapping 14-day episodes from 10 August 2024 to 31 May 2025, one per worker; storage profiles and FMU parameters sampled as in `randomized_7_day`. Used by the IQL sweep and its automatic baseline. |
+| `classic_3_day_live` | 72 hours from 1 January 2026 in the replay clock; uses `ETAFactory_HNHT_ScenarioData_LiveScenario.csv`. |
+| `classic_3_day_simulation` | The same period and CSV; one episode, 180-second sampling, fixed storage temperatures and identified FMU parameters. |
 
-The automatic controller evaluation uses `single_14_day`.
+## Compare the classic live and simulation scenarios
 
-## Run an evaluation
+The classic scenario provides a three-day test with the same recorded schedule
+and prices in both modes. The January dates identify the replay data, not the
+calendar date when the live experiment starts. The CSV window extends beyond
+72 hours to provide data coverage; the episode itself remains exactly three days.
+Both classic scenarios set `use_random_time_slice: false` to start at the beginning
+of the replay window.
 
-Construct the experiment with the runner's overrides, then pass that experiment
-to the runner. The public interfaces have explicit arguments; no controller
-constructor arguments are passed through a generic keyword dictionary.
+Simulation replays recorded thermal loads and ambient conditions. Live operation
+measures the actual plant loads, weather, and storage temperatures. The simulation
+therefore estimates expected performance; matching the CSV alone does not make
+physical conditions identical. For a specific live comparison, use measured
+starting storage temperatures in the simulation.
+
+For IQL, set `CHECKPOINT_PATH` to the same model file in
+`experiments/rl/iql/evaluate_classic_3_day.py` and `experiments/rl/iql/live.py`.
+For example:
 
 ```python
-from eta_ctrl import EtaCtrl
-
-from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import HNHTEvaluationRunner
-from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
-from eta_factory_thermal_system_operation.utils.evaluation_utils.runner import EvaluationOutput
-
-
-def main():
-    evaluation = HNHTEvaluationRunner(
-        scenario_name="single_14_day",
-        output=EvaluationOutput(plots=False, episode_csv=True),
-    )
-    experiment = EtaCtrl(
-        root_path=HNHT_ROOT,
-        config_name="config",
-        config_relpath="experiments/automatic",
-        config_overwrite=evaluation.config_overwrite(),
-    )
-    result = evaluation.evaluate(
-        experiment, series_name="automatic_evaluation", run_name="experiment_1"
-    )
-    print(result.summary["reward_total"].mean)
-
-
-if __name__ == "__main__":
-    main()
+CHECKPOINT_PATH = HNHT_ROOT / "results/iql_sweeps/iql_sweep_v2/012/training/step_150000.pt"
 ```
 
-For IQL, construct `IQLEtaCtrl` with the same arguments and an explicit
-`checkpoint_path`. The shared adapter loads the offline checkpoint through
-EtaCtrl's model hook. Masked PPO retains its existing `MaskableEtaCtrl` class.
-MPC and MBC retain their own controller setup. Parallel execution requires
-support from that controller; changing the runner does not add such support.
-Windows entry scripts need the `__main__` guard for subprocess environments.
+Choose a new `RUN_NAME` for each saved evaluation.
 
-`HNHTEvaluationRunner()` without a scenario retains the supplied experiment
-settings. Existing PPO and QRDQN sweeps use this to preserve their evaluation
-conditions while sharing result collection and reporting with IQL.
+```powershell
+poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.evaluate_classic_3_day
+poetry run python -m eta_factory_thermal_system_operation.eta_hnht_only.experiments.rl.iql.live
+```
 
-`evaluation.config_overwrite(overrides)` accepts ordinary ETA Ctrl overrides
-for deliberate changes such as a results directory or shorter diagnostic run.
-They take precedence over the scenario. The runner always enables episode
-result recording and applies its own output options. Effective experiment
-settings are included in the saved report. Use a new run name when results
-already exist; the runner refuses to overwrite a completed evaluation.
+Live operation requires interactive `LIVE` confirmation. The IQL adapter loads
+the checkpoint during EtaCtrl model preparation. Older local checkpoints may
+require migration to the current loader format.
+
+Automatic and masked PPO retain their existing settings. Automatic's JSON says
+73 hours, but its live script runs 72 hours. MBC now uses the three-day scenario,
+extending its previous 24-hour run while retaining 180-second sampling and its
+controller settings. Its episode totals consequently differ from the one-day setup.
+MPC remains unchanged.
+
+## Sequential episode windows
+
+`sequential_14_day` evaluates every day of the scenario window exactly once
+instead of drawing random start times. Set
+`settings.environment.episode_starts` to `{"method": "sequential"}` together
+with `use_random_time_slice: false`. Episode windows then start at
+`scenario_time_begin` and follow each other without overlap; worker `k`
+(1-based) plays windows `k - 1`, `k - 1 + n_environments`, and so on. The
+evaluation scenario passes the effective `n_environments` to the environment.
+
+The windows fit while `scenario_time_end` leaves one sampling step of data after
+the last window, as ETA Ctrl requires. With 10 August 2024 to 1 June 2025 there
+are exactly 21 windows; the last one ends on 31 May 2025. Use one worker per
+window, or a worker count that divides the window count. The seed then only
+affects storage profiles and FMU parameters, so controllers see the same
+seasonal mix. Results are not directly comparable with `randomized_7_day`.
 
 ## Outputs and metrics
 
-`EvaluationOutput` has two independent options:
+Simulation evaluations save each episode's KPIs and reward terms, followed by a
+report covering all completed episodes. The report includes the effective settings,
+actual episode starts, initial storage temperatures, and FMU parameters so the
+conditions behind a result can be checked later.
 
-| Option | Default | Behavior |
-| --- | --- | --- |
-| `plots` | `False` | Produce PNG/PDF plots at EtaCtrl's existing plot interval. |
-| `episode_csv` | `True` | Save every completed episode's full state log as CSV. |
+The classic IQL simulation writes to `results/iql_classic_3_day/evaluation/`.
+Each run has an aggregate `*_evaluation.json` report and per-episode
+`*_episode_result.json` files. Episode CSVs contain the full state history;
+plots show its development over time. `EvaluationOutput` controls CSV export
+(default on) and plots (default off), independently of metric collection.
+The classic IQL entry point enables both. Existing result files are never overwritten.
 
-Evaluation metrics are always collected, regardless of either option. The
-simulation saves them at the terminal step, before automatic reset. Plotting
-reuses the completed episode's KPI calculation. Online completion percentage
-uses the actual step counter; historical CSV analysis retains its existing
-row-count convention.
+Each aggregate KPI has four statistics:
 
-For a run named `experiment_1`, outputs are:
+| Statistic | Meaning |
+| --- | --- |
+| `mean` | Average over episodes with a valid value. |
+| `std` | Population standard deviation: how much those episode values vary. |
+| `count` | Number of valid values used. |
+| `excluded` | Number of reported values excluded because they are unavailable or invalid. |
 
-```text
-experiment_1_000-01_episode_result.json
-experiment_1_001-01_episode_result.json
-experiment_1_evaluation.json
-experiment_1_000-01_episode.csv          # when episode_csv=True
-experiment_1_000-01_episode.png          # when plots=True and rendering is due
-experiment_1_000-01_episode_evaluation.pdf
-```
+A single valid episode has zero standard deviation. If no valid values exist,
+`mean` and `std` are `null`. Compare means for average performance and inspect
+standard deviations for consistency across episodes. This variation is not the
+variation between independent training seeds.
 
-Per-episode filenames retain EtaCtrl's worker-local episode number and worker
-ID. Each episode JSON contains KPIs (with their units), all reward terms, the
-actual start time, initial temperatures in `degC`, selected CSV row/time, and
-actual FMU parameters. Each completed episode has its own result file.
+Live evaluations retain the live environment's CSV, KPI, and plotting outputs.
+Optional W&B reporting uploads saved simulation results after evaluation; see
+[W&B reporting](../../agents/rl/wandb.md).
 
-The final report contains every episode, effective settings, and a
-`MetricSummary` for each metric: `mean`, population `std`, `count`, and
-`excluded`. A single valid episode has standard deviation zero. An unavailable
-metric has `mean` and `std` set to null when no valid values exist. Global
-episode indices start at one in this report and in charts, ordered by
-completion step and worker ID. No additional `eta_episode` column is exposed.
+## Storage temperatures
 
-`n_episodes_play` is the total completion target across workers. EtaCtrl
-finishes a whole vector step, so up to `n_environments - 1` extra completions
-can occur; all are retained. With equal-length episodes, 32 episodes on
-16 workers take two completion batches in the randomized scenario.
+Initial storage temperatures determine how much heat is already available when
+an episode starts. A controller starting with warm storages may need less heat
+production than one starting with cold storages, so initialization is part of
+the comparison conditions.
 
-Unavailable CHP mean runtimes, thermal/overall energy efficiencies, and cost/CO2
-ratios use `NaN` in calculations and `null` in JSON. Null and nonfinite values
-are excluded from numeric aggregation and counted as excluded, including when
-every episode is unavailable.
+Both the buffer and VSI have upper, middle, and lower temperature layers.
+`settings.environment.storage_initialization` selects how their six initial
+values are obtained:
 
-Existing historical files are not rewritten. The separate
-`evaluate_episode_over_time.py` replay workflow retains its interval selection,
-local CSV mapping, and traditional CSV/JSON/plot outputs.
+| Method | Use |
+| --- | --- |
+| `fixed` | Set one temperature per layer for a repeatable starting condition. |
+| `uniform` | Draw each layer independently from its configured range on every reset. |
+| `sample_csv_row` | Select one complete measured profile, keeping its six layer temperatures together. |
 
-## Optional W&B callback
+The classic simulation uses buffer temperatures of 60/50/45 degrees C and VSI
+temperatures of 65/55/53.5 degrees C, ordered upper/middle/lower. Live operation
+uses measured temperatures and does not apply simulated initialization.
 
-Evaluation has no W&B project default. Pass a project to the callback to create
-and finish a run when the saved evaluation result is uploaded. For example,
-inside `main()`:
+Configuration accepts `temperature_unit: "degC"` or `"Kelvin"`. The sampler returns
+Celsius values; the FMU interface converts them to Kelvin. CSV profiles use
+semicolon separators and decimal commas. Profiles with missing or nonfinite
+temperatures are excluded. Storage-profile selection is independent of the
+scenario's episode start time. The randomized scenarios sample from
+`evaluation/scenarios/storage_initial_temperatures.csv`, which contains measured
+storage profiles recorded every five minutes from 24 to 27 March 2026.
 
-```python
-from eta_factory_thermal_system_operation.utils.evaluation_utils.wandb_reporting import WandbEvaluationCallback
+## FMU parameters
 
-result = evaluation.evaluate(
-    experiment,
-    series_name="automatic_evaluation",
-    run_name="experiment_1",
-    callbacks=[
-        WandbEvaluationCallback(
-            project="my_comparison_project",
-            entity="ETA-Research-Factory",
-            series_name="automatic_evaluation",
-            run_name="experiment_1",
-            tags=["automatic"],
-        )
-    ],
-)
-```
+FMU parameters describe the simulated plant, such as generator nominal powers
+and hydraulic parameters. Varying them tests whether a controller still performs
+well when the plant differs from its identified baseline.
 
-Omit `callbacks` for local evaluation. Sweeps pass their existing training run
-to `WandbEvaluationCallback(run)`; the callback does not finish that shared run.
-All uploads
-happen after evaluation and local report saving. Callback failures propagate,
-but the complete local report remains available. To retry or upload later:
+`settings.environment.fmu_parameters` selects a baseline JSON and a distribution:
 
-```python
-from pathlib import Path
-from eta_factory_thermal_system_operation.utils.evaluation_utils.results import EvaluationResult
+| Distribution | Behavior |
+| --- | --- |
+| `fixed` | Use the identified baseline unchanged for every episode. |
+| `uniform` | Independently vary each listed parameter within its percentage range on every reset. |
 
-result = EvaluationResult.load(Path("path/to/experiment_1_evaluation.json"))
-WandbEvaluationCallback(
-    project="my_comparison_project",
-    series_name="automatic_evaluation",
-    run_name="experiment_1_retry",
-).on_evaluation_end(result)
-```
+For example, `[-10, 10]` samples between 90% and 110% of a parameter's baseline
+value. Parameters without a listed range remain fixed. The classic simulation
+uses fixed parameters; `randomized_7_day` varies selected parameters to test
+robustness. Sampling does not modify the baseline file or the FMU asset.
 
-The callback writes episode rewards and KPIs under `eval/episode_metric/...`,
-using `eval/episode` as the chart x-axis. The `eval/episodes` table includes
-initialization details and all numeric metrics. Run summaries contain
-`eval/mean/...`, `eval/std/...`, `eval/n/...`, and `eval/n_excluded/...`.
-Existing `eval/<metric>` sweep objectives are retained as aliases of the mean,
-including `eval/reward_total`.
+Use consistent seeds, worker counts, and sampling settings when comparing
+controllers. Saved episode starts, temperatures, and parameter values show which
+conditions were actually evaluated, including when episodes terminate early.
 
-Compare run means across agents and open a run to inspect its episode charts.
-The standard deviation describes variation between episodes within that run;
-it is not the standard deviation between training seeds. A custom comparison
-chart can draw error bars using the mean and standard deviation fields.
+## Use a scenario in an experiment
 
-## Scenario JSON and sampling
+For simulation, construct `HNHTEvaluationRunner(scenario_name)`, pass its
+`config_overwrite()` to EtaCtrl, then call `evaluate(...)`. Omitting the scenario
+retains experiment settings; explicit overrides take precedence. Omitted storage
+or FMU initialization blocks inherit the experiment defaults.
 
-Scenario files remain under `eta_hnht_only/evaluation/scenarios/`. Their
-`settings` use ETA Ctrl's existing names: `scenario_time_begin`,
-`scenario_time_end`, `episode_duration`, `sampling_time`, `n_episodes_play`,
-`n_environments`, `seed`, and `use_random_time_slice`. Durations are in seconds.
-`use_random_time_slice: false` starts at the beginning; `true` selects random
-windows. Each scenario also declares `settings.scenario_files`, so selecting it
-from the desktop launcher fixes the time-series data as well as the evaluation
-and initialization settings. The launcher offers this override only for HNHT
-simulation evaluations; "Experiment defaults" retains the entry point's existing
-configuration. Real-world evaluation is not implemented.
-
-Initialization uses the same two blocks in scenarios and experiment configs:
-`settings.environment.storage_initialization` and
-`settings.environment.fmu_parameters`. An omitted scenario block inherits the
-experiment defaults. Paths are relative to `HNHT_ROOT`, or absolute.
-
-### Storage temperatures
-
-| Method | Required fields | Behavior |
-| --- | --- | --- |
-| `fixed` | `values` | One scalar per storage layer; consumes no random draws. |
-| `uniform` | `ranges` | Independent uniform draws from each `[minimum, maximum]` pair. Equal bounds remain supported. |
-| `sample_csv_row` | `path`, `columns_to_storage` | Uniform draw of one complete valid row, with replacement; measured temperatures stay together. |
-
-All methods accept `temperature_unit` as `degC` or `Kelvin`. The sampler returns
-`degC`; the FMU mapping explicitly converts to `Kelvin` by adding 273.15.
-The six HNHT names are `buffer_upper`, `buffer_mid`, `buffer_lower`, `vsi_upper`,
-`vsi_mid`, and `vsi_lower`. For example:
-
-```json
-"storage_initialization": {
-  "method": "fixed",
-  "temperature_unit": "degC",
-  "values": {
-    "buffer_upper": 60, "buffer_mid": 50, "buffer_lower": 45,
-    "vsi_upper": 65, "vsi_mid": 55, "vsi_lower": 53.5
-  }
-}
-```
-
-CSV input uses semicolons and decimal commas. `columns_to_storage` maps source
-column names to storage names. Rows with missing or nonfinite temperatures
-are excluded. The optional `time` column is saved with the selected row.
-CSV-row selection is independent of the scenario-data episode start.
-`randomized_7_day` continues to use `randomized_14_day.csv`, which retains the
-timestamp and six temperatures from the measured recording, taking every fifth
-row without averaging (865 profiles).
-Change the path and column mapping to use another recording.
-
-### FMU parameters
-
-| Distribution | Fields | Behavior |
-| --- | --- | --- |
-| `fixed` | `baseline_path` | Use the baseline unchanged. |
-| `uniform` | `baseline_path`, `percent_change_range` | Independently vary each listed parameter by its percentage range on every reset. |
-
-A range `[-10, 10]` means 90% to 110% of the baseline value. Unlisted parameters
-stay fixed. The baseline JSON contains an `fmu_parameters` object. Evaluation
-never modifies that baseline or the FMU asset.
-
-ETA Ctrl seeds both the environment RNG and its separate scenario-date RNG
-from the configured seed. Storage and FMU sampling use the existing environment
-RNG, without an additional seed. Use the same seed, worker count, and sampling
-configuration for comparisons. Early termination can change which workers
-complete episodes before the overall target, so saved actual episode starts
-and parameters are the record of what was evaluated.
-
-Fixed scalars consume no random draws. Uniform ranges use the environment RNG
-in configuration order. Use the saved episode starts, temperatures, and FMU
-parameters to check the conditions of a completed evaluation.
-
-## Where evaluation behavior is defined
-
-Shared evaluation utilities load scenarios, sample initial conditions, collect
-episodes, and write results. HNHT supplies the physical FMU mappings and KPI
-definitions. Controller entry points select a scenario and optional reporting
-callbacks.
+Live entry points load the scenario overrides directly inside the existing
+confirmation workflow. The simulation runner rejects live scenarios.

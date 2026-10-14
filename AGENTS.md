@@ -14,6 +14,7 @@ eta_factory_thermal_system_operation/
 
 Key areas:
 
+- `agents/`: reusable agent implementations. `agents/offline_rl/common/` holds the offline dataset format, network specifications, and checkpoint I/O; `agents/offline_rl/iql/` holds Implicit Q-Learning.
 - `utils/`: use-case independent evaluation, data, live, RL, MPC, and FMU identification utilities.
 - `utils/rl_utils/`: reinforcement-learning helpers, action masks, rewards, trajectories, and W&B helpers.
 - `eta_hnht_only/`: HNHT experiments, controllers, environments, data utilities, and evaluation tools.

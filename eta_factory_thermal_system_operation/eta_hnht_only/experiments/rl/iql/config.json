@@ -1,7 +1,7 @@
 {
     "setup": {
         "environment_import": "eta_factory_thermal_system_operation.eta_hnht_only.environment.eta_hnht_only_sim.HeatingNetworkHighTemperature",
-        "agent_import": "eta_factory_thermal_system_operation.utils.rl_utils.iql.policy.IQLPolicy",
+        "agent_import": "eta_factory_thermal_system_operation.agents.offline_rl.iql.policy.IQLPolicy",
         "tensorboard_log": false,
         "monitor_wrapper": true,
         "norm_wrapper_obs": false,
@@ -11,7 +11,7 @@
     "paths": {
         "scenarios_relpath": "data/",
         "results_relpath": "results/",
-        "state_file_relpath": "experiments/rl/iql/data_sources/simulation/state_variables.csv"
+        "state_file_relpath": "experiments/rl/iql/state_variables_simulation.csv"
     },
     "settings": {
         "sampling_time": 180,
@@ -60,24 +60,7 @@
                 "temperature_costs": 0.004
             }
         },
-        "agent": {
-            "n_steps": 400000,
-            "log_interval": 100,
-            "hidden_dims": [
-                256,
-                256
-            ],
-            "actor_learning_rate": 0.0003,
-            "critic_learning_rate": 0.0003,
-            "value_learning_rate": 0.0003,
-            "batch_size": 256,
-            "gamma": 0.99,
-            "target_update_rate": 0.005,
-            "expectile": 0.7,
-            "temperature": 3,
-            "seed": 123,
-            "device": "auto"
-        },
+        "agent": {},
         "scenario_files": [
             {
                 "path": "ETAFactory_HNHT_ScenarioData.csv",

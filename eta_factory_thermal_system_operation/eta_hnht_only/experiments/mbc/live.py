@@ -7,6 +7,7 @@ import sys
 
 from eta_ctrl.core import EtaCtrl
 
+from eta_factory_thermal_system_operation.eta_hnht_only.evaluation.scenario_evaluation import load_evaluation_scenario
 from eta_factory_thermal_system_operation.eta_hnht_only.paths import HNHT_ROOT
 from eta_factory_thermal_system_operation.utils.live_utils.live_safety import live_system_confirmation
 
@@ -43,6 +44,7 @@ def _ensure_default_bidding_log_path(root_path: pathlib.Path) -> None:
 
 
 def main() -> None:
+    config_overwrite = load_evaluation_scenario("classic_3_day_live").config_overwrite()
     with live_system_confirmation():
         _apply_mbc_controller_env(ROOT_PATH)
         _ensure_package_on_sys_path(ROOT_PATH)
@@ -52,6 +54,7 @@ def main() -> None:
             root_path=ROOT_PATH,
             config_name=CONFIG_NAME,
             config_relpath=CONFIG_RELPATH,
+            config_overwrite=config_overwrite,
         )
         experiment.play(series_name=SERIES_NAME, run_name=RUN_NAME)
 
