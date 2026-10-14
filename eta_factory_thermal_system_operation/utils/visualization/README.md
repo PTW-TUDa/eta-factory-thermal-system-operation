@@ -118,6 +118,30 @@ Renderers return Matplotlib Figures for explicit export. Styles are scoped with
 Aligned decision-chain panels show network/delivery-period association, not
 unrecorded bilateral matching.
 
+## Supported V2 Plots
+
+V2 extends the same views/exporter; it does not replace the V1 recipe.
+New contracts are `DispatchView`, `PowerView`, `TemperatureView` and `CollapseView`.
+
+| Module | Implemented V2 API |
+|---|---|
+| `market.py` | `plot_market_timeline`, `plot_agent_bids`, `plot_agent_allocation`, `plot_allocation_stack`, `plot_market_products`, `plot_component_balance`, `plot_cumulative_balance` |
+| `physical.py` | `plot_component_dispatch`, `plot_component_power`, `plot_network_temperatures`, `plot_temperature_error` |
+| `diagnostics.py` | `plot_chain_collapse`, `plot_transfer_relations` |
+
+Market/product renderers require explicit networks and variants. Issue-time
+plots show full-product quantities; delivery-time allocations distribute products
+into slots once. Never add the two views together. Clearing views retain only
+`record_type=clearing`; terminal reconstruction closes settlement, not clearing.
+Dispatch accepts categorical intervals: component ON, system ON, off, loading,
+discharging or unknown. Storage direction comes from recorded loading signals,
+not inferred from ON. System ON does not establish burner activity or heat transfer.
+Power facets preserve signed native kW and declared meter sides.
+Temperature targets/errors reuse the coupled evaluator's existing requirements.
+Collapse plots keep consumer-product, component-step and component-period
+denominators separate. Transfer scatters retain replay/runtime origins and
+recorded clipping/fallback modes; they contain no fitted causal model.
+
 ## Coupled HNHT/HNLT Recipe
 
 From the repository root, with dependencies and these completed artifacts present:
@@ -140,6 +164,16 @@ not overwritten. Keep IDs short on Windows for external PDF-tool path limits.
 `--window-start-hour` and `--window-end-hour` select the synchronized window
 (default 06:00-12:00 UTC); the choice is recorded.
 This CLI performs no simulation, replay generation or provider execution.
+
+Generate the compact V2 market/dispatch report from the same saved evidence:
+
+```powershell
+poetry run python -B -m eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.plot_results --recipe-version 2 --recipe-id v2-market-dispatch
+```
+
+V2 includes 18 figures / 54 exports. Its overviews and transfer relations use
+the full 24 h evidence; the window options remain for V1 and are explicitly
+recorded as not filtering V2. Missing products/prices/states remain unavailable.
 
 ## Output
 
@@ -183,6 +217,9 @@ unit/clock mapping, saved-artifact checks and deterministic exports.
 - SELECTED readbacks are not available for every component.
 - No individual order-price/order-book or bilateral-matching visualization.
 - No calibrated storage SOC or predictive quantile plots.
-- Coupled RL visualization and paired sim-to-real recipes are outside V1.
+- Coupled RL visualization and paired sim-to-real recipes are outside V1/V2.
+- Runtime selected/physical collapse beyond identical written actions is not
+  identifiable from this audit. HP source-side heat is not an independent meter;
+  the single-sided HEX meter cannot establish measured losses.
 - The initial coupled reader supports the three named evidence sets; it is not a
   universal parser for every controller or historical result format.

@@ -9,18 +9,26 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from eta_factory_thermal_system_operation.utils.evaluation_utils.metrics import (
+    abs_temperature_error_cooling_network,
+    abs_temperature_error_heating_network,
+)
 from eta_factory_thermal_system_operation.utils.visualization.artifacts import file_hash
 from eta_factory_thermal_system_operation.utils.visualization.comparison import metrics_from_evaluation
 from eta_factory_thermal_system_operation.utils.visualization.contracts import (
     ActionTraceView,
     ClearingView,
+    CollapseView,
+    DispatchView,
     ForecastView,
     KPIView,
     PeriodEnergyView,
+    PowerView,
     RunContext,
     SettlementView,
     SignalSpec,
     Stage,
+    TemperatureView,
 )
 from eta_factory_thermal_system_operation.utils.visualization.forecast import forecast_scores
 from eta_factory_thermal_system_operation.utils.visualization.market import balancing_summary
@@ -151,6 +159,7 @@ def market_views(native, context, agents, selected_agents):  # noqa: PLR0912 -- 
                         "cleared_buy_kwh": row[f"cleared_buy_{name}"],
                         "cleared_sell_kwh": row[f"cleared_sell_{name}"],
                         "clearing_price": row["clearing_price"],
+                        "record_type": "clearing",
                     }
                 )
             if kind == "system_operator":
@@ -203,7 +212,9 @@ def market_views(native, context, agents, selected_agents):  # noqa: PLR0912 -- 
     )
     return (
         ClearingView(
-            ordered(pd.DataFrame(clearing_rows, columns=ClearingView.required), ClearingView), clear_specs, (context,)
+            ordered(pd.DataFrame(clearing_rows, columns=(*ClearingView.required, "record_type")), ClearingView),
+            clear_specs,
+            (context,),
         ),
         SettlementView(ordered(pd.DataFrame(settlement_rows), SettlementView), settlement_specs, (context,)),
     )
@@ -238,6 +249,18 @@ def action_view(native, context, *, boiler=False):
             HP: "HNHT-side heat-pump output (WMZ342), not HNLT source withdrawal",
             HEX: "HNLT-side transferred heat (WMZ215)",
             BOILER: "HNHT-side Boiler heat meter (WMZ331)",
+        }
+    )
+    data["allocation_network"] = data.component.map(
+        {
+            "CHP1System": "HNHT",
+            "CHP2System": "HNHT",
+            BOILER: "HNHT",
+            "VSIStorageSystem": "HNHT",
+            HP: "HNHT",
+            HEX: "HNLT",
+            "HVFAStorageSystem": "HNLT",
+            "OuterCapillaryTubeMatsSystem": "HNLT",
         }
     )
     data["selected_setpoint_scope"] = data.component.map(
@@ -310,6 +333,17 @@ class CoupledPlotData:
     checks: dict
 
 
+@dataclass(frozen=True)
+class CoupledV2PlotData:
+    baseline: CoupledPlotData
+    dispatch: DispatchView
+    powers: PowerView
+    temperatures: TemperatureView
+    collapse: CollapseView
+    sources: tuple[Path, ...]
+    checks: dict
+
+
 class CoupledArtifactReader:
     """Load only files; no environment, forecast provider or action adapter imports."""
 
@@ -323,6 +357,54 @@ class CoupledArtifactReader:
             return json.loads(path.read_text(encoding="utf-8"))
         return pd.read_csv(
             path, sep=";" if episode else ",", decimal="," if episode else ".", float_precision="round_trip"
+        )
+
+    def load_v2(self) -> CoupledV2PlotData:
+        baseline = self.load()
+        dispatch, powers, temperatures = [], [], []
+        for context in baseline.forecast.contexts:
+            episode = self.read(
+                self.root / FORECAST_SERIES / "per_run" / context.variant / "baseline_000-01_episode.csv",
+                episode=True,
+            )
+            state, power, temperature = episode_views(episode, context)
+            dispatch.append(state)
+            powers.append(power)
+            temperatures.append(temperature)
+        collapse = collapse_view(
+            self.read(self.root / AUDIT_SERIES / "forecast_comparisons.csv"),
+            self.read(self.root / AUDIT_SERIES / "component_comparisons.csv"),
+        )
+        checks = dict(baseline.checks)
+        counts = collapse.frame.groupby(["variant", "cohort"]).size()
+        expected = {"consumer_product": 504, "component_step": 3840, "component_period": 768}
+        for variant in ("F2", "F3"):
+            for cohort, size in expected.items():
+                if counts.get((variant, cohort)) != size:
+                    raise ValueError("Saved audit cohort sizes differ from validated evidence")
+        native_counts = collapse.frame.groupby(["cohort", "variant", "native_stage"]).size()
+        summary = baseline.provenance["audit_summary"]
+        for cohort, key in (
+            ("consumer_product", "forecast_counts"),
+            ("component_step", "component_step_counts"),
+            ("component_period", "component_period_counts"),
+        ):
+            for variant, values in summary[key].items():
+                actual = native_counts.loc[cohort, variant].to_dict()
+                if actual != values:
+                    raise ValueError("Collapse counts differ from saved audit summary")
+        checks["collapse_cohort_counts"] = [
+            {"variant": v, "cohort": c, "count": int(n)} for (v, c), n in counts.items()
+        ]
+        checks["collapse_counts_match_saved_summary"] = True
+        return CoupledV2PlotData(
+            baseline,
+            combine(dispatch),
+            combine(powers),
+            combine(temperatures),
+            collapse,
+            tuple(sorted(set(self.sources))),
+            checks,
         )
 
     def load(self) -> CoupledPlotData:  # noqa: PLR0912 -- distinct evidence validation paths
@@ -506,3 +588,250 @@ def verify_saved_balancing(totals, comparison):
         expected = comparison["variants"][row.variant]["markets"][row.network][keys[row.cohort]]
         if not np.isclose(row.gross_kwh, expected, atol=1e-9, rtol=0):
             raise ValueError("Balancing cohort mismatch")
+
+
+# Native names and meter boundaries belong here, never in shared renderers.
+COMPONENT_SIGNALS = {
+    "CHP1System": ("HNHT", "HNHT_CHP1System", "WMZ32x", "CHP_bStatusOn", None, "HNHT injection"),
+    "CHP2System": ("HNHT", "HNHT_CHP2System", "WMZ32x", "CHP_bStatusOn", None, "HNHT injection"),
+    BOILER: ("HNHT", "HNHT_CondensingBoilerSystem", "WMZ331", "controlState_bStatusOn", None, "HNHT injection"),
+    "VSIStorageSystem": (
+        "HNHT",
+        "HNHT_VSIStorageSystem",
+        "WMZ305",
+        "controlState_bStatusOn",
+        "localState_bLoading",
+        "HNHT storage meter; native sign, loading shown separately",
+    ),
+    HP: (
+        "HNHT",
+        "HNHT_HNLT_HeatPump1System",
+        "WMZ342",
+        None,
+        None,
+        "HNHT sink output; HNLT source is not independently measured here",
+    ),
+    HEX: ("HNLT", "HNHT_HNLT_HeatExchanger1System", "WMZ215", "controlState_bStatusOn", None, "HNLT delivered heat"),
+    "HVFAStorageSystem": (
+        "HNLT",
+        "HNLT_HVFASystem",
+        "WMZx05",
+        "controlState_bStatusOn",
+        "bLoading",
+        "HNLT network-side meter, not storage-energy proxy",
+    ),
+    "OuterCapillaryTubeMatsSystem": (
+        "HNLT",
+        "HNLT_OuterCapillaryTubeMats",
+        "WMZ235",
+        "controlState_bStatusOn",
+        None,
+        "HNLT native meter; positive withdrawal in this setup",
+    ),
+}
+ELECTRIC_METERS = {
+    "CHP1System": ("P_el",),
+    "CHP2System": ("P_el",),
+    BOILER: (),
+    "VSIStorageSystem": ("PU305_P_el", "PU306_P_el"),
+    HP: ("P_el",),
+    HEX: ("PU215_P_el", "PU315_P_el"),
+    "HVFAStorageSystem": ("PU7x0_P_el", "PUx05_P_el"),
+    "OuterCapillaryTubeMatsSystem": ("PU235_P_el", "PU600_P_el"),
+}
+
+
+def episode_views(native, context):
+    intervals = episode_intervals(native, context.sampling_time_s, 86400)
+    dispatch, powers = [], []
+    for component, (network, prefix, meter, status, loading, side) in COMPONENT_SIGNALS.items():
+        status_column = "diagnostic_HP_internal_physical_bStatusOn" if component == HP else f"{prefix}_{status}"
+        for row in intervals.to_dict("records"):
+            on = row.get(status_column, np.nan)
+            mode = row.get(f"{prefix}_{loading}", np.nan) if loading else np.nan
+            if on not in (0, 1) and not pd.isna(on):
+                raise ValueError("Recorded dispatch status is not binary")
+            if loading and mode not in (0, 1) and not pd.isna(mode):
+                raise ValueError("Recorded storage loading is not binary")
+            state = "unknown"
+            if on == 0:
+                state = "off"
+            elif on == 1:
+                state = (
+                    ("loading" if mode == 1 else "discharging" if mode == 0 else "unknown")
+                    if loading
+                    else ("on" if component in {"CHP1System", "CHP2System", HP} else "system on")
+                )
+            dispatch.append(
+                {
+                    "variant": context.variant,
+                    "component": component,
+                    "time_s": row["time_s"],
+                    "endpoint_s": row["endpoint_s"],
+                    "state": state,
+                    "state_evidence": status_column + (f"; {prefix}_{loading}" if loading else ""),
+                    "algorithm_mode": row.get(f"{prefix}_control_bAlgorithmModeActivated", np.nan),
+                }
+            )
+        heat = f"{prefix}_{meter}_sensorState_fHeatFlowRate"
+        signals = {"thermal": ((heat,), side)}
+        electrical = tuple(f"{prefix}_{name}" for name in ELECTRIC_METERS[component])
+        if electrical:
+            signals["electrical"] = (
+                electrical,
+                "native generation/consumption" if len(electrical) == 1 else "sum of listed pump meters",
+            )
+        if component in {"CHP1System", "CHP2System", BOILER}:
+            signals["gas"] = ((f"{prefix}_P_gas",), "component gas consumption")
+        for signal, (columns, boundary) in signals.items():
+            values = (
+                intervals[list(columns)].sum(axis=1, min_count=len(columns))
+                if set(columns) <= set(intervals)
+                else (pd.Series(np.nan, index=intervals.index))
+            )
+            for index, value in enumerate(values):
+                powers.append(
+                    {
+                        "variant": context.variant,
+                        "network": network,
+                        "component": component,
+                        "signal": signal,
+                        "time_s": intervals.time_s.iloc[index],
+                        "endpoint_s": intervals.endpoint_s.iloc[index],
+                        "value_kw": value,
+                        "side": boundary,
+                        "source_column": "; ".join(columns),
+                        "evidence_kind": "measured" if len(columns) == 1 else "sum_of_measured_meters",
+                    }
+                )
+    return (
+        DispatchView(
+            ordered(pd.DataFrame(dispatch), DispatchView),
+            {
+                "algorithm_mode": spec("1", "boolean", Stage.WRITTEN, phase="subsequent_endpoint", evidence="recorded"),
+            },
+            (context,),
+        ),
+        PowerView(
+            ordered(pd.DataFrame(powers), PowerView),
+            {
+                "value_kw": spec(
+                    "kW",
+                    "power",
+                    Stage.PHYSICAL,
+                    phase="subsequent_endpoint",
+                    evidence="declared_native_meter_boundary",
+                ),
+            },
+            (context,),
+        ),
+        temperature_view(intervals, context),
+    )
+
+
+def temperature_view(intervals, context):
+    require_columns(intervals, ("bProductionModeActivated", "bHeatingModeActivated"))
+    rows = []
+    for network in ("HNHT", "HNLT"):
+        for row in intervals.to_dict("records"):
+            production, heating = row["bProductionModeActivated"], row["bHeatingModeActivated"]
+            if production not in (0, 1) or heating not in (0, 1):
+                raise ValueError("Temperature modes must be recorded binary values")
+            upper = row.get(f"{network}_localState_fUpperTemperature", np.nan)
+            middle = row.get(f"{network}_localState_fMidTemperature", np.nan)
+            lower = row.get(f"{network}_localState_fLowerTemperature", np.nan)
+            # Same requirements and one-sided helpers as EpisodeEvaluator._calculate_supply_security.
+            target = (70 if production else 55) if network == "HNHT" else (34 if production else 40)
+            cooling = np.nan if network == "HNHT" else (40 if production else 46)
+            observed = upper if network == "HNHT" else middle
+            rows.append(
+                {
+                    "variant": context.variant,
+                    "network": network,
+                    "time_s": row["time_s"],
+                    "endpoint_s": row["endpoint_s"],
+                    "upper_c": upper,
+                    "middle_c": middle,
+                    "lower_c": lower,
+                    "production_mode": production,
+                    "heating_mode": heating,
+                    "heating_target_c": target,
+                    "cooling_target_c": cooling,
+                    "heating_error_k": abs_temperature_error_heating_network(observed, target)
+                    if pd.notna(observed)
+                    else np.nan,
+                    "cooling_error_k": abs_temperature_error_cooling_network(observed, cooling)
+                    if network == "HNLT" and pd.notna(observed)
+                    else np.nan,
+                }
+            )
+    specs = {
+        name: spec(
+            "degC",
+            "temperature",
+            Stage.PHYSICAL if name in {"upper_c", "middle_c", "lower_c"} else Stage.EXOGENOUS,
+            phase="subsequent_endpoint",
+            evidence="recorded" if name in {"upper_c", "middle_c", "lower_c"} else "existing_evaluator_requirement",
+        )
+        for name in ("upper_c", "middle_c", "lower_c", "heating_target_c", "cooling_target_c")
+    }
+    for name in ("heating_error_k", "cooling_error_k"):
+        specs[name] = spec(
+            "K",
+            "temperature_error",
+            Stage.DERIVED,
+            phase="subsequent_endpoint",
+            evidence="existing_one_sided_evaluator_helper",
+        )
+    for name in ("production_mode", "heating_mode"):
+        specs[name] = spec("1", "boolean", Stage.EXOGENOUS, phase="subsequent_endpoint", evidence="recorded")
+    return TemperatureView(ordered(pd.DataFrame(rows), TemperatureView), specs, (context,))
+
+
+def collapse_view(forecast, components):
+    require_columns(
+        forecast, ("variant", "network", "consumer", "time_s", "product_duration_s", "lead_time_s", "first_stage")
+    )
+    require_columns(components, ("variant", "component", "time_s", "first_stage", "collapse_location"))
+    rows = []
+    forecast_labels = {
+        "A": "A: forecast -> bid",
+        "B": "B: bid -> clearing",
+        "continues": "continues beyond clearing",
+        "no_forecast_difference": "no forecast difference",
+    }
+    component_labels = {
+        "C": "C: allocation -> local request",
+        "D": "D: local request / written adapter",
+        "unchanged_allocation": "unchanged allocation",
+        "downstream": "continues beyond written (not causal)",
+    }
+    for row in forecast.to_dict("records"):
+        rows.append(
+            {
+                "variant": row["variant"],
+                "cohort": "consumer_product",
+                "subject": f"{row['network']}: {row['consumer']}",
+                "pair_id": f"{row['time_s']}:{row['product_duration_s']}:{row['lead_time_s']}",
+                "first_stage": forecast_labels[row["first_stage"]],
+                "native_stage": row["first_stage"],
+                "evidence_kind": "saved forecast/bid/clearing comparisons",
+            }
+        )
+    for row in components.to_dict("records"):
+        for cohort in ("component_step", "component_period"):
+            if cohort == "component_period" and row["time_s"] % 900:
+                continue
+            rows.append(
+                {
+                    "variant": row["variant"],
+                    "cohort": cohort,
+                    "subject": row["component"],
+                    "pair_id": str(row["time_s"]),
+                    "first_stage": component_labels[row["first_stage"]],
+                    "native_stage": row["first_stage"],
+                    "evidence_kind": "REPLAYED requests; recorded written/physical",
+                    "collapse_location": row["collapse_location"],
+                }
+            )
+    return CollapseView(ordered(pd.DataFrame(rows), CollapseView), {})

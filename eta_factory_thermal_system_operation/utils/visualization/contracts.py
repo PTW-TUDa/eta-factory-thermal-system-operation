@@ -151,3 +151,57 @@ class PeriodEnergyView(DataView):
 class PlotStyle:
     labels: dict[str, str] = field(default_factory=dict)
     colors: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class DispatchView(DataView):
+    required: ClassVar = ("variant", "component", "time_s", "endpoint_s", "state", "state_evidence")
+    identity: ClassVar = ("variant", "component", "time_s")
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        allowed = {"off", "on", "system on", "loading", "discharging", "unknown"}
+        if self.frame.state.isna().any() or not set(self.frame.state) <= allowed:
+            raise ValueError("Dispatch requires explicit categorical states, including unknown")
+        if (self.frame.endpoint_s <= self.frame.time_s).any():
+            raise ValueError("Dispatch intervals must be positive")
+        for _, group in self.frame.groupby(["variant", "component"]):
+            if (group.time_s.iloc[1:].to_numpy() < group.endpoint_s.iloc[:-1].to_numpy()).any():
+                raise ValueError("Dispatch intervals overlap")
+
+
+@dataclass(frozen=True)
+class PowerView(DataView):
+    required: ClassVar = ("variant", "network", "component", "signal", "time_s", "endpoint_s", "value_kw", "side")
+    identity: ClassVar = ("variant", "network", "component", "signal", "time_s")
+
+
+@dataclass(frozen=True)
+class TemperatureView(DataView):
+    required: ClassVar = (
+        "variant",
+        "network",
+        "time_s",
+        "endpoint_s",
+        "upper_c",
+        "middle_c",
+        "lower_c",
+        "heating_target_c",
+        "cooling_target_c",
+        "heating_error_k",
+        "cooling_error_k",
+        "production_mode",
+        "heating_mode",
+    )
+    identity: ClassVar = ("variant", "network", "time_s")
+
+
+@dataclass(frozen=True)
+class CollapseView(DataView):
+    required: ClassVar = ("variant", "cohort", "subject", "pair_id", "first_stage", "evidence_kind")
+    identity: ClassVar = ("variant", "cohort", "subject", "pair_id")
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.frame[["first_stage", "evidence_kind"]].isna().any().any():
+            raise ValueError("Collapse labels and evidence origins must be explicit")

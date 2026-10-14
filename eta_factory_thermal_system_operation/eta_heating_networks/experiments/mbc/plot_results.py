@@ -22,11 +22,29 @@ from eta_factory_thermal_system_operation.utils.visualization.actions import (
 from eta_factory_thermal_system_operation.utils.visualization.artifacts import ArtifactExporter, data_hash, file_hash
 from eta_factory_thermal_system_operation.utils.visualization.comparison import plot_kpi_comparison
 from eta_factory_thermal_system_operation.utils.visualization.contracts import PlotStyle
+from eta_factory_thermal_system_operation.utils.visualization.diagnostics import (
+    plot_chain_collapse,
+    plot_transfer_relations,
+)
 from eta_factory_thermal_system_operation.utils.visualization.forecast import (
     plot_forecast_horizon_heatmap,
     plot_forecast_timeline,
 )
-from eta_factory_thermal_system_operation.utils.visualization.market import plot_market_balance
+from eta_factory_thermal_system_operation.utils.visualization.market import (
+    plot_agent_allocation,
+    plot_agent_bids,
+    plot_allocation_stack,
+    plot_component_balance,
+    plot_cumulative_balance,
+    plot_market_balance,
+    plot_market_products,
+    plot_market_timeline,
+)
+from eta_factory_thermal_system_operation.utils.visualization.physical import (
+    plot_component_dispatch,
+    plot_component_power,
+    plot_network_temperatures,
+)
 
 LABELS = {
     "B0": "Current: future-informed heuristic",
@@ -56,13 +74,23 @@ def code_provenance():
     }
 
 
-def generate_report(results_root: Path, *, recipe_id="coupled-scientific-v1", window_s=(21600, 43200)) -> Path:
+def _validate_recipe_args(recipe_id, window_s):
     if not recipe_id or any(
         char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for char in recipe_id
     ):
         raise ValueError("Recipe ID must be a single safe path component")
     if not 0 <= window_s[0] < window_s[1] <= 86400:
         raise ValueError("Window must be ordered and within the 24 h evaluation")
+
+
+def generate_report(
+    results_root: Path, *, recipe_id="coupled-scientific-v1", window_s=(21600, 43200), recipe_version=1
+) -> Path:
+    _validate_recipe_args(recipe_id, window_s)
+    if recipe_version == 2:
+        return generate_v2_report(results_root, recipe_id=recipe_id, window_s=window_s)
+    if recipe_version != 1:
+        raise ValueError("Recipe version must be 1 or 2")
     data = CoupledArtifactReader(results_root).load()
     labels, colors = dict(LABELS), dict(COLORS)
     for mode in ("C0", "C1"):
@@ -249,17 +277,224 @@ def generate_report(results_root: Path, *, recipe_id="coupled-scientific-v1", wi
     return exporter.finish(report)
 
 
+def generate_v2_report(results_root: Path, *, recipe_id, window_s) -> Path:
+    _validate_recipe_args(recipe_id, window_s)
+    data = CoupledArtifactReader(results_root).load_v2()
+    base = data.baseline
+    labels, colors = dict(LABELS), dict(COLORS)
+    for mode, color in (("C0", "#0072B2"), ("C1", "#D55E00")):
+        for provider in ("F1", "F2", "F3"):
+            labels[f"{mode}_{provider}"] = f"{mode}: {LABELS[provider]}"
+            colors[f"{mode}_{provider}"] = color
+    style = PlotStyle(labels, colors)
+    view_map = {
+        "clearing": base.clearing,
+        "settlements": base.settlements,
+        "actions": base.actions,
+        "boiler_actions": base.boiler_actions,
+        "boiler_periods": base.boiler_periods,
+        "dispatch": data.dispatch,
+        "powers": data.powers,
+        "temperatures": data.temperatures,
+        "collapse": data.collapse,
+    }
+    missing = [
+        "No individual bid prices/order books/bilateral matches",
+        "Missing non-HP/non-Boiler SELECTED readbacks are not reconstructed",
+        "No separate measured HP source-side heat meter or measured HEX losses",
+        "Boiler baseline status is system ON, not physical burner ON",
+        "No calibrated SOC, quantiles, edge-case/paired-real/RL artifact recipe",
+        "No runtime E/F collapse evidence from different written actions",
+    ]
+    metadata = {
+        "recipe_version": 2,
+        "recipe_id": recipe_id,
+        "experiment_id": FORECAST_SERIES,
+        "source_experiment_provenance": base.provenance,
+        "plotting_code": code_provenance(),
+        "variant_filters": {
+            "market_comparison": ["F1", "F2", "F3"],
+            "physical": ["F2"],
+            "audit": ["F2", "F3"],
+            "boiler_transfer": ["C0_F2", "C1_F2"],
+        },
+        "networks": ["HNHT", "HNLT"],
+        "products_s": [[900, 0], [3600, 0], [3600, 3600], [3600, 7200]],
+        "component_selection": sorted(data.dispatch.frame.component.unique()),
+        "selected_time_window_s": list(window_s),
+        "window_use": "V1 CLI window recorded; V2 overview/relations use complete 24 h evidence",
+        "time_views": "issue-time full-product quantity vs delivery-time allocated slots, never summed together",
+        "physical_time": "row 0 excluded; command intervals paired with subsequent recorded endpoints",
+        "run_contexts": [asdict(c) for c in base.forecast.contexts],
+        "signal_specs": {
+            name: {key: asdict(value) for key, value in view.specs.items()} for name, view in view_map.items()
+        },
+        "plot_data_hashes": {name: data_hash(view) for name, view in view_map.items()},
+        "validation": data.checks,
+        "missing_capabilities": missing,
+        "evidence_kinds": {
+            "dispatch": "recorded component/system status and storage loading, not selected backfill",
+            "collapse": "saved consumer products and separate component-step/period cohorts",
+            "audit_requests": "REPLAYED, no new replay execution",
+            "boiler_requests": "recorded dispatch; C0/C1 kept separate",
+            "power": "native signed kW; declared pump sums; no aggregate/constituent double-count",
+            "temperatures": "existing evaluator targets and one-sided error helpers; no new KPI",
+        },
+    }
+    exporter = ArtifactExporter(
+        results_root / FORECAST_SERIES / "plots" / recipe_id, metadata=metadata, sources=data.sources
+    )
+
+    def export(figure, name, **details):
+        exporter.export(figure, name, details=details)
+
+    for network in ("HNHT", "HNLT"):
+        export(
+            plot_market_timeline(base.clearing, network=network, variant="F2", duration_s=900, lead_s=0),
+            f"market/timeline_{network}",
+            network=network,
+            variant="F2",
+            duration_s=900,
+            lead_s=0,
+            time_view="issue",
+        )
+    agents = ("UnderfloorHeatingSystem", "InnerCapillaryTubeMatsSystem")
+    export(
+        plot_agent_bids(base.clearing, network="HNLT", variant="F2", agents=agents, duration_s=900, lead_s=0),
+        "market/agent_bids",
+        network="HNLT",
+        variant="F2",
+        agents=agents,
+        duration_s=900,
+        lead_s=0,
+    )
+    export(
+        plot_agent_allocation(base.settlements, network="HNLT", variant="F2", agents=agents),
+        "market/agent_allocations",
+        network="HNLT",
+        variant="F2",
+        agents=agents,
+        time_view="delivery",
+    )
+    export(
+        plot_allocation_stack(base.settlements, network="HNHT", variant="F2", side="sell"),
+        "market/supplier_stack",
+        network="HNHT",
+        side="sell",
+        time_view="delivery",
+    )
+    for time_view in ("issue", "delivery"):
+        view = base.clearing if time_view == "issue" else base.settlements
+        export(
+            plot_market_products(
+                view,
+                network="HNLT",
+                variants=("F1", "F2", "F3"),
+                time_view=time_view,
+                products=((900, 0), (3600, 0), (3600, 3600), (3600, 7200)),
+                style=style,
+            ),
+            f"market/products_{time_view}",
+            network="HNLT",
+            variants=["F1", "F2", "F3"],
+            time_view=time_view,
+        )
+    export(plot_market_balance(base.settlements, style=style), "market/cohort_balance", networks=["HNHT", "HNLT"])
+    export(
+        plot_component_balance(base.settlements, network="HNLT", variants=("F2", "F3"), agents=(HP,), style=style),
+        "market/component_balance",
+        network="HNLT",
+        agents=[HP],
+        variants=["F2", "F3"],
+    )
+    export(
+        plot_cumulative_balance(
+            base.settlements, network="HNLT", variants=tuple(LABELS), cohorts=("selected_consumer",), style=style
+        ),
+        "market/cumulative_consumer_balance",
+        network="HNLT",
+        cohort="selected_consumer",
+        variants=list(LABELS),
+    )
+    export(plot_component_dispatch(data.dispatch, variant="F2", style=style), "physical/dispatch", variant="F2")
+    export(
+        plot_component_power(data.powers, variants=("F2",), style=style),
+        "physical/thermal_power",
+        variant="F2",
+        signal="thermal",
+    )
+    for network in ("HNHT", "HNLT"):
+        export(
+            plot_network_temperatures(data.temperatures, network=network, variant="F2"),
+            f"network/temperatures_{network}",
+            network=network,
+            variant="F2",
+        )
+    export(
+        plot_chain_collapse(data.collapse, variants=("F2", "F3")),
+        "actions/collapse",
+        variants=["F2", "F3"],
+        separate_cohort_denominators=True,
+    )
+    export(
+        plot_transfer_relations(base.actions, component=HP, variants=("F2", "F3"), style=style),
+        "actions/hp_transfer",
+        variants=["F2", "F3"],
+        requested="REPLAYED",
+        no_causal_fit=True,
+    )
+    export(
+        plot_transfer_relations(base.boiler_actions, component=BOILER, variants=("C0_F2", "C1_F2"), style=style),
+        "actions/boiler_transfer",
+        variants=["C0_F2", "C1_F2"],
+        requested="recorded",
+        no_causal_fit=True,
+    )
+    export(
+        plot_transfer_relations(
+            base.boiler_periods,
+            component=BOILER,
+            variants=("C0_F2", "C1_F2"),
+            relations=(("requested_kwh", "delivered_kwh"),),
+            style=style,
+        ),
+        "actions/boiler_energy_transfer",
+        variants=["C0_F2", "C1_F2"],
+        period_s=900,
+        no_causal_fit=True,
+    )
+    report = (
+        "# Coupled market/dispatch visualization V2\n\nOffline only; no simulation or controller execution.\n\n"
+        "Issue-time quantities are full products; delivery slots already distribute all products once.\n"
+        "Dispatch uses recorded status/loading, not a proof of physical transfer. "
+        "Power is signed native kW with explicit meter sides.\n"
+        "Temperature requirements/errors follow the existing evaluator. "
+        "Collapse cohorts retain their separate denominators and REPLAYED request origin.\n"
+        "C0/C1 is a separate adapter intervention. Relations are observations, not causal fits.\n\n"
+        "## Validation\n\n"
+        + json.dumps({k: v for k, v in data.checks.items() if k != "forecast_counts"}, indent=2)
+        + "\n\n## Figures\n\n"
+        + "\n".join(f"- [{e['name']}]({e['files'][0]})" for e in exporter.manifest["figures"])
+        + "\n\n## Missing capabilities\n\n"
+        + "\n".join(f"- {value}" for value in missing)
+        + "\n"
+    )
+    return exporter.finish(report)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results-root", type=Path, default=Path(__file__).resolve().parents[2] / "results")
     parser.add_argument("--recipe-id", default="coupled-scientific-v1")
     parser.add_argument("--window-start-hour", type=float, default=6)
     parser.add_argument("--window-end-hour", type=float, default=12)
+    parser.add_argument("--recipe-version", type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
     path = generate_report(
         args.results_root,
         recipe_id=args.recipe_id,
         window_s=(args.window_start_hour * 3600, args.window_end_hour * 3600),
+        recipe_version=args.recipe_version,
     )
     print(path)  # noqa: T201 -- explicit offline CLI result path
 
