@@ -2,6 +2,9 @@
 
 **Current follow-up, 2026-10-20: CAUSAL STARTUP CONTEXT VALIDATED; S1/S2 PHYSICAL SMOKE PASS (30 minutes only).**
 
+Subsequent bounded extension: [S3 smoke and S1 boundary preparation](coupled-replay-boundary-validation.md).
+S3 also passed 1800 s; the S1 88200-s physical boundary run still requires separate approval.
+
 The original preflight account below is an archived record of commit `fd98af9`,
 when both scenarios were BLOCKED without FMU execution. See
 [Causal startup follow-up](#causal-startup-follow-up) for the current implementation,

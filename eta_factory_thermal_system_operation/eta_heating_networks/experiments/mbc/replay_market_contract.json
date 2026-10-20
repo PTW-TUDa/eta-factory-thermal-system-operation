@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "contract_id": "REVISION-A-MARKET-TERMINAL-v1",
+  "scenario_design_id": "MAS-PAPER-REVISION-A-2026-10-19-v1",
+  "horizon_s": 604800,
+  "control_interval_s": 180,
+  "products": [[900, 0], [3600, 0], [3600, 3600], [3600, 7200]],
+  "delivery_interval": "[issue+lead, issue+lead+duration)",
+  "new_offer_policy": "complete_delivery_end_lte_horizon",
+  "accepted_commitments": "preserve; fail if outstanding beyond horizon",
+  "price_information_policy": "assumed_exogenous_archived_schedule",
+  "historical_publication_availability": "NOT_VERIFIED",
+  "requires_explicit_assumption_acknowledgement": true,
+  "price_columns": ["electricity_price_euro_per_kWh", "gas_price_euro_per_kWh", "feed_in_tariff_euro_per_kWh"],
+  "price_unit": "EUR/kWh",
+  "price_aggregation": "unchanged arithmetic mean over complete minute samples",
+  "missing_price_policy": "raise; no current-price fallback or extrapolation",
+  "terminal_energy": "existing completed-interval reconstruction on copies",
+  "terminal_balancing_price": "unavailable; final 900-s balancing money censored explicitly",
+  "terminal_action": "forbidden",
+  "scientific_benchmark_approval": "NOT_GRANTED_BY_CONTRACT_IMPLEMENTATION",
+  "physical_execution_enabled": false
+}

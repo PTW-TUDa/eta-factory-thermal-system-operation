@@ -36,19 +36,30 @@ from eta_factory_thermal_system_operation.eta_heating_networks.paths import HEAT
 SMOKE_SECONDS = 1800
 STEP_SECONDS = 180
 STEP_BUDGET = 10
+BOUNDARY_SECONDS = 88200
+BOUNDARY_TIME_S = 86400
 OUTPUT_ROOT = HEATING_NETWORKS_ROOT / "results/replay_physical_smoke"
 
 
-def smoke_overwrite(dataset: ReplayDataset, manager: ReplayScenarioManager) -> dict:
+def validation_budget(first_day_boundary: bool = False) -> tuple[int, int]:
+    duration = BOUNDARY_SECONDS if first_day_boundary else SMOKE_SECONDS
+    return duration, duration // STEP_SECONDS
+
+
+def smoke_overwrite(
+    dataset: ReplayDataset, manager: ReplayScenarioManager, *, first_day_boundary: bool = False
+) -> dict:
     """Validate the frozen week contract, then construct a separate bounded configuration only."""
-    require(dataset.scenario in ("S1", "S2") and dataset.variant == "ORIGINAL", "Smoke requires S1/S2 ORIGINAL")
+    require(dataset.scenario in ("S1", "S2", "S3") and dataset.variant == "ORIGINAL", "Smoke requires ORIGINAL")
+    require(not first_day_boundary or dataset.scenario == "S1", "First-day boundary validation requires S1")
+    duration, _ = validation_budget(first_day_boundary)
     overwrite = replay_overwrite(dataset, manager)
     settings = overwrite["settings"]
     settings.update(
-        episode_duration=SMOKE_SECONDS,
-        scenario_time_end=(manager.start_time + timedelta(seconds=SMOKE_SECONDS)).isoformat(),
+        episode_duration=duration,
+        scenario_time_end=(manager.start_time + timedelta(seconds=duration)).isoformat(),
     )
-    settings["environment"].update(episode_duration=SMOKE_SECONDS, sampling_time=STEP_SECONDS, sim_steps_per_sample=1)
+    settings["environment"].update(episode_duration=duration, sampling_time=STEP_SECONDS, sim_steps_per_sample=1)
     return overwrite
 
 
@@ -58,9 +69,9 @@ def persistence_startup_audit(dataset: ReplayDataset) -> list[dict]:
 
 
 @contextmanager
-def prepare_smoke(dataset: ReplayDataset, log_path: Path):
+def prepare_smoke(dataset: ReplayDataset, log_path: Path, *, first_day_boundary: bool = False):
     with prepare_replay(dataset, log_path) as prepared:
-        overwrite = smoke_overwrite(dataset, prepared.manager)
+        overwrite = smoke_overwrite(dataset, prepared.manager, first_day_boundary=first_day_boundary)
         overwrite["paths"] = {
             "state_file_relpath": str(prepared.experiment.config.paths.state_file_relpath),
             "results_relpath": str(OUTPUT_ROOT.relative_to(HEATING_NETWORKS_ROOT)),
@@ -74,15 +85,19 @@ def prepare_smoke(dataset: ReplayDataset, log_path: Path):
         yield experiment, prepared
 
 
-def inspect_smoke(scenario: str, *, bundle_dir: Path | None = None) -> dict:
+def inspect_smoke(scenario: str, *, bundle_dir: Path | None = None, first_day_boundary: bool = False) -> dict:
     """Verify configuration/provenance only. Never initialize an FMU or claim a physical result."""
-    require(scenario in ("S1", "S2"), "Smoke requires S1 or S2")
+    require(scenario in ("S1", "S2", "S3"), "Smoke requires S1, S2 or S3")
+    require(not first_day_boundary or scenario == "S1", "First-day boundary validation requires S1")
+    duration, steps = validation_budget(first_day_boundary)
     dataset = load_replay_dataset(scenario, "ORIGINAL", directory=bundle_dir)
     fmu = HEATING_NETWORKS_ROOT / "environment/eta_heating_networks.fmu"
     with ZipFile(fmu) as archive:
         model = ET.fromstring(archive.read("modelDescription.xml"))
         binaries = [name for name in archive.namelist() if name.startswith("binaries/")]
-    with prepare_smoke(dataset, OUTPUT_ROOT / "configuration_only_bidding_log.csv") as (experiment, prepared):
+    with prepare_smoke(
+        dataset, OUTPUT_ROOT / "configuration_only_bidding_log.csv", first_day_boundary=first_day_boundary
+    ) as (experiment, prepared):
         config = experiment.config
         env_class = config.setup.environment_class
         require(
@@ -93,9 +108,9 @@ def inspect_smoke(scenario: str, *, bundle_dir: Path | None = None) -> dict:
         )
         settings = config.settings
         require(
-            settings.episode_duration == settings.environment["episode_duration"] == SMOKE_SECONDS
+            settings.episode_duration == settings.environment["episode_duration"] == duration
             and settings.sampling_time == settings.environment["sampling_time"] == STEP_SECONDS
-            and settings.episode_duration / settings.sampling_time == STEP_BUDGET
+            and settings.episode_duration / settings.sampling_time == steps
             and settings.sim_steps_per_sample == 1
             and settings.n_environments == settings.n_episodes_play == 1
             and settings.seed == 123
@@ -114,7 +129,7 @@ def inspect_smoke(scenario: str, *, bundle_dir: Path | None = None) -> dict:
         for row in builder.scenario_input_mapping()
         if row["fmu_variable"]
     ]
-    return {
+    report = {
         "status": "READY",
         "blockers": [],
         "startup_context": context.provenance,
@@ -132,9 +147,11 @@ def inspect_smoke(scenario: str, *, bundle_dir: Path | None = None) -> dict:
         "runtime": {"python": platform.python_version(), "eta_ctrl": version("eta-ctrl"), "fmpy": version("fmpy")},
         "configured_environment": f"{env_class.__module__}.{env_class.__name__}",
         "execution_policy": "local simulation only; no live environment or plant interface instantiated",
-        "requested_duration_s": SMOKE_SECONDS,
+        "validation_kind": "first_day_boundary" if first_day_boundary else "initialization_smoke",
+        "requested_duration_s": duration,
         "sampling_time_s": STEP_SECONDS,
-        "step_budget": STEP_BUDGET,
+        "step_budget": steps,
+        "boundary_execution_approval_required": first_day_boundary,
         "warmup_s": 0,
         "seed": settings.seed,
         "boiler_dispatch_mode": settings.agent["boiler_dispatch_mode"],
@@ -148,23 +165,73 @@ def inspect_smoke(scenario: str, *, bundle_dir: Path | None = None) -> dict:
         "physical_diagnostics": None,
         "physical_diagnostics_note": "FMU not instantiated: no solver, temperatures, actions or transients observed.",
     }
+    if first_day_boundary:
+        from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_boundary import (  # noqa: PLC0415
+            boundary_preflight,
+        )
+
+        report["boundary_preflight"] = boundary_preflight(dataset, context)
+    return report
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scenario", required=True, choices=("S1", "S2"))
+    parser.add_argument("--scenario", required=True, choices=("S1", "S2", "S3"))
     parser.add_argument("--variant", choices=("ORIGINAL",), default="ORIGINAL")
     parser.add_argument("--bundle-dir", type=Path)
+    parser.add_argument("--verbose-json", action="store_true", help="Print complete diagnostics instead of a summary")
     parser.add_argument(
         "--run-local-fmu", action="store_true", help="Request local execution; unresolved gates still block it"
     )
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--first-day-boundary", action="store_true", help="S1 only: prepare continuous 88200-s validation"
+    )
+    parser.add_argument(
+        "--approve-boundary-run", action="store_true", help="Separate explicit opt-in after user approval"
+    )
+    args = parser.parse_args(argv)
+    if args.first_day_boundary and args.scenario != "S1":
+        parser.error("--first-day-boundary requires --scenario S1")
+    if args.first_day_boundary and args.run_local_fmu and not args.approve_boundary_run:
+        parser.error("The longer physical run requires separate user approval and --approve-boundary-run")
+    if args.approve_boundary_run and not (args.first_day_boundary and args.run_local_fmu):
+        parser.error("--approve-boundary-run requires --first-day-boundary and --run-local-fmu")
+    return args
+
+
+def console_summary(report: dict) -> str:
+    """Format only; keep full diagnostics and all execution gates unchanged."""
+    path = report.get("report_path")
+    lines = [
+        f"Status: {report['status']}" + (" (dry run)" if report.get("dry_run") else ""),
+        f"Scenario: {report.get('scenario', 'unknown')} / {report.get('variant', 'ORIGINAL')}",
+        f"Physical FMU executed: {report.get('simulation_executed', False)}",
+        f"Completed steps: {report.get('completed_controller_steps', 0)}",
+        f"Simulated duration: {report.get('simulated_duration_s', 0)} s",
+        f"Wall-clock duration: {report.get('wall_clock_s', 'not measured')} s",
+        f"Environment resets: {report.get('environment_reset_calls', 'not executed')}",
+        f"FMU initializations: {report.get('simulator_initialization_calls', 'not executed')}",
+        f"Result directory: {Path(path).parent if path else 'none (dry run)'}",
+    ]
+    if report.get("dry_run") and "step_budget" in report:
+        lines.append(f"Prepared budget: {report['step_budget']} steps / {report['requested_duration_s']} s")
+    for key in ("blockers", "python_warnings"):
+        for message in report.get(key, []):
+            lines.append(f"{key}: {message}")
+    for key in ("termination_reason", "cleanup_exception"):
+        if key in report:
+            lines.append(f"{key}: {report[key]}")
+    if path:
+        lines.append("Full diagnostics: preflight.json; physical_smoke.json when execution was attempted")
+    else:
+        lines.append("Full dry-run diagnostics: --verbose-json (no files created)")
+    return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        report = inspect_smoke(args.scenario, bundle_dir=args.bundle_dir)
+        report = inspect_smoke(args.scenario, bundle_dir=args.bundle_dir, first_day_boundary=args.first_day_boundary)
     except (ValueError, OSError) as error:
         report = {
             "status": "BLOCKED",
@@ -177,16 +244,18 @@ def main(argv: list[str] | None = None) -> int:
         }
     report["physical_execution_requested"] = args.run_local_fmu
     report["dry_run"] = not args.run_local_fmu
+    report["boundary_execution_approved"] = args.approve_boundary_run
     if args.run_local_fmu:
         # Both scenarios must pass before either physical initialization is permitted.
-        if report["status"] == "READY":
+        if report["status"] == "READY" and args.scenario in ("S1", "S2") and not args.first_day_boundary:
             other = "S2" if args.scenario == "S1" else "S1"
             try:
                 require(inspect_smoke(other, bundle_dir=args.bundle_dir)["status"] == "READY", "Other preflight failed")
             except (ValueError, OSError) as error:
                 report.update(status="BLOCKED", blockers=[f"{other} preflight failed: {error}"])
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
-        directory = OUTPUT_ROOT / f"{args.scenario}_ORIGINAL_{stamp}_{uuid4().hex[:8]}"
+        label = f"{args.scenario}_ORIGINAL" + ("_FIRST_DAY_BOUNDARY" if args.first_day_boundary else "")
+        directory = OUTPUT_ROOT / f"{label}_{stamp}_{uuid4().hex[:8]}"
         report["report_path"] = str(directory / "preflight.json")
         payload = json.dumps(report, indent=2)
         directory.mkdir(parents=True, exist_ok=False)
@@ -197,8 +266,15 @@ def main(argv: list[str] | None = None) -> int:
                 run_local_smoke,
             )
 
-            report = run_local_smoke(args.scenario, directory, report, bundle_dir=args.bundle_dir)
-    print(json.dumps(report, indent=2))  # noqa: T201
+            report = run_local_smoke(
+                args.scenario,
+                directory,
+                report,
+                bundle_dir=args.bundle_dir,
+                first_day_boundary=args.first_day_boundary,
+                boundary_execution_approved=args.approve_boundary_run,
+            )
+    print(json.dumps(report, indent=2) if args.verbose_json else console_summary(report))  # noqa: T201
     return {"BLOCKED": 2, "FAIL": 1}.get(report["status"], 0) if args.run_local_fmu else 0
 
 

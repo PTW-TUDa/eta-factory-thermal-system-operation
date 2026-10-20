@@ -231,7 +231,8 @@ def test_bounded_runtime_loop_with_real_base_env_stub_and_existing_consumer_bids
     assert report["first_valid_forecast_and_bid_time_s"] == 0
 
 
-def test_physical_runner_closes_resources_on_exception(datasets, context, monkeypatch, tmp_path):
+@pytest.mark.parametrize("failure_type", [ValueError, KeyboardInterrupt])
+def test_physical_runner_closes_resources_on_exception(datasets, context, monkeypatch, tmp_path, failure_type):
     from contextlib import contextmanager  # noqa: PLC0415
 
     from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc import (  # noqa: PLC0415
@@ -248,6 +249,12 @@ def test_physical_runner_closes_resources_on_exception(datasets, context, monkey
 
         def close(self):
             self.closed = True
+
+        def reset(self, **kwargs):
+            pass
+
+        def _init_simulator(self):
+            pass
 
     env = Stub()
     _, consumers, _ = first_consumer_bids(datasets["S1", "ORIGINAL"], context)
@@ -267,12 +274,12 @@ def test_physical_runner_closes_resources_on_exception(datasets, context, monkey
     )
 
     @contextmanager
-    def prepare(*args):
+    def prepare(*args, **kwargs):
         yield experiment, None
 
-    def fail(_env, _model, _history, report):
+    def fail(_env, _model, _history, report, **kwargs):
         report["initialization_attempted"] = True
-        raise ValueError("injected physical-loop exception; no real FMU")
+        raise failure_type("injected physical-loop exception; no real FMU")
 
     monkeypatch.setattr(runtime, "prepare_smoke", prepare)
     monkeypatch.setattr(runtime, "HeatingNetworks", Stub)

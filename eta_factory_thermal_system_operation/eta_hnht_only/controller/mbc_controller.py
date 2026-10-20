@@ -142,6 +142,9 @@ class MBCController(RuleBased):
     def control_rules(self, observation: np.ndarray | dict[str, object]) -> np.ndarray:  # noqa: PLR0912
         obs = self._observation_to_dict(observation)
         local_time = float(self.time)
+        market_contract = getattr(self, "market_episode_contract", None)
+        if market_contract is not None:
+            market_contract.before_decision(local_time)
         source_aligned_time = self._source_aligned_scenario_time(local_time)
         scenario_time = self._resolve_scenario_time(obs, source_aligned_time)
         # Align forecast queries with the scenario timeline (important for random time slices).
@@ -161,6 +164,8 @@ class MBCController(RuleBased):
             )
             for product in self._ordered_product_types(tradable):
                 for lead_time in self._ordered_lead_times(tradable[product]):
+                    if market_contract is not None and not market_contract.allow_offer(local_time, product, lead_time):
+                        continue
                     for trader in self.traders.values():
                         for msg in trader.trade({"product_type": product, "lead_time": lead_time}):
                             self.markets[msg["reciever_id"]].process_msg(msg)

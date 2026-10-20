@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "inventory_id": "REVISION-A-EVALUATION-LIMITS-v1",
+  "changes_existing_kpi_formulas": false,
+  "metrics": [
+    {"name": "network_temperature_trajectories", "unit": "degC", "source": "HNHT/HNLT upper/mid/lower StateConfig outputs", "classification": "UNDEFINED EVALUATION THRESHOLD", "definition": "Recorded samples only; no invented HNLT maximum"},
+    {"name": "network_bound_violation_duration", "unit": "s", "classification": "UNDEFINED EVALUATION THRESHOLD", "threshold": null, "definition": "Not calculated until an applicable bound and sample-hold duration rule are approved; no finite StateConfig abort bounds"},
+    {"name": "network_operator_targets", "unit": "degC", "classification": "CONTROLLER SETPOINT", "HNHT_production_heating": [66, 56], "HNLT_production_heating": [37, 43], "definition": "Mean upper/lower node target in thermal_network; not a hard per-node safety bound"},
+    {"name": "hnht_existing_undersupply_error", "unit": "K", "classification": "CONTROLLER SETPOINT", "targets_production_heating": [70, 55], "definition": "Existing max(0,target-HNHT_upper); does not penalize HNLT or overtemperature; derived initial backfill is not a measurement"},
+    {"name": "storage_and_network_soc_bands", "unit": "degC", "classification": "PREFERRED OPERATING RANGE", "bands": {"HNHT": [60, 70], "HNLT": [25, 55], "VSI": [60, 70], "HVFA": [25, 40]}, "definition": "Existing upper/lower-node mean parameterization; not certified physical limits"},
+    {"name": "heat_pump_interlock_samples", "unit": "K", "classification": "VERIFIED HARD BOUND", "scope": "Implemented model component interlock, not independently verified plant/manufacturer envelope", "T1_bounds": [273.15, 323.15], "T2_bounds": [273.15, 353.15], "definition": "Sampled T1/T2 outside logged limits plus conditionCheck setpoint/P_el response; sampled event edges do not establish continuous violation duration"},
+    {"name": "actuator_switching", "unit": "count", "classification": "VERIFIED HARD BOUND", "scope": "Interface action bounds, not process safety", "definition": "Count actual binary ON transitions; verify 0..1 statuses, 0..100 degC ordinary setpoints and 0..400 K HP command bounds separately"},
+    {"name": "physical_supply_demand_mismatch", "unit": "kWh", "classification": "UNDEFINED EVALUATION THRESHOLD", "definition": "Existing network-specific balancing: signed cleared energy minus signed measured energy, with existing HP/HEX directional accounting; not automatically unmet thermal demand"},
+    {"name": "energy_settlement_integrity", "unit": "kWh", "classification": "VERIFIED HARD BOUND", "scope": "Accounting identity", "definition": "Count each completed 900-s ledger interval once; preserve accepted quantities; no outstanding post-horizon allocations; terminal copied energy explicitly reconstructed_no_price"},
+    {"name": "financial_settlement_completeness", "unit": "EUR", "classification": "UNDEFINED EVALUATION THRESHOLD", "definition": "Known accepted-trade prices remain; final 900-s balancing money is censored, not zero; do not mix partial with fully priced settlement totals"}
+  ]
+}
