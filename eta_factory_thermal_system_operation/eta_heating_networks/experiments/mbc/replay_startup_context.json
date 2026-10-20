@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "context_id": "REVISION-A-PERSISTENCE-STARTUP-v1",
+  "source_sha256": "9db34d657daef9b8af24884282bed4a53ed27acd2624efb98c190c9d03b43048",
+  "start_utc": "2025-01-07T00:00:00+00:00",
+  "end_exclusive_utc": "2025-01-14T00:00:00+00:00",
+  "fitting_cutoff_utc": "2025-01-14T00:00:00+00:00",
+  "cadence_s": 60,
+  "unit": "kW",
+  "sign_convention": "negative_for_consumption",
+  "reveal_policy": "minute at s available only after completion at s+60; advance only after a successful replay step",
+  "role": "runtime observation initialization only; no training, energy-ledger seeding, physical warmup or FMU-state initialization"
+}

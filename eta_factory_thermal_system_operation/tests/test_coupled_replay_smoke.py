@@ -66,12 +66,12 @@ def test_unsupported_scope_is_rejected(argv):
 
 
 @pytest.mark.parametrize("scenario", ["S1", "S2"])
-def test_actual_preflight_is_blocked_before_physics_with_original_inputs(datasets, monkeypatch, scenario):
+def test_actual_preflight_is_ready_without_physics_with_original_inputs(datasets, monkeypatch, scenario):
     monkeypatch.setattr(replay_smoke, "load_replay_dataset", lambda *args, **kwargs: datasets[scenario])
     before = {key: os.environ.get(key) for key in ENV_KEYS}
     report = replay_smoke.inspect_smoke(scenario)
-    assert json.loads(json.dumps(report))["status"] == "BLOCKED"
-    assert report["status"] == "BLOCKED"
+    assert json.loads(json.dumps(report))["status"] == "READY"
+    assert report["status"] == "READY"
     assert report["completed_controller_steps"] == report["simulated_duration_s"] == 0
     assert not report["simulation_executed"]
     assert report["physical_diagnostics"] is None
@@ -86,7 +86,7 @@ def test_actual_preflight_is_blocked_before_physics_with_original_inputs(dataset
     assert report["fmu_sha256"] == datasets[scenario].manifest["physical_initialization"]["fmu_sha256"]
     assert report["source_day_utc"] == ("2025-02-11" if scenario == "S1" else "2025-03-18")
     assert len(report["candidate_persistence_startup"]) == 24
-    assert {row["status"] for row in report["candidate_persistence_startup"]} == {"UNAVAILABLE"}
+    assert {row["status"] for row in report["candidate_persistence_startup"]} == {"AVAILABLE"}
     assert {tuple(row["history_window_s"]) for row in report["candidate_persistence_startup"]} == {(-60, 0)}
     assert {key: os.environ.get(key) for key in before} == before
 
@@ -192,3 +192,19 @@ def test_cli_validation_error_is_blocked_not_physical_failure(monkeypatch, capsy
     assert report["status"] == "BLOCKED"
     assert "invalid source provenance" in report["blockers"][0]
     assert report["completed_controller_steps"] == report["simulated_duration_s"] == 0
+
+
+def test_execution_requires_both_preflights_to_pass(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(replay_smoke, "OUTPUT_ROOT", tmp_path)
+    inspected = []
+
+    def inspect(scenario, **kwargs):
+        inspected.append(scenario)
+        return {"status": "READY" if scenario == "S1" else "BLOCKED", "simulation_executed": False}
+
+    monkeypatch.setattr(replay_smoke, "inspect_smoke", inspect)
+    assert replay_smoke.main(["--scenario", "S1", "--run-local-fmu"]) == 2
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == "BLOCKED"
+    assert inspected == ["S1", "S2"]
+    assert not report["simulation_executed"]
