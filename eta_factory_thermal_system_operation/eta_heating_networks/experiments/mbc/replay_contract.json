@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "scenario_design_id": "MAS-PAPER-REVISION-A-2026-10-19-v1",
+  "duration_s": 604800,
+  "sampling_time_s": 180,
+  "sim_steps_per_sample": 1,
+  "n_environments": 1,
+  "n_episodes": 1,
+  "boiler_dispatch_mode": "quantity_temperature",
+  "warmup_s": 0,
+  "forecast_provider": "current",
+  "forecast_semantics": "FUTURE_INFORMED_B0_NOT_CAUSAL",
+  "terminal_policy": "observation_only_hold_last_applied_control_tick",
+  "execution_enabled": false
+}

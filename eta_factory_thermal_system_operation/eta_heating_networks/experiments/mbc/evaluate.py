@@ -50,7 +50,13 @@ def parse_args() -> argparse.Namespace:
 
 @contextmanager
 def forecast_environment(
-    configured: dict, provider: str, log_path: Path, *, boiler_diagnostics: bool = False
+    configured: dict,
+    provider: str,
+    log_path: Path,
+    *,
+    boiler_diagnostics: bool = False,
+    scenario_data_dir: Path | None = None,
+    force_agents_config: bool = False,
 ) -> Iterator[Path | None]:
     keys = ("MBC_AGENTS_CONFIG_PATH", "MBC_SCENARIO_DATA_DIR", "MBC_EXPECT_MODE", "MBC_BIDDING_LOG_PATH")
     previous = {key: os.environ.get(key) for key in keys}
@@ -59,7 +65,7 @@ def forecast_environment(
         prefix=".eftso-coupled-forecast-", dir=HEATING_NETWORKS_ROOT if boiler_diagnostics else None
     ) as directory:
         config_path = MBC_AGENTS_CONFIG_PATH
-        if provider != "current":
+        if provider != "current" or force_agents_config:
             config_path = Path(directory) / "agents.json"
             config_path.write_text(json.dumps(configured), encoding="utf-8")
         state_path = None
@@ -83,7 +89,7 @@ def forecast_environment(
             os.environ.update(
                 {
                     "MBC_AGENTS_CONFIG_PATH": str(config_path),
-                    "MBC_SCENARIO_DATA_DIR": str(HEATING_NETWORKS_ROOT / "data"),
+                    "MBC_SCENARIO_DATA_DIR": str(scenario_data_dir or HEATING_NETWORKS_ROOT / "data"),
                     "MBC_EXPECT_MODE": "sim",
                     "MBC_BIDDING_LOG_PATH": previous["MBC_BIDDING_LOG_PATH"] or str(log_path),
                 }
