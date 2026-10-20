@@ -1,4 +1,4 @@
-"""Offline ORIGINAL historical-day builder. No ETA-Ctrl, controller or FMU execution."""
+"""Offline frozen historical-day variants. No ETA-Ctrl, controller or FMU execution."""
 
 from __future__ import annotations
 
@@ -15,8 +15,29 @@ from zoneinfo import ZoneInfo
 
 from eta_factory_thermal_system_operation.eta_heating_networks.paths import HEATING_NETWORKS_ROOT
 
-BUILDER_VERSION = "1.0.0"
+BUILDER_VERSION = "1.1.0"
 DEFAULT_MANIFEST = Path(__file__).parent / "scenario_manifests" / "revision-a-v1.json"
+CORRECTION_PROTOCOL_PATH = DEFAULT_MANIFEST.with_name("revision-a-ambient-correction-v1.json")
+EXPECTED_CORRECTION_PROTOCOL = {
+    "schema_version": 1,
+    "protocol_id": "REVISION-A-AMBIENT-2025-02-12-v1",
+    "protocol_version": 1,
+    "scenario_design_id": "MAS-PAPER-REVISION-A-2026-10-19-v1",
+    "scientific_content_sha256": "78b739f3e134af2fd50a7453b45312c5cd764bb487fa2987dbf0c572d8038284",
+    "source_sha256": "9db34d657daef9b8af24884282bed4a53ed27acd2624efb98c190c9d03b43048",
+    "whitelist_reference": "ambient_correction.events in unchanged revision-a-v1.json",
+    "ambient_fmu_variable": "T_ambient",
+    "reference_absolute_tolerance_c": 1e-12,
+    "reference_relative_tolerance": 0.0,
+    "interpolation_anchors": "approved_interpolation_value_c; validate observed anchors independently",
+    "method": "linear interpolation between fixed approved anchor values",
+    "expected_changed_cells": 6,
+}
+ORIGINAL_DATA_HASHES = {
+    "S1": "59b20a657a5ac7e7d0d8d7e5a1c1f25bcb12353a3c5f28406398b3c208ad24a4",
+    "S2": "a5d760929306acd923c164e214271c4b02a33810c97018d86cd6a9cfad32762d",
+    "S3": "84bfc0fa50a0dc4ccd8c6e71e5ed74c4716f6e6f2e72c7fdcf836b9fe3c00538",
+}
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 MINUTES_PER_DAY = 1440
 SCENARIO_MINUTES = 10080
@@ -275,22 +296,230 @@ def _write_scenario(
     }
 
 
+def _load_correction_protocol(manifest: dict[str, Any]) -> tuple[dict[str, Any], bytes]:
+    encoded = CORRECTION_PROTOCOL_PATH.read_bytes()
+    protocol = json.loads(encoded, object_pairs_hook=_unique_object)
+    _require(protocol == EXPECTED_CORRECTION_PROTOCOL, "Unexpected correction protocol/version")
+    _require(
+        type(protocol["protocol_version"]) is int and type(protocol["schema_version"]) is int,
+        "Unexpected correction protocol/version",
+    )
+    _require(
+        manifest["schema_version"] == 1
+        and manifest["scenario_design_id"] == protocol["scenario_design_id"]
+        and scientific_digest(manifest) == protocol["scientific_content_sha256"]
+        and manifest["source"]["sha256"] == protocol["source_sha256"],
+        "Correction requires the exact approved Revision A scientific manifest",
+    )
+    return protocol, encoded
+
+
+def _bundle_hashes(directory: Path) -> dict[str, str]:
+    return {p.name: sha256(p) for p in sorted(directory.iterdir()) if p.is_file()}
+
+
+def _verify_original_bundle(directory: Path, manifest: dict[str, Any]) -> dict[str, str]:
+    _require(directory.is_dir(), "Existing ORIGINAL reference bundle is required; never regenerate it implicitly")
+    metadata = json.loads((directory / "provenance.json").read_text(encoding="utf-8"))
+    baseline_manifest = load_manifest(directory / "source_manifest.json")
+    _require(
+        scientific_digest(baseline_manifest) == scientific_digest(manifest), "ORIGINAL source-day mapping mismatch"
+    )
+    _require(
+        metadata["data_variant"] == "ORIGINAL"
+        and metadata["correction_status"] == "ORIGINAL_UNMODIFIED"
+        and metadata["original_input_sha256"] == manifest["source"]["sha256"]
+        and metadata["manifest_sha256"] == sha256(directory / "source_manifest.json"),
+        "Invalid ORIGINAL reference provenance",
+    )
+    _require([row["scenario_id"] for row in metadata["scenarios"]] == ["S1", "S2", "S3"], "Invalid ORIGINAL scenarios")
+    for record in metadata["scenarios"]:
+        scenario = record["scenario_id"]
+        _require(
+            record["sample_count"] == SCENARIO_MINUTES
+            and record["ordered_source_dates_utc"] == manifest["scenarios"][scenario]["source_days_utc"]
+            and record["data_file"] == f"{scenario}.csv"
+            and record["time_mapping_file"] == f"{scenario}_time_mapping.csv",
+            "ORIGINAL source-day mapping/count mismatch",
+        )
+        _require(
+            sha256(directory / record["data_file"]) == record["data_sha256"] == ORIGINAL_DATA_HASHES[scenario],
+            f"Existing ORIGINAL {scenario} hash differs from Phase 2A; investigate without overwriting",
+        )
+        _require(
+            sha256(directory / record["time_mapping_file"]) == record["time_mapping_sha256"],
+            "ORIGINAL time mapping hash mismatch",
+        )
+    return _bundle_hashes(directory)
+
+
+def _checked_temperature(rows: dict[str, list[str]], timestamp: str, column: int, expected: float) -> float:
+    _require(timestamp in rows, f"Missing approved source timestamp/anchor: {timestamp}")
+    actual = float(rows[timestamp][column].replace(",", "."))
+    _require(
+        math.isclose(actual, expected, rel_tol=0.0, abs_tol=1e-12),
+        f"Unexpected original ambient value/anchor at {timestamp}: {actual!r}",
+    )
+    return actual
+
+
+def _prepare_ambient_derivative(
+    manifest: dict[str, Any], header: list[str], days: dict[str, list[list[str]]]
+) -> tuple[dict[str, list[list[str]]], list[dict[str, Any]], bytes]:
+    """Validate every target/anchor before changing an independent copy of the loaded rows."""
+    protocol, protocol_bytes = _load_correction_protocol(manifest)
+    channels = [row for row in scenario_input_mapping() if row["fmu_variable"] == protocol["ambient_fmu_variable"]]
+    _require(len(channels) == 1, "Missing/ambiguous FMU ambient mapping")
+    column = channels[0]["source_column"]
+    _require(column == manifest["ambient_correction"]["field"], "Ambient source mapping mismatch")
+    ambient_index, time_index = header.index(column), header.index("Time (UTC)")
+    source_day = manifest["ambient_correction"]["original_source_date"]
+    _require(source_day in days, "Missing approved correction source day")
+    rows = {row[time_index]: row for row in days[source_day]}
+    _require(len(rows) == len(days[source_day]), "Duplicate correction source timestamp")
+    owners = [
+        (scenario, selection["source_days_utc"].index(source_day))
+        for scenario, selection in manifest["scenarios"].items()
+        if source_day in selection["source_days_utc"]
+    ]
+    _require(owners == [("S2", 3)], "Unexpected correction source-day mapping")
+    origin = datetime.fromisoformat(manifest["time_contract"]["synthetic_origin_utc_proposal"])
+    audit = []
+    for event in manifest["ambient_correction"]["events"]:
+        anchors = event["anchors"]
+        observed = [
+            _checked_temperature(
+                rows,
+                datetime.fromisoformat(a["timestamp_utc"]).strftime(TIME_FORMAT),
+                ambient_index,
+                a["expected_observed_value_c"],
+            )
+            for a in anchors
+        ]
+        left, right = [datetime.fromisoformat(a["timestamp_utc"]) for a in anchors]
+        for stamp, expected, approved in zip(
+            event["original_timestamps_utc"],
+            event["expected_original_values_c"],
+            event["approved_derived_values_c"],
+            strict=True,
+        ):
+            timestamp = datetime.fromisoformat(stamp)
+            key = timestamp.strftime(TIME_FORMAT)
+            before = _checked_temperature(rows, key, ambient_index, expected)
+            fraction = (timestamp - left).total_seconds() / (right - left).total_seconds()
+            _require(0 < fraction < 1, "Correction must be strictly inside its fixed anchors")
+            low, high = [a["approved_interpolation_value_c"] for a in anchors]
+            corrected = low + fraction * (high - low)
+            _require(corrected == approved and corrected != before, "Unexpected interpolated correction value")
+            minute = 3 * MINUTES_PER_DAY + timestamp.hour * 60 + timestamp.minute
+            audit.append(
+                {
+                    "scenario_id": "S2",
+                    "variant_id": "CORRECTED_AMBIENT",
+                    "protocol_id": protocol["protocol_id"],
+                    "protocol_version": protocol["protocol_version"],
+                    "event_id": event["id"],
+                    "source_timestamp_utc": stamp,
+                    "synthetic_timestamp_utc": (origin + timedelta(minutes=minute)).isoformat(),
+                    "synthetic_time_s": minute * 60,
+                    "ambient_column": column,
+                    "original_stored_token": rows[key][ambient_index],
+                    "original_value_c": before,
+                    "corrected_value_c": corrected,
+                    "delta_c": corrected - before,
+                    "anchor_timestamps_utc": [a["timestamp_utc"] for a in anchors],
+                    "observed_anchor_values_c": observed,
+                    "approved_interpolation_anchor_values_c": [low, high],
+                    "method": protocol["method"],
+                    "original_source_sha256": manifest["source"]["sha256"],
+                }
+            )
+    _require(
+        len(audit) == 6 and len({row["source_timestamp_utc"] for row in audit}) == 6, "Exactly six corrections required"
+    )
+    derived = {day: [row.copy() for row in values] for day, values in days.items()}
+    replacements = {datetime.fromisoformat(row["source_timestamp_utc"]).strftime(TIME_FORMAT): row for row in audit}
+    for row in derived[source_day]:
+        if row[time_index] in replacements:
+            row[ambient_index] = str(replacements[row[time_index]]["corrected_value_c"]).replace(".", ",")
+    return derived, audit, protocol_bytes
+
+
+def _read_csv_rows(path: Path) -> tuple[list[str], list[list[str]]]:
+    with path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.reader(handle, delimiter=";")
+        return next(reader), list(reader)
+
+
+def _verify_ambient_derivative(output: Path, original: Path, audit: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compare every generated cell to ORIGINAL, not just the cells the transformer reports."""
+    expected = {(row["scenario_id"], row["synthetic_time_s"] // 60, row["ambient_column"]) for row in audit}
+    differences = set()
+    for scenario in ("S1", "S2", "S3"):
+        header, baseline = _read_csv_rows(original / f"{scenario}.csv")
+        derived_header, derived = _read_csv_rows(output / f"{scenario}.csv")
+        _require(
+            header == derived_header and len(baseline) == len(derived) == SCENARIO_MINUTES,
+            "Variant schema/count mismatch",
+        )
+        for index, (before, after) in enumerate(zip(baseline, derived, strict=True)):
+            _require(len(before) == len(after) == len(header), "Malformed variant CSV row")
+            differences.update(
+                (scenario, index, name) for name, a, b in zip(header, before, after, strict=True) if a != b
+            )
+        _require(
+            (original / f"{scenario}_time_mapping.csv").read_bytes()
+            == (output / f"{scenario}_time_mapping.csv").read_bytes(),
+            "Variant source-to-synthetic mapping changed",
+        )
+    _require(
+        differences == expected and len(differences) == 6, "Non-whitelisted cell changed or approved correction missing"
+    )
+    _, corrected = _read_csv_rows(output / "S2.csv")
+    column = header.index(audit[0]["ambient_column"])
+    for record in audit:
+        _require(
+            float(corrected[record["synthetic_time_s"] // 60][column].replace(",", ".")) == record["corrected_value_c"],
+            "Generated value differs from correction audit",
+        )
+        record["generated_output_sha256"] = sha256(output / "S2.csv")
+    return {
+        "changed_cells": 6,
+        "no_non_whitelisted_cells_changed": True,
+        "no_other_columns_changed": True,
+        "source_timestamps_and_order_match": True,
+        "time_mapping_reference_variant": "ORIGINAL",
+    }
+
+
 def build_scenarios(
-    manifest_path: Path = DEFAULT_MANIFEST, *, source_path: Path | None = None, output_dir: Path | None = None
+    manifest_path: Path = DEFAULT_MANIFEST,
+    *,
+    source_path: Path | None = None,
+    output_dir: Path | None = None,
+    variant: str = "ORIGINAL",
+    original_dir: Path | None = None,
 ) -> Path:
-    """Create a new ORIGINAL bundle; refuse existing destinations and never modify the source."""
+    """Create a new named bundle; corrected data require the unchanged Phase 2A reference."""
+    _require(variant in ("ORIGINAL", "CORRECTED_AMBIENT"), "Unsupported data variant")
+    _require(variant != "ORIGINAL" or original_dir is None, "ORIGINAL does not use a reference bundle")
     manifest_path = Path(manifest_path).resolve()
     manifest_bytes = manifest_path.read_bytes()
     manifest = load_manifest(manifest_path)
     source = Path(source_path or HEATING_NETWORKS_ROOT.parent.parent / manifest["source"]["csv"]).resolve()
     output = Path(
-        output_dir or HEATING_NETWORKS_ROOT / "data/generated_scenarios" / manifest["scenario_design_id"] / "ORIGINAL"
+        output_dir or HEATING_NETWORKS_ROOT / "data/generated_scenarios" / manifest["scenario_design_id"] / variant
     ).resolve()
     if output.exists():
         raise FileExistsError(f"Refusing to overwrite existing destination: {output}")
     header, days = _read_days(source, manifest)
     _require(manifest_path.read_bytes() == manifest_bytes, "Manifest changed while reading")
     input_mapping = scenario_input_mapping()
+    if variant == "CORRECTED_AMBIENT":
+        _load_correction_protocol(manifest)
+        original = Path(original_dir or output.parent / "ORIGINAL").resolve()
+        original_hashes = _verify_original_bundle(original, manifest)
+        days, audit, protocol_bytes = _prepare_ambient_derivative(manifest, header, days)
     # Validate everything before creating output. The manifest is published last as the completion marker.
     output.mkdir(parents=True, exist_ok=False)
     with (output / "source_manifest.json").open("xb") as handle:
@@ -323,9 +552,40 @@ def build_scenarios(
         "simulation_executed": False,
         "scenarios": records,
     }
+    if variant == "CORRECTED_AMBIENT":
+        checks = _verify_ambient_derivative(output, original, audit)
+        with (output / "correction_audit.json").open("x", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(audit, indent=2, allow_nan=False) + "\n")
+        with (output / "correction_protocol.json").open("xb") as handle:
+            handle.write(protocol_bytes)
+        _require(_bundle_hashes(original) == original_hashes, "ORIGINAL bundle changed during derivation")
+        provenance.update(
+            {
+                "data_variant": variant,
+                "correction_status": "APPROVED_SIX_SAMPLE_AMBIENT_DERIVATIVE",
+                "correction_applied": True,
+                "transformation_summary": TRANSFORMATION + "; exactly six approved ambient cells interpolated",
+                "value_preservation": (
+                    "All ORIGINAL fields unchanged except six approved t_amb cells; mapping files unchanged"
+                ),
+                "physical_simulation_validity": "NOT YET VALIDATED",
+                "forecast_runtime_causality": "NOT YET VALIDATED",
+                "correction_protocol": json.loads(protocol_bytes),
+                "correction_audit_sha256": sha256(output / "correction_audit.json"),
+                "correction_protocol_sha256": sha256(output / "correction_protocol.json"),
+                "original_bundle_file_hashes": original_hashes,
+                "per_scenario_original_sha256": ORIGINAL_DATA_HASHES,
+                "derivative_checks": checks,
+            }
+        )
     _require(sha256(source) == manifest["source"]["sha256"], "Original source changed during generation")
     with (output / "provenance.json").open("x", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(provenance, indent=2, allow_nan=False) + "\n")
+    if variant == "CORRECTED_AMBIENT":
+        # Detached receipt covers provenance too, without putting any hash inside its own input bytes.
+        checksums = "".join(f"{digest}  {name}\n" for name, digest in _bundle_hashes(output).items())
+        with (output / "SHA256SUMS").open("x", encoding="ascii", newline="\n") as handle:
+            handle.write(checksums)
     return output
 
 
@@ -334,8 +594,16 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--source", type=Path, help="Existing historical CSV; its approved hash is mandatory")
     parser.add_argument("--output-dir", type=Path, help="New bundle directory, must not already exist")
+    parser.add_argument("--variant", choices=("ORIGINAL", "CORRECTED_AMBIENT"), default="ORIGINAL")
+    parser.add_argument("--original-dir", type=Path, help="Existing Phase 2A ORIGINAL reference for corrected variant")
     args = parser.parse_args()
-    output = build_scenarios(args.manifest, source_path=args.source, output_dir=args.output_dir)
+    output = build_scenarios(
+        args.manifest,
+        source_path=args.source,
+        output_dir=args.output_dir,
+        variant=args.variant,
+        original_dir=args.original_dir,
+    )
     print(output)  # noqa: T201
 
 

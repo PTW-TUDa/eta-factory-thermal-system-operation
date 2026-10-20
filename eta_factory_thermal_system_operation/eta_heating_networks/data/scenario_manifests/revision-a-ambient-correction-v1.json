@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "protocol_id": "REVISION-A-AMBIENT-2025-02-12-v1",
+  "protocol_version": 1,
+  "scenario_design_id": "MAS-PAPER-REVISION-A-2026-10-19-v1",
+  "scientific_content_sha256": "78b739f3e134af2fd50a7453b45312c5cd764bb487fa2987dbf0c572d8038284",
+  "source_sha256": "9db34d657daef9b8af24884282bed4a53ed27acd2624efb98c190c9d03b43048",
+  "whitelist_reference": "ambient_correction.events in unchanged revision-a-v1.json",
+  "ambient_fmu_variable": "T_ambient",
+  "reference_absolute_tolerance_c": 1e-12,
+  "reference_relative_tolerance": 0.0,
+  "interpolation_anchors": "approved_interpolation_value_c; validate observed anchors independently",
+  "method": "linear interpolation between fixed approved anchor values",
+  "expected_changed_cells": 6
+}

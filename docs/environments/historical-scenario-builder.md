@@ -1,4 +1,4 @@
-# Historical scenario builder: Phase 2A
+# Historical scenario builder: Phases 2A and 2B
 
 Revision A is accepted as a scientific input design, not a validated physical
 episode or causal forecast benchmark. This offline builder performs only
@@ -142,11 +142,11 @@ configs remain untouched.
 
 ## Remaining phases and validation
 
-Phase 2B alone may derive `CORRECTED_AMBIENT` using the approved six-cell
-whitelist and exact original-value/anchor checks. This implementation supports
-**ORIGINAL only**: correction declarations are transferred as immutable context,
-not executed; there is no correction callback, interpolation or variant switch.
-Tests confirm the original February12 zero-temperature samples remain zero.
+Phase 2A supported **ORIGINAL only**: correction declarations were transferred
+as immutable context, not executed. Its tests confirm that the original
+February12 zero-temperature samples remain zero. The separately approved
+Phase 2B extension below adds only the finite six-cell derivative, not a
+general-purpose repair API.
 
 Phase 2C additionally needs evaluator data-path/provider alignment, source
 calendar versus replay history handling, full forecast-product tail policy,
@@ -188,3 +188,146 @@ HEAD still equals the original pin. No commits, merges, pushes or parent-index
 updates were performed.
 
 **SCENARIO BUILDER IMPLEMENTED - FMU VALIDATION PENDING.**
+
+## Phase 2B: separate approved ambient derivative
+
+The scientific manifest `revision-a-v1.json` is unchanged, including its byte
+hash `14d32a4428baf637a38a369369fa52b56ce9a6e318b43a49c0b75f79c45fa4dd`.
+The added `scenario_manifests/revision-a-ambient-correction-v1.json` declares
+protocol `REVISION-A-AMBIENT-2025-02-12-v1`, version 1. It binds the complete
+approved scientific-content hash and original dataset hash, and references
+the existing `ambient_correction.events` whitelist. Neither the scientific
+selection nor the source values in that declaration are rewritten.
+
+The builder/CLI still defaults to ORIGINAL. Generate the derivative separately:
+
+```powershell
+.venv/Scripts/python.exe -B -m eta_factory_thermal_system_operation.eta_heating_networks.data.scenario_replay --variant CORRECTED_AMBIENT
+```
+
+The Python API adds `variant="CORRECTED_AMBIENT"` and optional `original_dir`;
+the CLI equivalent is `--original-dir`. With default output paths the existing
+sibling ORIGINAL bundle is the reference. For a custom corrected output path,
+pass `--original-dir` explicitly if ORIGINAL is not its sibling. Unknown variant
+names are rejected. There is no user-supplied correction callback or CLI option
+to relax the whitelist, reference values or tolerance.
+
+The existing Phase-2A reference must pass its original three published data
+hashes, source-manifest, schema/count/day-order metadata and mapping-file hashes.
+Absence or a mismatch stops generation: ORIGINAL is never implicitly rebuilt.
+All its files are fingerprinted before/after derivation. The original historical
+CSV is also hash-checked before loading, after validation and before completion.
+
+The ambient column is resolved from the real MBC StateConfig mapping to
+FMU variable `T_ambient`, then checked against the manifest (`t_amb`). The source
+data are loaded/validated first. All target and anchor values must pass before
+copying the source rows and replacing the six cells. The original in-memory
+rows and authoritative files are never modified.
+
+### Fixed corrections and reference precision
+
+All source times below are **2025-02-12 UTC**, and all changes occur in S2.
+Synthetic times fall on **2025-01-17 UTC**, using the unchanged offline anchor.
+
+| Source time | Original [degC] | Derived [degC] | Synthetic offset [s] |
+| --- | --- | --- | --- |
+| 14:09 | 5.5194525718688965 | 5.92 | 310140 |
+| 14:10 | 2.4202051162719727 | 5.92 | 310200 |
+| 14:32 | 4.586900234222412 | 6.00 | 311520 |
+| 14:33 | 0.0 | 6.00 | 311580 |
+| 14:34 | 0.0 | 6.00 | 311640 |
+| 14:35 | 2.4446001052856445 | 6.00 | 311700 |
+
+Observed anchors 14:08/14:11 are `5.920000076293945`; observed anchors
+14:31/14:36 are `6.0`. These anchors are validated independently and left
+unchanged. The interpolation uses the separately approved nominal anchor
+values 5.92 and 6.00, yielding exactly the authorized derived values rather
+than interpolating from display-rounded observations accidentally.
+
+The Phase-2B instruction explicitly permits a narrow numeric reference
+tolerance: absolute **1e-12 degC**, relative **0**. This accommodates only
+binary64/serialization rounding (many orders below sensor precision); it
+does not accept replacing the observed 5.920000076293945 anchor by 5.92
+(difference about 7.63e-8 degC), or the displayed target approximations.
+The source hash remains exact, so this tolerance cannot authorize any
+modified source file. Private Phase-1 audit checks remain unchanged.
+
+Missing/duplicate target timestamps, wrong targets/anchors, changed mapping,
+unsupported protocol/schema, altered freeze or any non-whitelisted difference
+fail closed. Re-fingerprinting an edited scientific manifest does not grant
+new correction capability: this derivative is pinned to the approved full
+scientific-content digest. No other weather anomaly is repaired automatically.
+
+### Output and audit
+
+The new sibling directory is `CORRECTED_AMBIENT/`, still git-ignored and subject
+to the same refusal to overwrite an existing destination. It contains the
+three CSVs, unchanged mapping files and manifest copy, plus:
+
+- `correction_protocol.json`: exact versioned protocol bytes.
+- `correction_audit.json`: exactly six changed-cell entries, ordered by source
+  UTC timestamp. Each records scenario/variant/protocol/event, original source
+  and synthetic timestamps, seconds offset, column, original CSV token/value,
+  derived value/delta, both observed and nominal anchor values/timestamps,
+  interpolation method, original input hash and generated S2 hash.
+- `provenance.json`: builder 1.1.0/source hash, manifest identity/version/hash,
+  protocol and audit hashes, all ORIGINAL reference hashes, per-scenario
+  derived hashes, full-cell comparison guarantees and explicit unvalidated
+  physical/forecast status. Only this new bundle gets new provenance.
+- `SHA256SUMS`: detached receipt covering all other files, including provenance;
+  it excludes itself to avoid circular hashing. No file embeds its own hash.
+
+All 30240 rows and every column are compared against ORIGINAL after writing.
+Exactly six S2 `t_amb` cells may differ, with the precise approved values.
+S1/S3 payloads are byte-identical. No other ambient value, thermal input, price,
+mode, calendar field, row order or sample count changes. Each scenario still
+contains 10080 minutes and no fabricated terminal measurement.
+
+**Mapping lineage:** all time-mapping files are byte-identical to ORIGINAL.
+Their existing `data_variant=ORIGINAL` field labels the reference coordinate
+map, not the derivative payload. `derivative_checks.time_mapping_reference_variant`
+documents that lineage. The corrected payload's actual variant is unambiguously
+`CORRECTED_AMBIENT` in provenance and every audit record. Phase 2C must consume
+payload variant identity from bundle provenance, not reinterpret this shared
+reference map as a statement that the corrected payload is unmodified.
+
+Existing ORIGINAL provenance remains the historical Phase-2A receipt. A new
+ORIGINAL build keeps identical data/mapping hashes and the same default API,
+but its provenance naturally records builder 1.1.0 and the new source-code hash.
+
+This is an **offline derived sensitivity condition**, not a replacement for
+authoritative history or proof of a physical sensor failure. Both conditions
+remain available; training/model choice/window and physical policies are not
+adapted to correction outcomes. No FMU, MAS controller, fitting or forecast
+evaluation was run. Terminal transport, 180-s hold policy, evaluator data paths,
+replay causality, initialization and approved physical tests remain Phase 2C.
+
+The new tests in `test_historical_ambient_correction.py` cover independent
+full-cell comparison, exact audit values/anchors, golden ORIGINAL hashes,
+reproducibility and negative tampering cases. Run them with the unchanged
+Phase-2A builder suite and the previously listed offline regression subset.
+
+Phase-2B acceptance on 2026-10-20: **235 passed, 0 failed, 0 skipped**
+(30 new correction tests + 27 Phase-2A tests + 178 relevant existing tests).
+Ruff/format/diff checks passed in the changed scope. The full EFTSO suite was
+not executed. An independent read of the saved production bundles compared
+all 30240 rows: exactly the six declared S2 cells differ, S1/S3 and every mapping
+file are byte-identical. All eight existing ORIGINAL files, including its
+historical provenance, retain their pre-task hashes. The original scenario
+source and unchanged scientific manifest retain their approved hashes.
+
+The new production S2 SHA256 is
+`b60879d8bf7240c0282c182d9d25f7105570b59011007eae39d5edfb0a77e632`.
+S1/S3 keep their published ORIGINAL hashes. The detached receipt was verified
+against all ten other generated files. Audit SHA256:
+`b4cb0bcab4786ace2ed4df63d0524788c24cd5374941bf8833ff05b6676b6c01`.
+The final derivative references the existing Phase-2A ORIGINAL bundle, not a
+newly regenerated substitute. An initial test-created derivative was preserved
+separately under `CORRECTED_AMBIENT-test-fixture-20261020/`; it is not the
+production derivative or reference. Subsequent tests write only temporary
+explicit destinations. No existing output was deleted or overwritten.
+
+Branch remains `feat/paper-scenario-replay-builder`, HEAD `e4d2047`.
+No commit, push or parent submodule-pin update was made.
+
+**ORIGINAL AND CORRECTED_AMBIENT VARIANTS AVAILABLE. FMU VALIDATION PENDING.**
