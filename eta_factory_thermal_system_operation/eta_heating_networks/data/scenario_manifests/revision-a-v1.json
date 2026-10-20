@@ -1,0 +1,209 @@
+{
+  "schema_version": 1,
+  "scenario_design_id": "MAS-PAPER-REVISION-A-2026-10-19-v1",
+  "decision_date": "2026-10-19",
+  "approval_basis": "Explicit project decision in Phase 1 task; input design approval is not FMU evidence",
+  "statuses": {
+    "scientific_input_design": "ACCEPTED FOR IMPLEMENTATION",
+    "data_correction_protocol": "ACCEPTED FOR SEPARATE DERIVATIVE",
+    "physical_simulation_validity": "NOT YET VERIFIED",
+    "forecast_runtime_causality": "CONTRACT TO BE VALIDATED",
+    "paper_benchmark_results": "NOT YET AVAILABLE"
+  },
+  "source": {
+    "repository": "external/eta-factory-thermal-system-operation",
+    "commit": "6ffe5f377b025471469384d4d285ce62e69ba601",
+    "csv": "eta_factory_thermal_system_operation/eta_heating_networks/data/ETAFactory_HNHT_HNLT_ScenarioData.csv",
+    "sha256": "9db34d657daef9b8af24884282bed4a53ed27acd2624efb98c190c9d03b43048",
+    "time_column": "Time (UTC)",
+    "separator": ";",
+    "decimal": ",",
+    "timezone": "UTC",
+    "cadence_s": 60,
+    "original_file_mutable": false,
+    "copy_all_historical_columns": true,
+    "rerun_preprocessing": false
+  },
+  "policies": {
+    "version": "V3.1-S1-S2-original-V2-broad-S3-Q15-D75-ge4",
+    "s1_envelope": "original V2 broad",
+    "s2_envelope": "original V2 broad",
+    "s3_injection_quantile": 0.15,
+    "s3_injection_dominance_min": 0.75,
+    "quantile_population": "Unchanged V2 all-year broad S3 rows, separately ge4 production and exactly-zero nonproduction; positive injection quantiles; unchanged low-consumption Q75; filter 2025 AFTER calculation",
+    "production_min_hours": 4,
+    "nonproduction_hours": 0,
+    "order": "5 production followed by 2 nonproduction days",
+    "source_year": 2025,
+    "unique_source_days": 21,
+    "minimum_contrast_fraction_of_frozen_v3_1_max": 0.8,
+    "reselect_or_reorder_allowed": false,
+    "load_scaling_or_smoothing_allowed": false,
+    "preserve_historical_modes_and_routing": true,
+    "meaning": "Constructed scenario, not a measured contiguous calendar week"
+  },
+  "scenarios": {
+    "S1": {
+      "label": "Normal operation",
+      "source_days_utc": ["2025-02-11", "2025-09-08", "2025-09-01", "2025-10-06", "2025-06-02", "2025-05-05", "2025-05-06"]
+    },
+    "S2": {
+      "label": "Heating / high HNLT consumption",
+      "source_days_utc": ["2025-03-18", "2025-01-15", "2025-01-14", "2025-02-12", "2025-02-03", "2025-01-20", "2025-02-16"]
+    },
+    "S3": {
+      "label": "Summer / HNLT injection",
+      "source_days_utc": ["2025-05-08", "2025-06-03", "2025-06-25", "2025-08-27", "2025-07-11", "2025-04-07", "2025-04-08"]
+    }
+  },
+  "time_contract": {
+    "original_samples_per_day": 1440,
+    "evaluation_samples_per_scenario": 10080,
+    "evaluation_duration_s": 604800,
+    "evaluation_interval": "[0, 604800) synthetic seconds",
+    "synthetic_origin_utc_proposal": "2025-01-14T00:00:00+00:00",
+    "synthetic_origin_status": "PROPOSED TECHNICAL ANCHOR - TO VALIDATE",
+    "controller_sampling_time_s": 180,
+    "expected_controller_transitions": 3360,
+    "expected_logged_states_with_initial_and_terminal": 3361,
+    "minute_replay_policy_proposal": "Keep canonical 60s payload and forecast truth; preserve existing 180s ffill physical input selection, not an energy-equivalent minute replay",
+    "source_time_mapping": "source_days_utc[i//1440] + (i%1440) minutes; synthetic=i*60 seconds",
+    "required_sidecar_fields": ["scenario_design_id", "scenario_id", "data_variant", "sample_index", "synthetic_time_s", "synthetic_timestamp_utc", "source_timestamp_utc", "source_date_europe_berlin", "source_local_timestamp_europe_berlin", "source_day_position", "is_evaluation"],
+    "resets_at_source_day_boundaries": false,
+    "padding_counted_as_measurement": false,
+    "terminal_read_policy_proposal": "Use-case ScenarioManager provides an explicitly flagged terminal observation only at t=604800; no extra canonical measurement and no extra integration interval",
+    "terminal_transport_and_forecast_tail_status": "UNKNOWN AT RUNTIME - MUST PASS PHASE 2 TESTS"
+  },
+  "data_variants": ["ORIGINAL", "CORRECTED_AMBIENT"],
+  "ambient_correction": {
+    "field": "t_amb",
+    "method": "linear interpolation between fixed approved anchor values",
+    "allowed_changed_fields": ["t_amb"],
+    "original_source_date": "2025-02-12",
+    "expected_affected_samples": 6,
+    "verify_original_values_exactly": true,
+    "abort_on_any_mismatch": true,
+    "apply_in_phase_1": false,
+    "automatic_additional_detection_or_correction": false,
+    "sensor_failure_confirmed": false,
+    "interpretation": "Probable measurement/export anomaly, not confirmed physical sensor failure",
+    "anchor_precision_note": "Verify exact observed binary64 anchor values; approved interpolation anchors are nominal 5.92 and 6.00 degC, without rewriting the observed anchors",
+    "events": [
+      {
+        "id": "AMB-2025-02-12-E1",
+        "original_timestamps_utc": ["2025-02-12T14:09:00+00:00", "2025-02-12T14:10:00+00:00"],
+        "expected_original_values_c": [5.5194525718688965, 2.4202051162719727],
+        "approved_derived_values_c": [5.92, 5.92],
+        "anchors": [
+          {"timestamp_utc": "2025-02-12T14:08:00+00:00", "expected_observed_value_c": 5.920000076293945, "approved_interpolation_value_c": 5.92},
+          {"timestamp_utc": "2025-02-12T14:11:00+00:00", "expected_observed_value_c": 5.920000076293945, "approved_interpolation_value_c": 5.92}
+        ]
+      },
+      {
+        "id": "AMB-2025-02-12-E2",
+        "original_timestamps_utc": ["2025-02-12T14:32:00+00:00", "2025-02-12T14:33:00+00:00", "2025-02-12T14:34:00+00:00", "2025-02-12T14:35:00+00:00"],
+        "expected_original_values_c": [4.586900234222412, 0.0, 0.0, 2.4446001052856445],
+        "approved_derived_values_c": [6.0, 6.0, 6.0, 6.0],
+        "anchors": [
+          {"timestamp_utc": "2025-02-12T14:31:00+00:00", "expected_observed_value_c": 6.0, "approved_interpolation_value_c": 6.0},
+          {"timestamp_utc": "2025-02-12T14:36:00+00:00", "expected_observed_value_c": 6.0, "approved_interpolation_value_c": 6.0}
+        ]
+      }
+    ],
+    "future_audit_fields": ["source_timestamp_utc", "synthetic_timestamp_utc", "before_c", "after_c", "method", "event_id", "anchor_timestamps", "observed_anchor_values", "approved_anchor_values", "source_sha256", "raw_export_sha256", "design_sha256", "derived_sha256", "code_commit", "approval_reference"],
+    "sensitivity": "Same dates/order, frozen model artifacts, initialization and forecasts in both data variants; retain uncorrected condition",
+    "online_claim_boundary": "Offline ex-post data repair is not a historically online sensor correction"
+  },
+  "training": {
+    "cutoff_utc": "2025-01-14T00:00:00+00:00",
+    "fit_start_utc": "2024-11-19T00:00:00+00:00",
+    "fit_end_exclusive_utc": "2025-01-14T00:00:00+00:00",
+    "fit_days": 56,
+    "lag_history_start_utc": "2024-11-12T00:00:00+00:00",
+    "lag_history_end_exclusive_utc": "2024-11-19T00:00:00+00:00",
+    "lag_history_days": 7,
+    "targets": {
+      "StaticHeatingSystem": "static_heating_thermal_load",
+      "UnderfloorHeatingSystem": "underfloor_heating_thermal_load",
+      "InnerCapillaryTubeMatsSystem": "inner_capillary_tube_mats_thermal_load"
+    },
+    "sign_convention": "negative_for_consumption",
+    "unit": "kW",
+    "products_duration_lead_s": [[900, 0], [3600, 0], [3600, 3600], [3600, 7200]],
+    "target": "Arithmetic mean of unchanged 60s signed kW in half-open product interval; not residual bid or FMU energy",
+    "issue_stride_s": 900,
+    "features": ["load_latest", "load_mean_900s", "load_mean_3600s", "load_target_lag_86400s", "load_target_lag_604800s", "ambient_latest", "ambient_mean_3600s", "utc_time_of_day_sin", "utc_time_of_day_cos", "utc_time_of_week_sin", "utc_time_of_week_cos"],
+    "validation_proposal": {
+      "method": "Expanding chronological folds, training starts 2024-11-19; fold-local fit/scaler, target-end purging",
+      "validation_windows_utc": [["2024-12-17", "2024-12-24"], ["2024-12-24", "2024-12-31"], ["2024-12-31", "2025-01-07"], ["2025-01-07", "2025-01-14"]],
+      "training_target_end_lte_validation_start": true,
+      "random_split": false,
+      "implementation_status": "NOT IMPLEMENTED"
+    },
+    "ridge": {"estimator": "existing standardized_ridge", "alpha": 1.0, "call_days_explicitly": 56},
+    "nonlinear_proposal": {"family": "histogram gradient boosting regression", "same_features_products_and_split": true, "selection_before_cutoff_only": true, "search_budget_requires_predeclaration": true, "provider_and_artifact_adapter_status": "NOT IMPLEMENTED"},
+    "same_frozen_model_artifacts_for_both_data_variants": true,
+    "executed": false
+  },
+  "runtime_context_proposal": {
+    "status": "CONTRACT TO BE VALIDATED",
+    "source_start_utc": "2025-01-07T00:00:00+00:00",
+    "source_end_exclusive_utc": "2025-01-14T00:00:00+00:00",
+    "formula": "Last complete seven days strictly before the fixed training cutoff, not neighbors of an evaluation source day",
+    "synthetic_interval_s": [-604800, 0],
+    "source_cadence_s": 60,
+    "physical_warmup": false,
+    "shared_across_scenarios_and_providers": true,
+    "allowed_to_overlap_fitting_history": true
+  },
+  "forecast_causality": {
+    "history": "Only approved context and completed synthetic minute observations strictly before the issue; exclude observation at issue",
+    "lag_clock": "Synthetic replay elapsed time, including explicit negative-time context",
+    "calendar_clock": "Original source UTC target-start calendar from the fixed time map, not synthetic weekday",
+    "known_future_whitelist": ["mapped original UTC target calendar metadata"],
+    "hidden_original_neighbor_targets_allowed": false,
+    "future_weather_allowed": false,
+    "original_historical_online_causality_claimed": false,
+    "oracle_capability": "Explicit oracle and legacy current only; evaluator truth channel never feeds decisions",
+    "current_baseline_is_causal": false,
+    "adapter_status": "NOT IMPLEMENTED",
+    "artifact_origin_rebasing": "Do not rewrite immutable original-fit provenance to masquerade as replay time",
+    "terminal_products_proposal": "Common target-coverage rule for all providers: issue+lead+duration<=604800; no hidden tails, cyclic extension or oracle-only padding",
+    "terminal_product_bidding_policy_status": "REQUIRES EXPLICIT TECHNICAL REVIEW BEFORE EXECUTION"
+  },
+  "physical_initialization": {
+    "status": "NOT YET VERIFIED",
+    "primary_policy_proposal": "Existing deterministic cold start, identical seed and full effective FMU parameters; count all 168h including initial transients",
+    "seed": 123,
+    "physical_warmup_seconds_primary": 0,
+    "storage_initial_temperatures_c": {"HNHT_buffer": [60, 55, 50], "HNHT_VSI": [65, 55, 53.5], "HNLT_buffer": [43, 40, 37], "HNLT_HVFA": [35, 30, 25]},
+    "hnht_nonstorage_initial_temperature_c": 45,
+    "initial_ictm_signed_kw": {"S1": -39.00372314453125, "S2": -40.53828811645508},
+    "optional_warmup_proposal": {"source_start_utc": "2025-01-13T00:00:00+00:00", "source_end_exclusive_utc": "2025-01-14T00:00:00+00:00", "duration_s": 86400, "common_controller": "fixed persistence MBC for all providers", "hot_switch_without_fmu_reset": true, "requires_separate_approval_and_validation": true},
+    "warmup_is_not_training_context": true,
+    "boiler_dispatch_mode_to_preserve": "quantity_temperature",
+    "pinned_evaluator_default_is": "fixed_temperature",
+    "explicit_boiler_cli_option_required": true,
+    "boiler_parameter_tuning_allowed": false,
+    "boiler_dispatch_source_sha256": "c7f57b1ed290fc5b55d78b0ba94cb8eabd221a9b0079d1986a092c264115baa5",
+    "experiment_config_sha256": "78a398fda02bb78ca75a1a94fd95216e9e6b1366c5c552094af2e21623043a5a",
+    "fmu_parameters_sha256": "ae28f3936dff1658f0af27f5a3634b6dcfecdc61061720a8faa514ea3b1a0ece",
+    "fmu_sha256": "916f725579c6c726a53a638ddeede0431f952142170f2a0cdcbd21f9ca8b7b84"
+  },
+  "phase_2_acceptance": ["exact canonical rows/signs/source mapping", "only six ambient differences in derivative", "all providers use identical inputs within scenario/data variant", "zero intermediate FMU resets", "3360 transitions plus terminal state without out-of-range read", "fail on premature termination/nonfinite states/invalid actions", "preserve physical interlocks and quantity_temperature settings", "poison future-value invariance for causal forecasts", "source calendar and artifact-origin tests across backward joins", "common terminal-product coverage reviewed", "cold-start or explicitly approved common warmup validated"],
+  "evidence_reports": [
+    "docs/research/experiments/EXP-2026-10-16-paper-scenario-selection-audit.md",
+    "docs/research/experiments/EXP-2026-10-19-paper-scenario-selection-feasibility-v2.md",
+    "docs/research/experiments/EXP-2026-10-19-paper-scenario-selection-v3.md",
+    "docs/research/experiments/EXP-2026-10-19-paper-scenario-selection-v3-1.md",
+    "docs/research/experiments/EXP-2026-10-19-paper-scenario-join-review.md",
+    "docs/research/experiments/EXP-2026-10-19-paper-scenario-t1-final-review.md"
+  ],
+  "transfer_provenance": {
+    "repository": "mas-pilot",
+    "commit": "12940fc",
+    "relative_path": "research/scenario_selection/config/revision-a-v1.json",
+    "original_file_sha256": "66a2c0cda0e3ff7f1290b9a4508fcd5e65f758cb141c71dee517c85e1856318b",
+    "scientific_content_sha256": "78b739f3e134af2fd50a7453b45312c5cd764bb487fa2987dbf0c572d8038284"
+  }
+}

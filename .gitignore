@@ -6,6 +6,7 @@
 # Ignore large scenario data files
 /eta_factory_thermal_system_operation/eta_hnht_only/data/*.csv
 /eta_factory_thermal_system_operation/eta_heating_networks/data/*.csv
+/eta_factory_thermal_system_operation/eta_heating_networks/data/generated_scenarios/
 /eta_factory_thermal_system_operation/eta_hnht_only/data/plots/*.pdf
 
 #Agents
