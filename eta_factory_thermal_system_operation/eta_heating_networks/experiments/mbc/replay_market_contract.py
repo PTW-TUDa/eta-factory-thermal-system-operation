@@ -33,18 +33,20 @@ PRICE_COLUMNS = ("electricity_price_euro_per_kWh", "gas_price_euro_per_kWh", "fe
 def load_policy() -> dict:
     policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
     require(
-        policy["schema_version"] == 1
-        and policy["contract_id"] == "REVISION-A-MARKET-TERMINAL-v1"
+        policy["schema_version"] == 2
+        and policy["contract_id"] == "REVISION-A-MARKET-TERMINAL-v2"
         and policy["horizon_s"] == HORIZON_S
         and policy["control_interval_s"] == 180
         and policy["products"] == [list(pair) for pair in PRODUCTS]
         and policy["price_columns"] == list(PRICE_COLUMNS)
-        and policy["price_information_policy"] == "assumed_exogenous_archived_schedule"
+        and policy["price_information_policy"] == "assumed_exogenous_known_ahead_tariff_v1"
+        and policy["forecast_provider_independent"] is True
         and policy["historical_publication_availability"] == "NOT_VERIFIED"
         and policy["requires_explicit_assumption_acknowledgement"] is True
         and policy["new_offer_policy"] == "complete_delivery_end_lte_horizon"
         and policy["price_unit"] == "EUR/kWh"
-        and policy["terminal_balancing_price"] == "unavailable; final 900-s balancing money censored explicitly"
+        and policy["terminal_balancing_price"]
+        == "existing SystemOperatorAgent rule on rolled accepted book; no new bid or clearing; fail if invalid"
         and policy["missing_price_policy"] == "raise; no current-price fallback or extrapolation"
         and policy["physical_execution_enabled"] is False,
         "Unsupported replay market/terminal policy",
@@ -247,7 +249,7 @@ def offline_audit(
         "price_windows_verified": len(contract.price_reads),
         "benchmark_status": "BLOCKED",
         "remaining": [
-            "scientific acceptance of assumed price information and final balancing-money censoring",
+            "real-controller terminal settlement validation (this audit only checks price windows)",
             "separately authorized 168-h physical executor and operating-quality criteria",
         ],
         "not_verified": "physical dynamics, deliveries or actual full-week financial settlement",

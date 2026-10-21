@@ -256,10 +256,19 @@ def test_actual_controller_full_week_clock_market_and_final_energy_without_fmu(
     assert history.revealed_until_s == 604800
     before = _snapshot(controller)
     result = finalize_replay_market(controller, pd.DataFrame(states), tmp_path)
-    assert result["status"] == "ENERGY_COMPLETE_FINANCIAL_PARTIAL"
+    assert result["status"] == "SETTLED"
     assert result["outstanding_post_terminal_commitments"] == []
-    assert result["terminal_balancing_price"] is None
-    assert _snapshot(controller) == before
+    assert result["terminal_balancing_price"] == {
+        network: {"price_pos": 0.3, "price_neg": 0.3} for network in ("HNHT", "HNLT")
+    }
+    assert all(row["completed_900s_periods"] == 672 for row in result["markets"].values())
+    for name, trader in controller.traders.items():
+        assert len(trader.trading_table_longtime) == len(before[name]["trading_table_longtime"]) + 1
+        assert trader.trading_table_longtime[-2]["time"] == 603900
+        assert trader.trading_table_longtime[-1]["time"] == 604800
+    completed = _snapshot(controller)
+    assert finalize_replay_market(controller, pd.DataFrame(states), tmp_path) == result
+    assert _snapshot(controller) == completed
     contract.save(tmp_path)
     metadata = json.loads((tmp_path / "market_terminal_contract.json").read_text())
     assert metadata["policy"] == market.load_policy()
@@ -267,7 +276,7 @@ def test_actual_controller_full_week_clock_market_and_final_energy_without_fmu(
     with pytest.raises(ValueError, match="Finalized or rewound"):
         controller.control_rules(states[-1])
     assert controller.time == 604800
-    assert _snapshot(controller) == before
+    assert _snapshot(controller) == completed
     controller.close_bidding_log()
     log = pd.read_csv(tmp_path / "bidding.csv")
     assert len(log) == 2 * 1173 + 2
@@ -283,7 +292,7 @@ def test_actual_controller_full_week_clock_market_and_final_energy_without_fmu(
 
 
 @pytest.mark.parametrize("outstanding", [False, True])
-def test_terminal_accounting_preserves_accepted_commitments_and_censors_money(
+def test_terminal_accounting_preserves_accepted_commitments_and_blocks_incomplete_accounting(
     controller_factory, dataset, tmp_path, outstanding
 ):
     controller = controller_factory(tmp_path / "terminal_bidding.csv")
@@ -320,11 +329,9 @@ def test_terminal_accounting_preserves_accepted_commitments_and_censors_money(
         assert report["status"] == "BLOCKED_OUTSTANDING_ACCEPTED_COMMITMENTS"
         assert not (tmp_path / "terminal_energy.csv").exists()
     else:
-        terminal = pd.read_csv(tmp_path / "terminal_energy.csv")
-        hot = terminal.loc[terminal.market_id.eq("HNHT")].iloc[0]
-        assert hot.settled_buy_StaticHeatingSystem == pytest.approx(2.5)
-        assert pd.isna(hot.settled_balancing_price_StaticHeatingSystem)
-        assert report["financial_status"] == "CENSORED_FINAL_900S_BALANCING_MONEY"
-        with pytest.raises(ValueError, match="already been audited"):
-            finalize_replay_market(controller, episode, tmp_path)
+        assert report["status"] == "BLOCKED_EXISTING_SETTLEMENT_RULE"
+        assert report["financial_status"] == "BLOCKED"
+        assert "Unbalanced accepted terminal trades" in report["blocker"]
+    assert finalize_replay_market(controller, episode, tmp_path) == report
+    assert _snapshot(controller) == before
     controller.close_bidding_log()

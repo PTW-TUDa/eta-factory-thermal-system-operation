@@ -1,5 +1,34 @@
 # Phase 2D: replay market information and terminal contract
 
+## Phase 2D.1 update: approved tariff policy and priced closure
+
+The owner approved the exogenous tariff assumption and existing-rule terminal
+settlement. The implementation starting from integrated HEAD `6135bbd` now uses
+`REVISION-A-MARKET-TERMINAL-v2` and
+`assumed_exogenous_known_ahead_tariff_v1`. Historical publication remains
+**NOT VERIFIED**. Ordinary MBC and physical smoke budgets are unchanged.
+
+The replay-only terminal hook now completes `get_state(..., 0)` at 604800,
+then invokes the actual System Operator balancing function and existing trader
+`process_msg`, without bids, auctions or another physical integration. In the
+verified empty post-horizon accepted book, the existing formula returns
+0.3 EUR/kWh, not a stored replacement constant. Earlier Phase 2D's interpretation
+that a new auction was required was too restrictive: the balancing function
+itself requires only the rolled book and configured market limit. No alternative
+balancing formula, carried-forward rate or new thermal clearing price is used.
+
+The hook validates ledgers on copies, detects already settled intervals, refuses
+unknown prices or outstanding obligations, and persists network-specific records.
+Repeated finalization is a no-op with the same receipt, not a second settlement.
+See [terminal settlement and weekly readiness](coupled-replay-terminal-settlement.md)
+for the exact lifecycle, tests, limits and remaining physical-run gates.
+
+**No new physical FMU run, training, commit or push.** The following sections are
+the preserved **historical Phase 2D checkpoint**, including its then-unpriced
+terminal policy and pending owner decisions. They do not describe v2 behavior.
+
+## Historical Phase 2D checkpoint
+
 2026-10-20; `feat/paper-scenario-replay-builder`, HEAD `daf2a55` plus preserved WIP.
 See [physical boundary analysis](coupled-replay-boundary-analysis.md) for the
 unchanged 24.5-h evidence and unresolved thermal operating-quality assessment.
