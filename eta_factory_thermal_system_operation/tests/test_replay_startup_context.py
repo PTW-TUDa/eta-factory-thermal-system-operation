@@ -243,6 +243,7 @@ def test_physical_runner_closes_resources_on_exception(datasets, context, monkey
         unwrapped = property(lambda self: self)
         simulator = SimpleNamespace(time=0)
         closed = False
+        path_fmu = Path(runtime.__file__).parents[2] / "environment/eta_heating_networks.fmu"
 
         def __init__(self):
             self.state_log = []
@@ -255,6 +256,9 @@ def test_physical_runner_closes_resources_on_exception(datasets, context, monkey
 
         def _init_simulator(self):
             pass
+
+        def get_external_inputs(self):
+            pytest.fail("Exception fixture must fail before any FMU input assembly")
 
     env = Stub()
     _, consumers, _ = first_consumer_bids(datasets["S1", "ORIGINAL"], context)
@@ -286,7 +290,11 @@ def test_physical_runner_closes_resources_on_exception(datasets, context, monkey
     monkeypatch.setattr(runtime, "load_replay_dataset", lambda *args, **kwargs: datasets["S1", "ORIGINAL"])
     monkeypatch.setattr(runtime, "load_startup_context", lambda _: context)
     monkeypatch.setattr(runtime, "advance_bounded", fail)
-    report = runtime.run_local_smoke("S1", tmp_path, {"status": "READY"})
+    monkeypatch.setenv("MAS_LEGACY_UFH_ICTM_X1000", "1")
+    monkeypatch.delenv("MBC_BIDDING_LOG_PATH", raising=False)
+    # This consumer-only fixture tests cleanup, not market binding (covered by real-controller checkpoint tests).
+    monkeypatch.setattr(runtime, "bind_market_contract", lambda *a, **k: None)
+    report = runtime.run_local_smoke("S1", tmp_path, {"status": "READY"}, acknowledge_assumed_schedule=True)
     assert report["status"] == "FAIL"
     assert "injected physical-loop exception" in report["termination_reason"]
     assert env.closed

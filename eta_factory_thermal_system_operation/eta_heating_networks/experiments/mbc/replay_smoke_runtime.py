@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
-import os
 import time
 import traceback
 import warnings
@@ -21,9 +21,16 @@ from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.r
     save_boundary_diagnostics,
     source_record,
 )
+from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_checkpoint import (
+    save_market_checkpoint,
+)
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_data import (
     load_replay_dataset,
     require,
+)
+from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_execution import (
+    track_effective_inputs,
+    validate_smoke_request,
 )
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_history import (
     CONSUMERS,
@@ -31,8 +38,12 @@ from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.r
     bind_startup_history,
     load_startup_context,
 )
+from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_market_contract import (
+    bind_market_contract,
+)
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_smoke import (
     STEP_SECONDS,
+    inspect_smoke,
     prepare_smoke,
     validation_budget,
 )
@@ -132,7 +143,8 @@ def advance_bounded(
 def save_completed_episode(env, model, directory: Path, report: dict, steps: int) -> None:
     episode = env._get_and_save_state_log()
     require(len(episode) == steps + 1, "Incomplete physical episode state log")
-    model.log_terminal_interval(episode)
+    checkpoint = save_market_checkpoint(model, directory, steps * STEP_SECONDS)
+    report["market_checkpoint"] = {key: value for key, value in checkpoint.items() if key != "traders"}
     temperatures = [name for name in episode.columns if "temperature" in name.lower()]
     report["temperature_summary"] = {
         name: {
@@ -156,6 +168,7 @@ def save_completed_episode(env, model, directory: Path, report: dict, steps: int
 def execute_tracked(env, model, history, report: dict, directory: Path, first_day_boundary: bool) -> None:
     # Instrument the original methods without substituting state or simulator behavior.
     with (
+        track_effective_inputs(env, report),
         patch.object(env, "reset", wraps=env.reset) as resets,
         patch.object(env, "_init_simulator", wraps=env._init_simulator) as initializations,
     ):
@@ -176,14 +189,14 @@ def run_local_smoke(
     bundle_dir: Path | None = None,
     first_day_boundary: bool = False,
     boundary_execution_approved: bool = False,
+    acknowledge_assumed_schedule: bool = False,
 ) -> dict:
     require(
         not first_day_boundary or (boundary_execution_approved and scenario == "S1"),
         "Long-run physical execution requires separate explicit user approval for S1",
     )
-    require(preflight["status"] == "READY", "Physical execution requires a passed preflight")
-    require(not os.environ.get("MBC_BIDDING_LOG_PATH"), "Remove external bidding-log override before a smoke run")
-    report = dict(preflight)
+    validate_smoke_request(preflight, directory, acknowledge_assumed_schedule=acknowledge_assumed_schedule)
+    report = preflight | inspect_smoke(scenario, bundle_dir=bundle_dir, first_day_boundary=first_day_boundary)
     report.update(status="BLOCKED", fmu_instantiated=False, initialization_attempted=False, forecasts=[], actions=[])
     experiment = env = None
     started = time.perf_counter()
@@ -216,8 +229,12 @@ def run_local_smoke(
                     )
                     experiment.prepare_model()
                     bind_startup_history(experiment.model, dataset, history)
+                    bind_market_contract(experiment.model, dataset, acknowledge_assumed_schedule=True)
                     with (directory / "effective_agents_config.json").open("x", encoding="utf-8") as config_stream:
                         json.dump(experiment.model.config, config_stream, indent=2)
+                    report["execution_provenance"]["effective_agents_config_sha256"] = hashlib.sha256(
+                        (directory / "effective_agents_config.json").read_bytes()
+                    ).hexdigest()
                     execute_tracked(env, experiment.model, history, report, directory, first_day_boundary)
                     save_completed_episode(env, experiment.model, directory, report, steps)
             except (Exception, KeyboardInterrupt) as error:  # Persist interruption/failure; never retry automatically.
@@ -254,8 +271,11 @@ def run_local_smoke(
                 if first_day_boundary:
                     save_boundary_diagnostics(directory, dataset, report, history)
                 report["python_warnings"] = [str(item.message) for item in captured]
-    report["wall_clock_s"] = time.perf_counter() - started
-    report["history_revealed_until_s"] = history.revealed_until_s
+    report.update(wall_clock_s=time.perf_counter() - started, history_revealed_until_s=history.revealed_until_s)
+    report["execution_provenance"].update(
+        completed_controller_steps=report.get("completed_controller_steps", 0),
+        simulated_duration_s=report.get("simulated_duration_s", 0),
+    )
     report["physical_diagnostics_note"] = (
         "Actual local FMU execution; see episode CSV and runtime.log"
         if report["fmu_instantiated"]

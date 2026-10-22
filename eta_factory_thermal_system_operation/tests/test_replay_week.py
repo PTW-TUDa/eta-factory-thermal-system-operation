@@ -40,6 +40,8 @@ from eta_factory_thermal_system_operation.tests.test_hnht_hnlt_mbc_logging impor
 
 @pytest.fixture(autouse=True)
 def forbid_physical_execution(monkeypatch):
+    monkeypatch.setenv("MAS_LEGACY_UFH_ICTM_X1000", "1")
+
     def forbidden(*args, **kwargs):
         pytest.fail("Weekly tests must not instantiate or step a physical FMU")
 
@@ -81,6 +83,7 @@ class NonphysicalEnvironment:
     render_mode = None
 
     def __init__(self, controller, dataset, directory):
+        self.path_fmu = week.HEATING_NETWORKS_ROOT / "environment/eta_heating_networks.fmu"
         self.controller, self.directory = controller, directory
         self.scenario_manager = SimpleNamespace(dataset=dataset)
         schema = pd.read_csv(week.HEATING_NETWORKS_ROOT / "experiments/mbc/state_variables.csv", sep=";")
@@ -93,6 +96,9 @@ class NonphysicalEnvironment:
         self.model_parameters = {}
         self.state_log, self.n_steps, self.resets, self.initializations = [], 0, 0, 0
         self.render_calls, self.closed = 0, False
+
+    def get_external_inputs(self):
+        raise AssertionError("Nonphysical stub does not assemble native inputs")
 
     def _init_simulator(self):
         self.initializations += 1
@@ -245,7 +251,9 @@ def test_outer_failure_preserves_receipt_and_closes_resources(offline_case, monk
     env, controller, _history, directory = offline_case
     monkeypatch.delenv("MBC_BIDDING_LOG_PATH", raising=False)
     monkeypatch.setattr(
-        runtime, "inspect_week", lambda *a: {"status": "READY", "scenario": "S1", "variant": "ORIGINAL"}
+        runtime,
+        "inspect_week",
+        lambda *a: {"status": "READY", "scenario": "S1", "variant": "ORIGINAL", "execution_provenance": {}},
     )
     monkeypatch.setattr(runtime, "new_directory", lambda *a: directory)
     monkeypatch.setattr(runtime, "HeatingNetworks", NonphysicalEnvironment)  # Explicit orchestration stub only.

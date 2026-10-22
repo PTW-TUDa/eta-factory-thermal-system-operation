@@ -32,6 +32,8 @@ def datasets():
 
 @pytest.fixture(autouse=True)
 def forbid_runtime(monkeypatch):
+    monkeypatch.setenv("MAS_LEGACY_UFH_ICTM_X1000", "1")
+
     def forbid(*args, **kwargs):
         pytest.fail("Preflight must not prepare environments/models, initialize an FMU or access plant equipment")
 
@@ -203,7 +205,12 @@ def test_execution_requires_both_preflights_to_pass(tmp_path, monkeypatch, capsy
         return {"status": "READY" if scenario == "S1" else "BLOCKED", "simulation_executed": False}
 
     monkeypatch.setattr(replay_smoke, "inspect_smoke", inspect)
-    assert replay_smoke.main(["--scenario", "S1", "--run-local-fmu", "--verbose-json"]) == 2
+    assert (
+        replay_smoke.main(
+            ["--scenario", "S1", "--run-local-fmu", "--acknowledge-assumed-price-schedule", "--verbose-json"]
+        )
+        == 2
+    )
     report = json.loads(capsys.readouterr().out)
     assert report["status"] == "BLOCKED"
     assert inspected == ["S1", "S2"]

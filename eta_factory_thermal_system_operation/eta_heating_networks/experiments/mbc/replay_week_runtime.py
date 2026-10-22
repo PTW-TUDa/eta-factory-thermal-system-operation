@@ -23,6 +23,10 @@ from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.r
     load_replay_dataset,
     require,
 )
+from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_execution import (
+    corrected_units,
+    track_effective_inputs,
+)
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_history import (
     CONSUMERS,
     ReplayObservationHistory,
@@ -236,6 +240,7 @@ def run_week(
         acknowledge_assumed_schedule=acknowledge_assumed_schedule,
     )
     require(not os.environ.get("MBC_BIDDING_LOG_PATH"), "External market-log override forbidden")
+    corrected_units()
     report = inspect_week(preflight["scenario"], preflight["variant"])  # Revalidate, not trust a stale receipt.
     require(report["status"] == "READY", "Weekly preflight blocked")
     dataset = load_replay_dataset(report["scenario"], report["variant"])
@@ -252,8 +257,7 @@ def run_week(
     )
     experiment = env = model = None
     captured = []
-    started = time.perf_counter()
-    console = sys.stdout
+    started, console = time.perf_counter(), sys.stdout
 
     def progress(completed):
         usage = memory_usage()
@@ -300,6 +304,7 @@ def run_week(
             bind_market_contract(model, dataset, acknowledge_assumed_schedule=True)
             write_json("effective_agents_config.json", model.config)
             with (
+                track_effective_inputs(env, report),
                 patch.object(env, "reset", wraps=env.reset) as resets,
                 patch.object(env, "_init_simulator", wraps=env._init_simulator) as inits,
             ):

@@ -341,3 +341,30 @@ test_coupled_replay_smoke.py and this document. No common controller/provider,
 FMU, live config, paper, parent file or scientific input was changed.
 
 **CAUSAL STARTUP CONTEXT VALIDATED. PHYSICAL SMOKE PASS for S1 and S2 (1800 s each).**
+
+### Corrected legacy replay safety, 2026-10-22
+
+The results above retain their historical execution contract; they are not
+retroactively corrected physical references. See the dated Phase 2C.3b section
+in [the corrected S1 readiness audit](coupled-replay-s1-corrected-readiness.md).
+
+Corrected replay now requires `MAS_LEGACY_UFH_ICTM_X1000=1` and the verified
+legacy FMU identity before initialization. The ordinary non-replay adapter
+remains opt-in. A physical request additionally requires
+`--acknowledge-assumed-price-schedule`; use the verified parent interpreter
+`..\..\.venv\Scripts\python.exe` from the EFTSO root.
+
+Short and boundary runs are intermediate prefixes of the approved 168-hour
+market contract, not artificial economic episode ends. They save priced
+completed intervals and pending books in `market_checkpoint.json`, together
+with price-access and product-eligibility evidence. The latest physically
+completed interval awaits the next normal control-cycle settlement; no zero-
+price terminal reconstruction or premature weekly finalization is created.
+At 88200 s this means 97 normally settled intervals per network, plus the
+physically completed but still pending 98th interval. A checkpoint is not
+a native FMU restart image. New execution receipts identify source changes,
+effective units, configuration, scenario, provider and policy explicitly.
+
+No new physical execution occurred during this implementation. Request a new
+controlled 30-minute corrected S1 smoke first, then reassess thermal quality
+before separately approving the 24.5-hour boundary diagnostic.

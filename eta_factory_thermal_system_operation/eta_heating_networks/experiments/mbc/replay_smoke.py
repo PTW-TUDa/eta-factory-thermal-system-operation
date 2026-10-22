@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import sys
 import xml.etree.ElementTree as ET
@@ -27,10 +28,15 @@ from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.r
     prepare_replay,
     replay_overwrite,
 )
+from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_execution import (
+    corrected_units,
+    execution_provenance,
+)
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_history import (
     audit_startup,
     load_startup_context,
 )
+from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_market_contract import load_policy
 from eta_factory_thermal_system_operation.eta_heating_networks.paths import HEATING_NETWORKS_ROOT
 
 SMOKE_SECONDS = 1800
@@ -90,6 +96,7 @@ def inspect_smoke(scenario: str, *, bundle_dir: Path | None = None, first_day_bo
     require(scenario in ("S1", "S2", "S3"), "Smoke requires S1, S2 or S3")
     require(not first_day_boundary or scenario == "S1", "First-day boundary validation requires S1")
     duration, steps = validation_budget(first_day_boundary)
+    units = corrected_units()
     dataset = load_replay_dataset(scenario, "ORIGINAL", directory=bundle_dir)
     fmu = HEATING_NETWORKS_ROOT / "environment/eta_heating_networks.fmu"
     with ZipFile(fmu) as archive:
@@ -121,6 +128,13 @@ def inspect_smoke(scenario: str, *, bundle_dir: Path | None = None, first_day_bo
             key: value for key, value in settings.environment.items() if key not in {"scenario_manager", "state_config"}
         }
         identity = prepared.summary()
+        provenance = execution_provenance(
+            dataset,
+            duration,
+            units,
+            state_path=HEATING_NETWORKS_ROOT / config.paths.state_file_relpath,
+            agents_path=Path(os.environ["MBC_AGENTS_CONFIG_PATH"]),
+        )
     context = load_startup_context(dataset)
     audit = audit_startup(dataset, context)
     require(len(audit) == 24 and all(row["status"] == "AVAILABLE" for row in audit), "Causal startup audit failed")
@@ -164,6 +178,10 @@ def inspect_smoke(scenario: str, *, bundle_dir: Path | None = None, first_day_bo
         "simulated_duration_s": 0,
         "physical_diagnostics": None,
         "physical_diagnostics_note": "FMU not instantiated: no solver, temperatures, actions or transients observed.",
+        "execution_provenance": provenance,
+        "market_policy": load_policy(),
+        "economic_horizon_s": 604800,
+        "market_endpoint_policy": "Intermediate week checkpoint; no premature week-end settlement",
     }
     if first_day_boundary:
         from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_boundary import (  # noqa: PLC0415
@@ -188,6 +206,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--approve-boundary-run", action="store_true", help="Separate explicit opt-in after user approval"
+    )
+    parser.add_argument(
+        "--acknowledge-assumed-price-schedule",
+        action="store_true",
+        help="Execution requires the approved exogenous known-ahead tariff assumption",
     )
     args = parser.parse_args(argv)
     if args.first_day_boundary and args.scenario != "S1":
@@ -246,6 +269,8 @@ def main(argv: list[str] | None = None) -> int:
     report["dry_run"] = not args.run_local_fmu
     report["boundary_execution_approved"] = args.approve_boundary_run
     if args.run_local_fmu:
+        if not args.acknowledge_assumed_price_schedule:
+            report.update(status="BLOCKED", blockers=["Explicit acknowledgement of assumed price schedule required"])
         # Both scenarios must pass before either physical initialization is permitted.
         if report["status"] == "READY" and args.scenario in ("S1", "S2") and not args.first_day_boundary:
             other = "S2" if args.scenario == "S1" else "S1"
@@ -273,6 +298,7 @@ def main(argv: list[str] | None = None) -> int:
                 bundle_dir=args.bundle_dir,
                 first_day_boundary=args.first_day_boundary,
                 boundary_execution_approved=args.approve_boundary_run,
+                acknowledge_assumed_schedule=args.acknowledge_assumed_price_schedule,
             )
     print(json.dumps(report, indent=2) if args.verbose_json else console_summary(report))  # noqa: T201
     return {"BLOCKED": 2, "FAIL": 1}.get(report["status"], 0) if args.run_local_fmu else 0

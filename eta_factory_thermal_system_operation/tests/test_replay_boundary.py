@@ -46,6 +46,8 @@ def context(dataset):
 
 @pytest.fixture(autouse=True)
 def no_physical_execution(monkeypatch):
+    monkeypatch.setenv("MAS_LEGACY_UFH_ICTM_X1000", "1")
+
     def forbid(*args, **kwargs):
         pytest.fail("These boundary tests must not initialize an FMU")
 
@@ -234,7 +236,15 @@ def test_explicit_long_run_flags_reach_only_stub_executor(tmp_path, monkeypatch,
     monkeypatch.setattr(runtime, "run_local_smoke", stub)
     assert (
         replay_smoke.main(
-            ["--scenario", "S1", "--first-day-boundary", "--run-local-fmu", "--approve-boundary-run", "--verbose-json"]
+            [
+                "--scenario",
+                "S1",
+                "--first-day-boundary",
+                "--run-local-fmu",
+                "--approve-boundary-run",
+                "--acknowledge-assumed-price-schedule",
+                "--verbose-json",
+            ]
         )
         == 2
     )

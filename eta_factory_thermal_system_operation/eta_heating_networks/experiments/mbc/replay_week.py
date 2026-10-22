@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import io
 import json
 import platform
@@ -25,6 +24,9 @@ from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.r
     prepare_replay,
     replay_overwrite,
 )
+from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_execution import (
+    git_identity as execution_git_identity,
+)
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_market_contract import (
     METRIC_PATH,
     POLICY_PATH,
@@ -43,16 +45,7 @@ HORIZON_S, STEP_S, STEPS = 604800, 180, 3360
 
 
 def git_identity() -> dict:
-    def read(*args):
-        return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
-
-    return {
-        "commit": read("rev-parse", "HEAD"),
-        "branch": read("branch", "--show-current"),
-        "status_porcelain": read("status", "--porcelain=v1"),
-        "tracked_patch_sha256": hashlib.sha256(read("diff", "HEAD", "--").encode()).hexdigest(),
-        "executor_sha256": builder.sha256(Path(__file__)),
-    }
+    return execution_git_identity(executor=Path(__file__))
 
 
 @contextmanager
@@ -128,6 +121,7 @@ def _inspect_week(scenario: str, variant: str) -> dict:
         configured_initialization_and_environment=environment,
     )
     report["runtime"].update({name: version(name) for name in ("numpy", "pandas", "stable-baselines3")})
+    report["execution_provenance"].update(physical_stop_s=HORIZON_S, git=report["git"])
     report["executor_sources"] = {
         path.name: builder.sha256(path) for path in sorted(Path(__file__).parent.glob("replay_week*.py"))
     }
