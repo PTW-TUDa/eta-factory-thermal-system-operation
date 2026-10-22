@@ -11,6 +11,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from eta_factory_thermal_system_operation.eta_heating_networks.data import scenario_replay as builder
+from eta_factory_thermal_system_operation.eta_heating_networks.environment.fmu_contracts import (
+    LEGACY_ID,
+    selected_contract,
+    validate_assembled_inputs,
+    validate_initial_parameters,
+    verify_fmu_contract,
+)
 from eta_factory_thermal_system_operation.eta_heating_networks.environment.legacy_unit_adapter import (
     LEGACY_PATH,
     MODE,
@@ -27,22 +34,30 @@ from eta_factory_thermal_system_operation.eta_heating_networks.paths import HEAT
 ROOT = HEATING_NETWORKS_ROOT.parent.parent
 
 
-def corrected_units(path: Path = LEGACY_PATH) -> dict:
-    require(adapter_enabled(), f"Corrected replay requires {MODE}=1; uncorrected execution forbidden")
-    try:
-        digest = verify_legacy_fmu(path)
-    except RuntimeError as error:
-        raise ValueError(str(error)) from error
+def corrected_units(path: Path = LEGACY_PATH, *, contract_id: str = LEGACY_ID) -> dict:
+    """Default to the historical corrected legacy path; opt in explicitly to a new model."""
+    if contract_id == LEGACY_ID:
+        require(adapter_enabled(), f"Corrected replay requires {MODE}=1; uncorrected execution forbidden")
+        try:
+            verify_legacy_fmu(path)
+        except RuntimeError as error:
+            raise ValueError(str(error)) from error
+    model = verify_fmu_contract(path, contract_id)
+    require(MBCComponentActionAdapter.HP1_SETPOINT_C == 65.0, "Replay requires HP1 numeric ON=65.0")
     return {
+        **model,
         "flag_name": MODE,
-        "flag_value": os.environ[MODE],
+        "flag_value": os.environ.get(MODE, "0"),
         "identity_verified": True,
         "fmu_path": str(Path(path).resolve()),
-        "fmu_sha256": digest,
-        "input_factors": dict.fromkeys(THERMAL_INPUTS, 1000.0),
         "other_input_factor": 1.0,
         "hp1": {
-            "contract_id": "verified-legacy-hp1-celsius-numeric-v1",
+            **model["hp1"],
+            "contract_id": (
+                "verified-legacy-hp1-celsius-numeric-v1"
+                if contract_id == LEGACY_ID
+                else "mr82-hp1-celsius-numeric-runtime-pending-v1"
+            ),
             "on": MBCComponentActionAdapter.HP1_SETPOINT_C,
             "off": 0.0,
             "effective_unit": "degC numeric",
@@ -51,6 +66,16 @@ def corrected_units(path: Path = LEGACY_PATH) -> dict:
         "runtime_assembly_calls": 0,
         "first_effective_fmi_inputs": None,
     }
+
+
+def report_contract_id(report: dict) -> str:
+    """Old receipts have no model-contract field and retain their strict legacy meaning."""
+    return report.get("execution_provenance", {}).get("units", {}).get("model_contract_id", LEGACY_ID)
+
+
+def report_contract_options(report: dict) -> dict:
+    contract_id = report_contract_id(report)
+    return {} if contract_id == LEGACY_ID else {"fmu_contract": contract_id}
 
 
 def git_identity(*, executor: Path) -> dict:
@@ -108,28 +133,42 @@ def execution_provenance(dataset, duration: int, units: dict, *, state_path: Pat
 @contextmanager
 def track_effective_inputs(env, report: dict):
     """Observe the existing assembly; never modify inputs or bypass its identity guard."""
-    units = corrected_units(env.path_fmu)  # Before reset/native initialization, even with a forged READY receipt.
+    contract_id = report_contract_id(report)
+    units = corrected_units(env.path_fmu, contract_id=contract_id)
     report["execution_provenance"]["units"] = units
     report["execution_provenance"]["execution_mode"] = "local_simulation_only; initialization requested"
     units["assembly_process_id"] = os.getpid()
     original = env.get_external_inputs
+    initialize = env._init_simulator
+
+    def checked_initialize(init_values=None):
+        # Rehash immediately before BOTH native construction and reset, not just at preflight/context entry.
+        corrected_units(env.path_fmu, contract_id=contract_id)
+        validate_initial_parameters(init_values or {}, contract_id)
+        return initialize() if init_values is None else initialize(init_values)
 
     def assembled():
-        require(adapter_enabled(), f"{MODE}=1 must remain active throughout corrected replay")
+        if contract_id == LEGACY_ID:
+            require(adapter_enabled(), f"{MODE}=1 must remain active throughout corrected replay")
+        selected_contract(contract_id)
         values = original()
+        validate_assembled_inputs(values)
         units["runtime_assembly_calls"] += 1
         if units["first_effective_fmi_inputs"] is None:
             units["first_effective_fmi_inputs"] = {name: float(values[name]) for name in THERMAL_INPUTS}
             units["first_hp1_fmi_setpoint"] = values.get("HNHT_HNLT.HeatPump1System.setSetPoint.fSetPointAlgorithm")
         return values
 
-    with patch.object(env, "get_external_inputs", side_effect=assembled):
+    with (
+        patch.object(env, "get_external_inputs", side_effect=assembled),
+        patch.object(env, "_init_simulator", side_effect=checked_initialize),
+    ):
         yield
 
 
 def validate_smoke_request(preflight: dict, directory: Path, *, acknowledge_assumed_schedule: bool) -> None:
     require(preflight["status"] == "READY", "Physical execution requires a passed preflight")
-    corrected_units()  # Never trust a stale or fabricated READY presentation.
+    corrected_units(contract_id=report_contract_id(preflight))  # Never trust a fabricated READY presentation.
     require(acknowledge_assumed_schedule, "Explicit acknowledgement of assumed price schedule required")
     require(not os.environ.get("MBC_BIDDING_LOG_PATH"), "Remove external bidding-log override before a smoke run")
     require(

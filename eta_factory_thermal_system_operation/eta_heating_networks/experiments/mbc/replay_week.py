@@ -16,6 +16,7 @@ from uuid import uuid4
 from eta_ctrl.core import EtaCtrl
 
 from eta_factory_thermal_system_operation.eta_heating_networks.data import scenario_replay as builder
+from eta_factory_thermal_system_operation.eta_heating_networks.environment.fmu_contracts import CONTRACTS, LEGACY_ID
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_data import (
     load_replay_dataset,
     require,
@@ -49,10 +50,10 @@ def git_identity() -> dict:
 
 
 @contextmanager
-def prepare_week(dataset, log_path: Path):
+def prepare_week(dataset, log_path: Path, *, fmu_contract: str = LEGACY_ID):
     """Reuse the ordinary replay context; keep its B0 guard and all smoke budgets intact."""
-    with prepare_replay(dataset, log_path) as prepared:
-        overwrite = replay_overwrite(dataset, prepared.manager)
+    with prepare_replay(dataset, log_path, fmu_contract=fmu_contract) as prepared:
+        overwrite = replay_overwrite(dataset, prepared.manager, fmu_contract=fmu_contract)
         overwrite["settings"]["environment"].update(
             episode_duration=HORIZON_S, sampling_time=STEP_S, sim_steps_per_sample=1
         )
@@ -88,12 +89,13 @@ def prepare_week(dataset, log_path: Path):
         yield experiment
 
 
-def _inspect_week(scenario: str, variant: str) -> dict:
+def _inspect_week(scenario: str, variant: str, fmu_contract: str = LEGACY_ID) -> dict:
     require(scenario in ("S1", "S2", "S3") and variant == "ORIGINAL", "Only ORIGINAL weekly preparation supported")
-    report = inspect_smoke(scenario)  # XML/binary, frozen physical config and causal prefix checks; no FMU.
+    contract_options = {} if fmu_contract == LEGACY_ID else {"fmu_contract": fmu_contract}
+    report = inspect_smoke(scenario, **contract_options)  # Offline identity, config and causal prefix checks.
     dataset = load_replay_dataset(scenario, variant)
     contract = ReplayMarketContract(dataset, acknowledge_assumed_schedule=True)  # Inspect approved assumption only.
-    with prepare_week(dataset, OUTPUT_ROOT / "configuration_only_bidding.csv") as experiment:
+    with prepare_week(dataset, OUTPUT_ROOT / "configuration_only_bidding.csv", **contract_options) as experiment:
         require(experiment.config.settings.episode_duration == HORIZON_S, "Weekly preparation failed")
         environment = {
             key: value
@@ -133,9 +135,9 @@ def _inspect_week(scenario: str, variant: str) -> dict:
     return report
 
 
-def inspect_week(scenario: str = "S1", variant: str = "ORIGINAL") -> dict:
+def inspect_week(scenario: str = "S1", variant: str = "ORIGINAL", *, fmu_contract: str = LEGACY_ID) -> dict:
     with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()) as errors:
-        report = _inspect_week(scenario, variant)
+        report = _inspect_week(scenario, variant, fmu_contract)
     report["configuration_log"] = output.getvalue() + errors.getvalue()
     return report
 
@@ -165,6 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scenario", choices=("S1", "S2", "S3"), default="S1")
     parser.add_argument("--variant", choices=("ORIGINAL",), default="ORIGINAL")
     parser.add_argument("--provider", choices=("persistence",), default="persistence")
+    parser.add_argument("--fmu-contract", choices=CONTRACTS, default=LEGACY_ID)
     parser.add_argument("--run-local-fmu", action="store_true")
     parser.add_argument("--approve-weekly-run", action="store_true")
     parser.add_argument("--acknowledge-assumed-price-schedule", action="store_true")
@@ -179,7 +182,8 @@ def main(argv: list[str] | None = None) -> int:
                 approve_weekly_run=args.approve_weekly_run,
                 acknowledge_assumed_schedule=args.acknowledge_assumed_price_schedule,
             )
-        report = inspect_week(args.scenario, args.variant)
+        contract_options = {} if args.fmu_contract == LEGACY_ID else {"fmu_contract": args.fmu_contract}
+        report = inspect_week(args.scenario, args.variant, **contract_options)
         if args.run_local_fmu:
             from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_week_runtime import (  # noqa: PLC0415
                 run_week,

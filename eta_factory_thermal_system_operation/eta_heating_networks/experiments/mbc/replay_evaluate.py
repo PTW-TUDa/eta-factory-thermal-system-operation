@@ -14,6 +14,11 @@ from typing import Any
 from eta_ctrl.core import EtaCtrl
 
 from eta_factory_thermal_system_operation.eta_heating_networks.data import scenario_replay as builder
+from eta_factory_thermal_system_operation.eta_heating_networks.environment.fmu_contracts import (
+    CONTRACTS,
+    LEGACY_ID,
+    verify_fmu_contract,
+)
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.evaluate import forecast_environment
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_data import (
     ReplayDataset,
@@ -50,7 +55,7 @@ def replay_agents(dataset: ReplayDataset) -> dict:
     return result
 
 
-def replay_overwrite(dataset: ReplayDataset, manager: ReplayScenarioManager) -> dict:
+def replay_overwrite(dataset: ReplayDataset, manager: ReplayScenarioManager, *, fmu_contract: str = LEGACY_ID) -> dict:
     contract = json.loads(REPLAY_CONTRACT.read_text(encoding="utf-8"))
     expected = {
         "schema_version": 1,
@@ -70,12 +75,19 @@ def replay_overwrite(dataset: ReplayDataset, manager: ReplayScenarioManager) -> 
     require(contract == expected, "Unsupported replay experiment contract")
     baseline = json.loads((HEATING_NETWORKS_ROOT / "experiments/mbc/config.json").read_text())
     physical = dataset.manifest["physical_initialization"]
+    require(fmu_contract in CONTRACTS, f"Unknown FMU contract: {fmu_contract}")
+    model_hash = physical["fmu_sha256"]
+    if fmu_contract != LEGACY_ID:
+        # The historical manifest stays immutable; only this explicit model-version overlay may differ.
+        model_hash = verify_fmu_contract(HEATING_NETWORKS_ROOT / "environment/eta_heating_networks.fmu", fmu_contract)[
+            "fmu_sha256"
+        ]
     fingerprints = {
         HEATING_NETWORKS_ROOT / "experiments/mbc/config.json": physical["experiment_config_sha256"],
         HEATING_NETWORKS_ROOT / "environment/fmu_parameters/fmu_params_baseline.json": physical[
             "fmu_parameters_sha256"
         ],
-        HEATING_NETWORKS_ROOT / "environment/eta_heating_networks.fmu": physical["fmu_sha256"],
+        HEATING_NETWORKS_ROOT / "environment/eta_heating_networks.fmu": model_hash,
         HEATING_NETWORKS_ROOT / "heating_network_utils/boiler_dispatch.py": physical["boiler_dispatch_source_sha256"],
     }
     require(
@@ -147,10 +159,12 @@ class PreparedReplay:
 
 
 @contextmanager
-def prepare_replay(dataset: ReplayDataset, log_path: Path) -> Iterator[PreparedReplay]:
+def prepare_replay(
+    dataset: ReplayDataset, log_path: Path, *, fmu_contract: str = LEGACY_ID
+) -> Iterator[PreparedReplay]:
     manager = ReplayScenarioManager(dataset)
     agents = replay_agents(dataset)
-    overwrite = replay_overwrite(dataset, manager)
+    overwrite = replay_overwrite(dataset, manager, fmu_contract=fmu_contract)
     require(not log_path.exists(), "Replay bidding-log destination already exists")
     with forecast_environment(
         agents,

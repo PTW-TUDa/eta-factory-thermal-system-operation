@@ -29,6 +29,7 @@ from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.r
     require,
 )
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_execution import (
+    report_contract_options,
     track_effective_inputs,
     validate_smoke_request,
 )
@@ -196,7 +197,9 @@ def run_local_smoke(
         "Long-run physical execution requires separate explicit user approval for S1",
     )
     validate_smoke_request(preflight, directory, acknowledge_assumed_schedule=acknowledge_assumed_schedule)
-    report = preflight | inspect_smoke(scenario, bundle_dir=bundle_dir, first_day_boundary=first_day_boundary)
+    report = preflight | inspect_smoke(
+        scenario, bundle_dir=bundle_dir, first_day_boundary=first_day_boundary, **report_contract_options(preflight)
+    )
     report.update(status="BLOCKED", fmu_instantiated=False, initialization_attempted=False, forecasts=[], actions=[])
     experiment = env = None
     started = time.perf_counter()
@@ -216,7 +219,12 @@ def run_local_smoke(
                 with (
                     patch("socket.socket.connect", side_effect=RuntimeError("Network forbidden in local FMU smoke")),
                     patch("socket.create_connection", side_effect=RuntimeError("Network forbidden in local FMU smoke")),
-                    prepare_smoke(dataset, directory / "bidding_log.csv", first_day_boundary=first_day_boundary) as (
+                    prepare_smoke(
+                        dataset,
+                        directory / "bidding_log.csv",
+                        first_day_boundary=first_day_boundary,
+                        **report_contract_options(report),
+                    ) as (
                         experiment,
                         _,
                     ),

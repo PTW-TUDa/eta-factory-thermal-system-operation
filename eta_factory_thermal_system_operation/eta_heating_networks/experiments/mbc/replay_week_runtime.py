@@ -25,6 +25,8 @@ from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.r
 )
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_execution import (
     corrected_units,
+    report_contract_id,
+    report_contract_options,
     track_effective_inputs,
 )
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_history import (
@@ -240,8 +242,8 @@ def run_week(
         acknowledge_assumed_schedule=acknowledge_assumed_schedule,
     )
     require(not os.environ.get("MBC_BIDDING_LOG_PATH"), "External market-log override forbidden")
-    corrected_units()
-    report = inspect_week(preflight["scenario"], preflight["variant"])  # Revalidate, not trust a stale receipt.
+    corrected_units(contract_id=report_contract_id(preflight))
+    report = inspect_week(preflight["scenario"], preflight["variant"], **report_contract_options(preflight))
     require(report["status"] == "READY", "Weekly preflight blocked")
     dataset = load_replay_dataset(report["scenario"], report["variant"])
     context = load_startup_context(dataset)
@@ -292,7 +294,7 @@ def run_week(
             warnings.catch_warnings(record=True) as captured,
             patch("socket.socket.connect", side_effect=RuntimeError("Network forbidden in weekly replay")),
             patch("socket.create_connection", side_effect=RuntimeError("Network forbidden in weekly replay")),
-            prepare_week(dataset, directory / "bidding_log.csv") as experiment,
+            prepare_week(dataset, directory / "bidding_log.csv", **report_contract_options(report)) as experiment,
         ):
             experiment.prepare_run(series_name=directory.name, run_name="week")
             experiment._prepare_environments(training=False)
