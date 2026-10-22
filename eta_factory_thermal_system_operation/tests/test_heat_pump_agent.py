@@ -167,5 +167,5 @@ def test_heat_pump_action_adapter_uses_current_fmu_temperature_setpoint() -> Non
     mapped = dict(zip(BASELINE_MBC_ACTIONS, adapter.adapt(raw, {}), strict=True))
 
     assert mapped["HNHT_HNLT_HeatPump1System_control_bSetStatusOnAlgorithm"] == 1.0
-    assert mapped["HNHT_HNLT_HeatPump1System_setSetPoint_fSetPointAlgorithm"] == pytest.approx(338.15)
+    assert mapped["HNHT_HNLT_HeatPump1System_setSetPoint_fSetPointAlgorithm"] == pytest.approx(65.0)
     assert MBCActionMap(list(BASELINE_MBC_ACTIONS)).action_space.high[-1] == pytest.approx(400.0)

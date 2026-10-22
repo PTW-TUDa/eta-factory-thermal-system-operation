@@ -144,6 +144,53 @@ class HeatingNetworks(SimEnv):
         """
         pass
 
+    def get_external_inputs(self) -> dict[str, int | float | bool | str]:
+        """Temporary, opt-in unit fix for the verified legacy FMU."""
+        values = super().get_external_inputs()
+
+        import hashlib  # noqa: PLC0415
+        import math  # noqa: PLC0415
+        import os  # noqa: PLC0415
+        from pathlib import Path  # noqa: PLC0415
+
+        mode = os.environ.get("MAS_LEGACY_UFH_ICTM_X1000", "0")
+        if mode not in ("0", "1"):
+            raise ValueError("MAS_LEGACY_UFH_ICTM_X1000 must be 0 or 1.")
+        if mode == "0":
+            return values
+
+        if not getattr(self, "_legacy_fmu_hash_verified", False):
+            expected = "916f725579c6c726a53a638ddeede0431f952142170f2a0cdcbd21f9ca8b7b84"
+            fmu_path = Path(self.path_fmu).resolve()
+            expected_path = Path(__file__).resolve().with_name("eta_heating_networks.fmu")
+            if fmu_path != expected_path:
+                raise RuntimeError(
+                    "Temporary kW/W adapter rejected: unexpected simulator FMU path: "
+                    f"{fmu_path}"
+                )
+            actual = hashlib.sha256(fmu_path.read_bytes()).hexdigest()
+            if actual != expected:
+                raise RuntimeError(
+                    "Temporary kW/W adapter forbidden for this FMU: "
+                    f"SHA256={actual}"
+                )
+            self._legacy_fmu_hash_verified = True
+
+        for name in (
+            "fHeatFlowRate_UnderfloorHeating",
+            "fHeatFlowRate_InnerCapillaryTubeMats",
+        ):
+            if name not in values:
+                raise RuntimeError(f"Required FMU input missing: {name}")
+            value = values[name]
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError(f"Non-numeric thermal input: {name}")
+            if not math.isfinite(value):
+                raise ValueError(f"Non-finite thermal input: {name}")
+            values[name] = value * 1000.0
+
+        return values
+
     def simulate(self) -> tuple[bool, float]:
         """Set the model's time-of-day input before advancing the FMU."""
         simulation_datetime = self.scenario_manager.start_time + timedelta(seconds=self.simulator.time)

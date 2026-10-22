@@ -136,7 +136,7 @@ class MBCComponentActionAdapter:
     HNHT_SETPOINTS_C: ClassVar[dict[bool, float]] = {False: 59.0, True: 74.0}
     OCTM_SETPOINTS_C: ClassVar[dict[bool, float]] = {False: 40.0, True: 34.0}
     HEX1_SETPOINTS_C: ClassVar[dict[bool, float]] = {False: 44.0, True: 38.0}
-    HP1_SETPOINT_K = 338.15
+    HP1_SETPOINT_C = 65.0
     HNHT_PRODUCERS = (
         "HNHT_CHP1System",
         "HNHT_CHP2System",
@@ -196,7 +196,7 @@ class MBCComponentActionAdapter:
         hp_setpoint = "HNHT_HNLT_HeatPump1System_setSetPoint_fSetPointAlgorithm"
         hp_on = agent_actions.get(hp_status, 0.0) >= 0.5
         mapped[hp_status] = float(hp_on)
-        mapped[hp_setpoint] = self.HP1_SETPOINT_K if hp_on else 0.0
+        mapped[hp_setpoint] = self.HP1_SETPOINT_C if hp_on else 0.0
 
         return np.asarray([mapped[name] for name in self.action_names], dtype=np.float64)
 
