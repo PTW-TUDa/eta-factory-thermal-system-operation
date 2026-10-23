@@ -15,6 +15,11 @@ physical models, scenario manifests and KPI definitions are unchanged.
 |---|---|---|---|
 | `legacy-python-kw-v1` | `916f725579c6c726a53a638ddeede0431f952142170f2a0cdcbd21f9ca8b7b84` | 1000 | 1 |
 | `mr82-modelica-kw-v1` | `5ac9c33089c77b9a137337f9ddce3dbe421c27f0150f597d7fbf7283d2bdae63` | 1 | 1000 |
+| `mr82-modelica-kw-v2` | `5e04a046fbf0a7a58e14416420d6cdb8f5d9eb8d1066eabe6dece6c13809acf4` | 1 | 1000 |
+
+The `85d29aa6` re-export uses modelName `eta_heating_systems`, bound explicitly
+to v2. Legacy and corrected v1 retain modelName `eta_heating_networks` and their
+original hashes. Model-name acceptance is contract-specific, not globally relaxed.
 
 The default is the historical legacy contract. Smoke and weekly preflights
 accept an explicit `--fmu-contract` selection. Selecting a contract does not
@@ -36,8 +41,8 @@ MR !82; the physical consumer Q_flow inputs remain W. The corrected XML gains,
 their alias connections, model identity and HP1 metadata are checked explicitly.
 
 HP1 remains numeric ON=65.0 and OFF=0.0. The legacy replay implementation is
-physically verified; the corrected model's matching automatic value and absence
-of declared algorithm-setpoint units are only static evidence. Public K metadata
+physically verified; corrected v1 has static evidence only. The v2 ON path is
+verified by the bounded smoke below, not by metadata alone. Public K metadata
 is not globally changed and does not perform a numeric conversion. Historical
 338.15 actions remain erroneous historical observations, not corrected results.
 
@@ -75,11 +80,9 @@ Existing legacy adapter and replay safety/provenance tests remain unchanged.
 The MR archive's generationTool license declaration is recorded as metadata,
 not an additional preflight gate. The corrected archive is intended to use the
 same existing Python/FMPy environment. Investigate licensing only if an actual
-initialization/execution error points to it; do not bypass licensing. No such
-runtime has been attempted here. Corrected-model runtime compatibility is NOT
-established. A separately authorized initial runtime test must verify initialization,
-effective UFH/ICTM scaling and the numeric 65.0 HP1 selector/physical chain before
-any boundary or weekly migration. The existing general simulator continues to
+initialization/execution error points to it; do not bypass licensing. The v2
+initial smoke result is recorded below; it does not certify boundary/weekly
+behavior or general model equivalence. The existing general simulator continues to
 use its legacy adapter implementation; there is no implicit global migration.
 
 ## Minimal corrected S1 smoke
@@ -91,7 +94,7 @@ $py = "C:\Users\F.Meldt\dev\mas\mas-pilot\.venv\Scripts\python.exe"
 $smoke = "eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_smoke"
 $fmu = "C:\Users\F.Meldt\dev\worktrees\eftso-mr82-kpi\eta_factory_thermal_system_operation\eta_heating_networks\environment\eta_heating_networks.fmu"
 $env:MAS_LEGACY_UFH_ICTM_X1000 = "0"
-& $py -B -m $smoke --scenario S1 --fmu-contract mr82-modelica-kw-v1 --fmu-path $fmu --verbose-json
+& $py -B -m $smoke --scenario S1 --fmu-contract mr82-modelica-kw-v2 --fmu-path $fmu --verbose-json
 ```
 
 This only performs the offline preflight. `READY` does not establish physical
@@ -138,3 +141,60 @@ Coverage includes wrong hashes/modes, file replacement, path drift, no model
 swap after initialization, exactly-once scaling, preserved authorization and
 distinct result directories. No physical runtime or fixed-action comparison
 is claimed. Historical tests and source artifacts remain unchanged.
+
+## Re-export v2 smoke receipt (2026-10-23)
+
+Re-export source: `85d29aa6`; contract `mr82-modelica-kw-v2`. The separately
+stored FMU matches the source commit byte-for-byte and the v2 hash above.
+Both internal gains remain 1000; Python factor is 1 with the adapter flag 0.
+The focused contract/smoke-selection suite passed **20 tests**. Ruff, format
+and Git whitespace checks passed; no full regression audit was performed.
+The formerly untracked smoke-selection test is already tracked at `d3a8e3f`
+and was extended with two re-export regressions without removing old coverage.
+
+Explicitly authorized local S1 ORIGINAL/Persistence execution: **PASS**, 10/10
+transitions, 1800 simulated seconds, 11 state rows, one initialization and one
+initial reset, no extra reset. Wall time inside the runtime executor: 7.169 s.
+All exported numeric samples are finite, no recorded Python warnings or runtime
+exception. The run ended at the requested budget, without a weekly execution.
+
+Results (git-ignored, preserved separately):
+`eta_factory_thermal_system_operation/eta_heating_networks/results/replay_physical_smoke/S1_ORIGINAL_20261023T110257_169813Z_387f1cfb/`.
+The receipt is `physical_smoke.json`, SHA256
+`410a9321e515a184312d618614b186e3ac1d5b79fa9a17ccd373fbda9e37839a`.
+It records the v2 hash/model/GUID, selected external path, 10 runtime input
+assemblies, first unscaled UFH/ICTM inputs -5.470227241516113/-39.00372314453125
+kW and HP1 setpoint 65.0. No tracked FMU was overwritten. Source at execution
+was `d3a8e3f` plus the recorded uncommitted patch/fingerprint, not a clean-HEAD
+run; the receipt retains that provenance without rewriting it after committing.
+
+Comparison reference (read-only historical legacy evidence):
+`S1_ORIGINAL_20261022T130310_600638Z_28e83f11`, research commit `05fba4e`.
+Dataset SHA256 and effective initial parameters match; all 160 recorded action
+values match by action name/time. Comparison was diagnostic, not an exact-match
+acceptance requirement. The inspected trajectories nevertheless match numerically
+at all eleven saved timestamps (maximum absolute difference 0.0):
+
+| Signal | Legacy at 1800 s | v2 at 1800 s | Unit |
+|---|---:|---:|---|
+| HNHT buffer upper temperature | 63.4040 | 63.4040 | degC |
+| HNLT buffer lower / mid / upper | 27.7325 / 27.6882 / 31.4646 | 27.7325 / 27.6882 / 31.4646 | degC |
+| HP1 WMZ342 hot-side heat | 18.4829 | 18.4829 | kW |
+| HP1 exported electric power | 7.6004 | 7.6004 | kW |
+| HEX1 WMZ215 heat transfer | 33.6092 | 33.6092 | kW |
+| UFH / ICTM hydronic heat withdrawal | 5.2288 / 16.8735 | 5.2288 / 16.8735 | kW |
+| Boiler / OCTM heat meter | 24.6265 / 4.3559 | 24.6265 / 4.3559 | kW |
+
+HP1's selected nested setpoint stays numeric 65.0 and the physical compressor
+status becomes ON, with nonzero electrical and thermal power. All ten decisions
+request ON; OFF=0.0 remains covered by adapter/contract tests, not an extra
+physical intervention. The static preflight `runtime_verified` flags remain
+unchanged in the saved receipt; the physical PASS and observed signals provide
+the bounded runtime evidence, not a blanket certification of all HP modes.
+
+The HNLT mid-buffer drop from 40.0 to 27.6882 degC is the same known cold-start
+transient as the legacy run, not a new v2 discrepancy. No new obvious numerical
+or physical anomaly was found in this short comparison. The wider limitations
+in [the legacy physical analysis](coupled-replay-s1-physical-plausibility.md)
+remain; a completed smoke is not proof of full-week thermal quality. No actual
+blocker remains for this initial v2 smoke or review of the compatibility changes.

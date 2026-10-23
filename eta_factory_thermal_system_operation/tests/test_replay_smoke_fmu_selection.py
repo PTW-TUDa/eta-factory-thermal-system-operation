@@ -292,3 +292,51 @@ def test_cli_preserves_selection_in_both_preflights_and_new_result_directories(
         assert units["fmu_path"] == str(path.resolve())
         assert Path(saved["report_path"]).is_file()
     assert not list((tmp_path / "results").rglob("*episode.csv"))
+
+
+@pytest.fixture(scope="module")
+def reexported_archive():
+    return subprocess.run(["git", "show", f"85d29aa6:{FMU_FILE}"], cwd=ROOT, check=True, capture_output=True).stdout
+
+
+def test_reexport_preserves_both_historical_contracts_and_internal_gains(corrected_archive, reexported_archive):
+    old = contracts.inspect_fmu_bytes(corrected_archive, contracts.CORRECTED_ID)
+    new = contracts.inspect_fmu_bytes(reexported_archive, contracts.REEXPORTED_ID)
+    assert old["fmu_sha256"] == "5ac9c33089c77b9a137337f9ddce3dbe421c27f0150f597d7fbf7283d2bdae63"
+    assert (
+        contracts.CONTRACTS[contracts.LEGACY_ID].sha256
+        == "916f725579c6c726a53a638ddeede0431f952142170f2a0cdcbd21f9ca8b7b84"
+    )
+    assert new["model_name"] == "eta_heating_systems"
+    assert new["fmu_sha256"] == "5e04a046fbf0a7a58e14416420d6cdb8f5d9eb8d1066eabe6dece6c13809acf4"
+    assert new["input_factors"] == dict.fromkeys(contracts.THERMAL_INPUTS, 1.0)
+    assert new["expected_internal_factors"] == dict.fromkeys(contracts.THERMAL_INPUTS, 1000.0)
+    assert new["hp1"]["numeric_on"] == 65.0
+    assert new["hp1"]["numeric_off"] == 0.0
+    with pytest.raises(ValueError, match="SHA256"):
+        contracts.inspect_fmu_bytes(reexported_archive, contracts.CORRECTED_ID)
+    with pytest.raises(ValueError, match="SHA256"):
+        contracts.inspect_fmu_bytes(corrected_archive, contracts.REEXPORTED_ID)
+
+
+def test_reexport_uses_unscaled_inputs_and_existing_short_preflight(reexported_archive, tmp_path, monkeypatch):
+    path = tmp_path / "reexported.fmu"
+    path.write_bytes(reexported_archive)
+    report = smoke.inspect_smoke("S1", fmu_contract=contracts.REEXPORTED_ID, fmu_path=path)
+    assert report["status"] == "READY"
+    assert report["step_budget"] == 10
+    assert report["requested_duration_s"] == 1800
+    assert not report["simulation_executed"]
+    source = dict(zip(contracts.THERMAL_INPUTS, [-5.470227241516113, -39.00372314453125], strict=True))
+    source[contracts.HP1_SETPOINT] = 65.0
+    monkeypatch.setattr(SimEnv, "get_external_inputs", lambda self: dict(source))
+    env = object.__new__(HeatingNetworks)
+    env.path_fmu = LEGACY_PATH
+    env._init_simulator = Mock()
+    execution.select_smoke_fmu(env, report)
+    with execution.track_effective_inputs(env, report):
+        assert env.get_external_inputs() == env.get_external_inputs() == source
+    env._init_simulator.assert_not_called()
+    monkeypatch.setenv(MODE, "1")
+    with pytest.raises(ValueError, match="requires"):
+        execution.select_smoke_fmu(env, report)

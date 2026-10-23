@@ -21,6 +21,7 @@ from eta_factory_thermal_system_operation.eta_heating_networks.environment.legac
 
 LEGACY_ID = "legacy-python-kw-v1"
 CORRECTED_ID = "mr82-modelica-kw-v1"
+REEXPORTED_ID = "mr82-modelica-kw-v2"
 HP1_SETPOINT = "HNHT_HNLT.HeatPump1System.setSetPoint.fSetPointAlgorithm"
 GAINS = {
     "fHeatFlowRate_UnderfloorHeating": "HNLT_CN.kW_to_W1",
@@ -34,6 +35,7 @@ class FMUContract:
     sha256: str
     python_scaling: bool
     hp1_runtime_verified: bool
+    model_name: str = "eta_heating_networks"
 
 
 CONTRACTS = MappingProxyType(
@@ -41,6 +43,13 @@ CONTRACTS = MappingProxyType(
         LEGACY_ID: FMUContract(LEGACY_ID, LEGACY_SHA256, True, True),
         CORRECTED_ID: FMUContract(
             CORRECTED_ID, "5ac9c33089c77b9a137337f9ddce3dbe421c27f0150f597d7fbf7283d2bdae63", False, False
+        ),
+        REEXPORTED_ID: FMUContract(
+            REEXPORTED_ID,
+            "5e04a046fbf0a7a58e14416420d6cdb8f5d9eb8d1066eabe6dece6c13809acf4",
+            False,
+            False,
+            model_name="eta_heating_systems",
         ),
     }
 )
@@ -68,13 +77,14 @@ def inspect_fmu_bytes(content: bytes, contract_id: str) -> dict:
             binaries = [name for name in archive.namelist() if name.startswith("binaries/")]
     except (BadZipFile, KeyError, ET.ParseError) as error:
         raise ValueError("Invalid FMU modelDescription archive") from error
-    if root.get("modelName") != "eta_heating_networks" or root.get("fmiVersion") != "2.0":
+    if root.get("modelName") != contract.model_name or root.get("fmiVersion") != "2.0":
         raise ValueError("Unsupported FMU model/interface")
     variables = {v.get("name"): v for v in root.findall("./ModelVariables/ScalarVariable")}
     _verify_interface(variables, contract)
     return {
         "model_contract_id": contract_id,
         "fmu_sha256": digest,
+        "model_name": root.get("modelName"),
         "fmi_version": root.get("fmiVersion"),
         "fmu_guid": root.get("guid"),
         "generation_tool": root.get("generationTool"),
