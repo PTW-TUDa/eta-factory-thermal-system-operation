@@ -30,6 +30,7 @@ from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.r
 )
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_execution import (
     report_contract_options,
+    select_smoke_fmu,
     track_effective_inputs,
     validate_smoke_request,
 )
@@ -168,6 +169,7 @@ def save_completed_episode(env, model, directory: Path, report: dict, steps: int
 
 def execute_tracked(env, model, history, report: dict, directory: Path, first_day_boundary: bool) -> None:
     # Instrument the original methods without substituting state or simulator behavior.
+    select_smoke_fmu(env, report)
     with (
         track_effective_inputs(env, report),
         patch.object(env, "reset", wraps=env.reset) as resets,
@@ -198,7 +200,10 @@ def run_local_smoke(
     )
     validate_smoke_request(preflight, directory, acknowledge_assumed_schedule=acknowledge_assumed_schedule)
     report = preflight | inspect_smoke(
-        scenario, bundle_dir=bundle_dir, first_day_boundary=first_day_boundary, **report_contract_options(preflight)
+        scenario,
+        bundle_dir=bundle_dir,
+        first_day_boundary=first_day_boundary,
+        **report_contract_options(preflight, include_fmu_path=True),
     )
     report.update(status="BLOCKED", fmu_instantiated=False, initialization_attempted=False, forecasts=[], actions=[])
     experiment = env = None
@@ -223,7 +228,7 @@ def run_local_smoke(
                         dataset,
                         directory / "bidding_log.csv",
                         first_day_boundary=first_day_boundary,
-                        **report_contract_options(report),
+                        **report_contract_options(report, include_fmu_path=True),
                     ) as (
                         experiment,
                         _,

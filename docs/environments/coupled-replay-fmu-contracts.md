@@ -22,6 +22,12 @@ install a model, enable scaling, relax execution approvals or prove physics.
 `MAS_LEGACY_UFH_ICTM_X1000` must be `1` for legacy and `0` (or unset) for MR !82;
 other values and unknown contract IDs are rejected. A wrong path/hash or a
 model/adapter mismatch is rejected, including when a READY receipt is supplied.
+The smoke CLI additionally accepts `--fmu-path` for a separately stored corrected
+archive. It must match the corrected contract hash; the tracked legacy archive
+is never copied over or replaced. The legacy contract remains canonical-path
+restricted. The selected resolved path is saved in the receipt, propagated
+through the repeated preflight, and bound to the existing environment immediately
+before its first reset. A different path at initialization/reset is rejected.
 
 Both source loads remain signed kW, negative for withdrawal. Only UFH and ICTM
 are converted; no sign inversion or change to other inputs occurs. Public FMI
@@ -39,7 +45,7 @@ is not globally changed and does not perform a numeric conversion. Historical
 
 The existing `track_effective_inputs` context wraps the instance's existing
 input assembly and `_init_simulator`. It never performs additional scaling.
-Before every native construction/reset it rechecks the actual canonical path,
+Before every native construction/reset it rechecks the actual selected path,
 file bytes, adapter mode and initial gain/HP1 overrides. A swapped model after
 preflight/context entry is therefore rejected before the native method is called.
 Input assembly rejects midrun mode changes and missing/nonfinite thermal values.
@@ -66,12 +72,42 @@ loads, unchanged other inputs, repeated assembly, mode/model replacement,
 initialization/reset guards, static HP1 assumptions and actual dry preflights.
 Existing legacy adapter and replay safety/provenance tests remain unchanged.
 
-The MR archive's generationTool says `requires license to execute`; availability
-has NOT been verified. Corrected-model runtime compatibility is NOT established.
-A separately authorized initial runtime test must verify license/initialization,
+The MR archive's generationTool license declaration is recorded as metadata,
+not an additional preflight gate. The corrected archive is intended to use the
+same existing Python/FMPy environment. Investigate licensing only if an actual
+initialization/execution error points to it; do not bypass licensing. No such
+runtime has been attempted here. Corrected-model runtime compatibility is NOT
+established. A separately authorized initial runtime test must verify initialization,
 effective UFH/ICTM scaling and the numeric 65.0 HP1 selector/physical chain before
 any boundary or weekly migration. The existing general simulator continues to
 use its legacy adapter implementation; there is no implicit global migration.
+
+## Minimal corrected S1 smoke
+
+From this contract worktree, using the existing research Python environment:
+
+```powershell
+$py = "C:\Users\F.Meldt\dev\mas\mas-pilot\.venv\Scripts\python.exe"
+$smoke = "eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_smoke"
+$fmu = "C:\Users\F.Meldt\dev\worktrees\eftso-mr82-kpi\eta_factory_thermal_system_operation\eta_heating_networks\environment\eta_heating_networks.fmu"
+$env:MAS_LEGACY_UFH_ICTM_X1000 = "0"
+& $py -B -m $smoke --scenario S1 --fmu-contract mr82-modelica-kw-v1 --fmu-path $fmu --verbose-json
+```
+
+This only performs the offline preflight. `READY` does not establish physical
+validity or license availability. After separate authorization, append
+`--run-local-fmu --acknowledge-assumed-price-schedule` to the same invocation.
+Do not supply `--first-day-boundary`. The existing runner retains 10 x 180 s,
+seed 123, unchanged initialization and causal Persistence/MAS behavior. Both
+S1/S2 preflights must still pass; only S1 is physically executed. Results receive
+fresh timestamp/UUID directories under `results/replay_physical_smoke`, with
+the model contract/hash/path recorded. Missing runtime dependencies or native
+execution errors are saved as failures, never converted into a physical PASS.
+
+The legacy invocation remains unchanged: canonical legacy file, default contract
+`legacy-python-kw-v1`, and `MAS_LEGACY_UFH_ICTM_X1000=1`. Restore the adapter
+environment variable before switching contracts. A fixed-action A/B harness is
+not part of this change; investigate it only if the initial smoke warrants it.
 
 ## Validation receipt (2026-10-23)
 
@@ -89,3 +125,16 @@ disabled where supported:
 - Existing historical tests were not edited. Their byte-sensitive guards caught
   the new worktree's automatic line-ending conversion; reference checkout bytes
   were restored rather than weakening the frozen hashes.
+
+## External-file selection validation (2026-10-23)
+
+The existing contract, unchanged legacy-unit adapter, execution-safety, smoke
+preflight and MBC action-adapter suites plus the new external-file selection
+tests: **154 passed**. The new tests use disposable copies of the pinned Git
+archive and forbid native initialization/reset/step. ETA-Ctrl's real Python
+initialization method is exercised only with its entire simulator constructor
+replaced by a Python stub, verifying the selected path and 1800/180-s settings.
+Coverage includes wrong hashes/modes, file replacement, path drift, no model
+swap after initialization, exactly-once scaling, preserved authorization and
+distinct result directories. No physical runtime or fixed-action comparison
+is claimed. Historical tests and source artifacts remain unchanged.

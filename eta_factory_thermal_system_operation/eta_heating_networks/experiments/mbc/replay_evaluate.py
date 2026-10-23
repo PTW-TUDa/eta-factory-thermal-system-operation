@@ -55,7 +55,13 @@ def replay_agents(dataset: ReplayDataset) -> dict:
     return result
 
 
-def replay_overwrite(dataset: ReplayDataset, manager: ReplayScenarioManager, *, fmu_contract: str = LEGACY_ID) -> dict:
+def replay_overwrite(
+    dataset: ReplayDataset,
+    manager: ReplayScenarioManager,
+    *,
+    fmu_contract: str = LEGACY_ID,
+    fmu_path: Path | None = None,
+) -> dict:
     contract = json.loads(REPLAY_CONTRACT.read_text(encoding="utf-8"))
     expected = {
         "schema_version": 1,
@@ -76,18 +82,21 @@ def replay_overwrite(dataset: ReplayDataset, manager: ReplayScenarioManager, *, 
     baseline = json.loads((HEATING_NETWORKS_ROOT / "experiments/mbc/config.json").read_text())
     physical = dataset.manifest["physical_initialization"]
     require(fmu_contract in CONTRACTS, f"Unknown FMU contract: {fmu_contract}")
+    model_path = (
+        Path(fmu_path).resolve()
+        if fmu_path is not None
+        else HEATING_NETWORKS_ROOT / "environment/eta_heating_networks.fmu"
+    )
     model_hash = physical["fmu_sha256"]
-    if fmu_contract != LEGACY_ID:
+    if fmu_contract != LEGACY_ID or fmu_path is not None:
         # The historical manifest stays immutable; only this explicit model-version overlay may differ.
-        model_hash = verify_fmu_contract(HEATING_NETWORKS_ROOT / "environment/eta_heating_networks.fmu", fmu_contract)[
-            "fmu_sha256"
-        ]
+        model_hash = verify_fmu_contract(model_path, fmu_contract)["fmu_sha256"]
     fingerprints = {
         HEATING_NETWORKS_ROOT / "experiments/mbc/config.json": physical["experiment_config_sha256"],
         HEATING_NETWORKS_ROOT / "environment/fmu_parameters/fmu_params_baseline.json": physical[
             "fmu_parameters_sha256"
         ],
-        HEATING_NETWORKS_ROOT / "environment/eta_heating_networks.fmu": model_hash,
+        model_path: model_hash,
         HEATING_NETWORKS_ROOT / "heating_network_utils/boiler_dispatch.py": physical["boiler_dispatch_source_sha256"],
     }
     require(
@@ -160,11 +169,11 @@ class PreparedReplay:
 
 @contextmanager
 def prepare_replay(
-    dataset: ReplayDataset, log_path: Path, *, fmu_contract: str = LEGACY_ID
+    dataset: ReplayDataset, log_path: Path, *, fmu_contract: str = LEGACY_ID, fmu_path: Path | None = None
 ) -> Iterator[PreparedReplay]:
     manager = ReplayScenarioManager(dataset)
     agents = replay_agents(dataset)
-    overwrite = replay_overwrite(dataset, manager, fmu_contract=fmu_contract)
+    overwrite = replay_overwrite(dataset, manager, fmu_contract=fmu_contract, fmu_path=fmu_path)
     require(not log_path.exists(), "Replay bidding-log destination already exists")
     with forecast_environment(
         agents,

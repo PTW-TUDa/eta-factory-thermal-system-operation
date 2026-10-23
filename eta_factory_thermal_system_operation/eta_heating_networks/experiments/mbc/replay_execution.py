@@ -73,9 +73,22 @@ def report_contract_id(report: dict) -> str:
     return report.get("execution_provenance", {}).get("units", {}).get("model_contract_id", LEGACY_ID)
 
 
-def report_contract_options(report: dict) -> dict:
+def report_contract_options(report: dict, *, include_fmu_path: bool = False) -> dict:
     contract_id = report_contract_id(report)
-    return {} if contract_id == LEGACY_ID else {"fmu_contract": contract_id}
+    options = {} if contract_id == LEGACY_ID else {"fmu_contract": contract_id}
+    if include_fmu_path:
+        path = report.get("execution_provenance", {}).get("units", {}).get("fmu_path")
+        if path is not None and Path(path).resolve() != LEGACY_PATH.resolve():
+            options["fmu_path"] = Path(path)
+    return options
+
+
+def select_smoke_fmu(env, report: dict) -> None:
+    """Bind the verified model before the existing runner's first reset, never replace a simulator."""
+    require(not hasattr(env, "simulator"), "FMU selection must precede simulator initialization")
+    path = Path(report.get("execution_provenance", {}).get("units", {}).get("fmu_path", LEGACY_PATH)).resolve()
+    corrected_units(path, contract_id=report_contract_id(report))
+    env.path_fmu = path
 
 
 def git_identity(*, executor: Path) -> dict:
@@ -134,7 +147,16 @@ def execution_provenance(dataset, duration: int, units: dict, *, state_path: Pat
 def track_effective_inputs(env, report: dict):
     """Observe the existing assembly; never modify inputs or bypass its identity guard."""
     contract_id = report_contract_id(report)
-    units = corrected_units(env.path_fmu, contract_id=contract_id)
+    expected_path = Path(report.get("execution_provenance", {}).get("units", {}).get("fmu_path", LEGACY_PATH)).resolve()
+
+    def check_model():
+        require(
+            Path(env.path_fmu).resolve() == expected_path,
+            f"FMU contract rejected unexpected simulator FMU path: {env.path_fmu}",
+        )
+        return corrected_units(env.path_fmu, contract_id=contract_id)
+
+    units = check_model()
     report["execution_provenance"]["units"] = units
     report["execution_provenance"]["execution_mode"] = "local_simulation_only; initialization requested"
     units["assembly_process_id"] = os.getpid()
@@ -143,7 +165,7 @@ def track_effective_inputs(env, report: dict):
 
     def checked_initialize(init_values=None):
         # Rehash immediately before BOTH native construction and reset, not just at preflight/context entry.
-        corrected_units(env.path_fmu, contract_id=contract_id)
+        check_model()
         validate_initial_parameters(init_values or {}, contract_id)
         return initialize() if init_values is None else initialize(init_values)
 
@@ -168,7 +190,8 @@ def track_effective_inputs(env, report: dict):
 
 def validate_smoke_request(preflight: dict, directory: Path, *, acknowledge_assumed_schedule: bool) -> None:
     require(preflight["status"] == "READY", "Physical execution requires a passed preflight")
-    corrected_units(contract_id=report_contract_id(preflight))  # Never trust a fabricated READY presentation.
+    model_path = preflight.get("execution_provenance", {}).get("units", {}).get("fmu_path", LEGACY_PATH)
+    corrected_units(Path(model_path), contract_id=report_contract_id(preflight))  # Never trust a fabricated READY.
     require(acknowledge_assumed_schedule, "Explicit acknowledgement of assumed price schedule required")
     require(not os.environ.get("MBC_BIDDING_LOG_PATH"), "Remove external bidding-log override before a smoke run")
     require(

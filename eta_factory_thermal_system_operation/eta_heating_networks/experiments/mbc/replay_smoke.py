@@ -17,6 +17,7 @@ from eta_ctrl.core import EtaCtrl
 
 from eta_factory_thermal_system_operation.eta_heating_networks.data import scenario_replay as builder
 from eta_factory_thermal_system_operation.eta_heating_networks.environment.fmu_contracts import CONTRACTS, LEGACY_ID
+from eta_factory_thermal_system_operation.eta_heating_networks.environment.legacy_unit_adapter import LEGACY_PATH
 from eta_factory_thermal_system_operation.eta_heating_networks.experiments.mbc.replay_data import (
     ReplayDataset,
     ReplayScenarioManager,
@@ -57,12 +58,13 @@ def smoke_overwrite(
     *,
     first_day_boundary: bool = False,
     fmu_contract: str = LEGACY_ID,
+    fmu_path: Path | None = None,
 ) -> dict:
     """Validate the frozen week contract, then construct a separate bounded configuration only."""
     require(dataset.scenario in ("S1", "S2", "S3") and dataset.variant == "ORIGINAL", "Smoke requires ORIGINAL")
     require(not first_day_boundary or dataset.scenario == "S1", "First-day boundary validation requires S1")
     duration, _ = validation_budget(first_day_boundary)
-    overwrite = replay_overwrite(dataset, manager, fmu_contract=fmu_contract)
+    overwrite = replay_overwrite(dataset, manager, fmu_contract=fmu_contract, fmu_path=fmu_path)
     settings = overwrite["settings"]
     settings.update(
         episode_duration=duration,
@@ -79,11 +81,20 @@ def persistence_startup_audit(dataset: ReplayDataset) -> list[dict]:
 
 @contextmanager
 def prepare_smoke(
-    dataset: ReplayDataset, log_path: Path, *, first_day_boundary: bool = False, fmu_contract: str = LEGACY_ID
+    dataset: ReplayDataset,
+    log_path: Path,
+    *,
+    first_day_boundary: bool = False,
+    fmu_contract: str = LEGACY_ID,
+    fmu_path: Path | None = None,
 ):
-    with prepare_replay(dataset, log_path, fmu_contract=fmu_contract) as prepared:
+    with prepare_replay(dataset, log_path, fmu_contract=fmu_contract, fmu_path=fmu_path) as prepared:
         overwrite = smoke_overwrite(
-            dataset, prepared.manager, first_day_boundary=first_day_boundary, fmu_contract=fmu_contract
+            dataset,
+            prepared.manager,
+            first_day_boundary=first_day_boundary,
+            fmu_contract=fmu_contract,
+            fmu_path=fmu_path,
         )
         overwrite["paths"] = {
             "state_file_relpath": str(prepared.experiment.config.paths.state_file_relpath),
@@ -104,18 +115,20 @@ def inspect_smoke(
     bundle_dir: Path | None = None,
     first_day_boundary: bool = False,
     fmu_contract: str = LEGACY_ID,
+    fmu_path: Path | None = None,
 ) -> dict:
     """Verify configuration/provenance only. Never initialize an FMU or claim a physical result."""
     require(scenario in ("S1", "S2", "S3"), "Smoke requires S1, S2 or S3")
     require(not first_day_boundary or scenario == "S1", "First-day boundary validation requires S1")
     duration, steps = validation_budget(first_day_boundary)
-    units = corrected_units(contract_id=fmu_contract)
+    units = corrected_units(fmu_path if fmu_path is not None else LEGACY_PATH, contract_id=fmu_contract)
     dataset = load_replay_dataset(scenario, "ORIGINAL", directory=bundle_dir)
     with prepare_smoke(
         dataset,
         OUTPUT_ROOT / "configuration_only_bidding_log.csv",
         first_day_boundary=first_day_boundary,
         fmu_contract=fmu_contract,
+        fmu_path=fmu_path,
     ) as (experiment, prepared):
         config = experiment.config
         env_class = config.setup.environment_class
@@ -210,6 +223,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--variant", choices=("ORIGINAL",), default="ORIGINAL")
     parser.add_argument("--bundle-dir", type=Path)
     parser.add_argument("--fmu-contract", choices=CONTRACTS, default=LEGACY_ID)
+    parser.add_argument("--fmu-path", type=Path, help="Explicit hash-verified FMU file; legacy remains path-restricted")
     parser.add_argument("--verbose-json", action="store_true", help="Print complete diagnostics instead of a summary")
     parser.add_argument(
         "--run-local-fmu", action="store_true", help="Request local execution; unresolved gates still block it"
@@ -272,6 +286,7 @@ def main(argv: list[str] | None = None) -> int:
             bundle_dir=args.bundle_dir,
             first_day_boundary=args.first_day_boundary,
             fmu_contract=args.fmu_contract,
+            fmu_path=args.fmu_path,
         )
     except (ValueError, OSError) as error:
         report = {
@@ -294,7 +309,9 @@ def main(argv: list[str] | None = None) -> int:
             other = "S2" if args.scenario == "S1" else "S1"
             try:
                 require(
-                    inspect_smoke(other, bundle_dir=args.bundle_dir, fmu_contract=args.fmu_contract)["status"]
+                    inspect_smoke(
+                        other, bundle_dir=args.bundle_dir, fmu_contract=args.fmu_contract, fmu_path=args.fmu_path
+                    )["status"]
                     == "READY",
                     "Other preflight failed",
                 )

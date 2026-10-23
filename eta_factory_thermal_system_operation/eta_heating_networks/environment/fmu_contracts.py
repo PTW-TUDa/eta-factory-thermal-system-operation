@@ -136,7 +136,8 @@ def _verify_interface(variables: dict, contract: FMUContract) -> None:
 def verify_fmu_contract(path: Path, contract_id: str = LEGACY_ID) -> dict:
     selected_contract(contract_id)
     path = Path(path).resolve()
-    if path != LEGACY_PATH.resolve():
+    # Only the explicit corrected contract permits a separately stored, pinned model.
+    if contract_id == LEGACY_ID and path != LEGACY_PATH.resolve():
         raise ValueError(f"FMU contract rejected unexpected simulator FMU path: {path}")
     result = inspect_fmu_bytes(path.read_bytes(), contract_id)
     return result | {"fmu_path": str(path), "identity_verified": True}
